@@ -162,3 +162,14 @@ describe("アドレスの形の、決まった語でない部分を保存の前�
     expect(JSON.stringify(PressLog.addPress(前の版, { url: "https://kakuyomu.jp/my", did: "stats" }, 名を残す, いま))).not.toContain("secretuser");
   });
 });
+
+describe("封筒を断った理由の札（1.1.0 の見直し 2026-11-29）", () => {
+  it("common/envelope.js が断るどの理由も、押した記録の理由の表にある（表に無いと理由が空の「止めた」になる）", () => {
+    const 元 = require("node:fs").readFileSync(require("node:path").join(__dirname, "..", "common", "envelope.js"), "utf8");
+    const 理由 = [...new Set([...元.matchAll(/fail\("([^"]+)"/g)].map((m) => m[1]))];
+    expect(理由.length).toBeGreaterThan(5);
+    for (const r of 理由) {
+      expect(PressLog.REASON_LABELS, r).toHaveProperty(["envelope-" + r.toLowerCase()]);
+    }
+  });
+});

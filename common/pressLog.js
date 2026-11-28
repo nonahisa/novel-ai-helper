@@ -86,6 +86,7 @@
     "envelope-bad-title": "題の形が合わない",
     "envelope-bad-workid": "作品の番号の形が合わない",
     "envelope-bad-chapter": "章の形が合わない",
+    "envelope-bad-postref": "話の番号の形が合わない",
     "match-bad-url": "画面のアドレスを読めない",
     "match-site-mismatch": "別のサイトの原稿",
     "match-unsupported-site": "貼り込みに対応していないサイト",
@@ -107,6 +108,8 @@
     "contests-read": "公募の一覧を読めなかった",
     "rankings-not-ready": "ランキングの画面が応えなかった",
     "rankings-not-found": "ランキングに作品が無い",
+    "rankings-no-own-works": "このサイトで覚えた作品が無い",
+    "rankings-read": "ランキングを読めなかった",
   };
 
   /** 結果待ちの押しの鍵（ページ側の結果を、同じ押しの1件へ戻すため。中身は乱数だけ） */

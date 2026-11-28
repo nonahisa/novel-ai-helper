@@ -1861,7 +1861,8 @@ async function 順位を読んで知らせる(tab, url) {
     知らせる(
       "rankings",
       false,
-      読んだ.reason === "no-own-works" ? Messages.RANKINGS.noOwnWorks(読んだ.siteId) : Messages.RANKINGS.readFailed(読んだ)
+      読んだ.reason === "no-own-works" ? Messages.RANKINGS.noOwnWorks(読んだ.siteId) : Messages.RANKINGS.readFailed(読んだ),
+      読んだ.reason === "no-own-works" ? "rankings-no-own-works" : "rankings-read"
     );
     return;
   }
@@ -2175,8 +2176,17 @@ async function 説明のページの頼み(request, sender) {
       if (字 === "" || 字.length > 8000) {
         return { ok: false };
       }
-      const 置けた = await クリップボードに頼む({ type: "write", text: 字 });
-      return { ok: 置けた.ok === true };
+      // 受け渡しのページは1つだけなので、アイコンの押し・もう一度のコピーの途中なら受けない（2026-11-29 の見直し）
+      if (処理中) {
+        return { ok: false, busy: true };
+      }
+      処理中 = true;
+      try {
+        const 置けた = await クリップボードに頼む({ type: "write", text: 字 });
+        return { ok: 置けた.ok === true };
+      } finally {
+        処理中 = false;
+      }
     }
     case "options-clear-press-log":
       await 診断の書き込み;

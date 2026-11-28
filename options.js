@@ -216,7 +216,9 @@
     const 返事 = await 頼む({ type: "options-copy-text", text: 記録.summary });
     欄("issue-report-copy-result").textContent = 返事.ok
       ? "要約をコピーしました。Discord の入力窓へ、欄ごとに貼ってください。"
-      : "要約をコピーできませんでした。";
+      : 返事.busy
+        ? "ほかの処理の途中なので、要約をコピーできませんでした。少し待ってから、もう一度押してください。"
+        : "要約をコピーできませんでした。";
   });
   // ［Discord で報告する］は決まった1本のリンク（押すと新しいタブで開く）。開く前に、ファイルの名前だけを写す
   欄("report-on-discord").addEventListener("click", () => {

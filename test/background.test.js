@@ -1988,6 +1988,17 @@ describe("ランキングの画面（0.19.0）", () => {
     expect(状態().rankings || []).toEqual([]);
     expect(記録.吹き出し).toEqual([]);
   });
+
+  it("押して順位を読めなかったときは、読めなかった理由の札を押した記録に残す（覚えた作品が無い・読めなかったを「そのほか」にしない）", async () => {
+    const 無い = 作り物のChrome({ ページの返事: { "read-rankings": 順位の返事(12) } });
+    無い.受け口.clicked({ id: 3, url: 順位の画面 });
+    await 片付くまで(30);
+    expect(無い.診断().entries.at(-1)).toMatchObject({ result: "stopped", reason: "rankings-no-own-works" });
+    const 失敗 = 作り物のChrome({ 保存: { helperState: 覚えた作品 }, ページの返事: { "read-rankings": () => ({ ok: false, reason: "no-table" }) } });
+    失敗.受け口.clicked({ id: 3, url: 順位の画面 });
+    await 片付くまで(30);
+    expect(失敗.診断().entries.at(-1)).toMatchObject({ result: "stopped", reason: "rankings-read" });
+  });
 });
 
 describe("投稿したあとの話の番号（0.20.0）", () => {
@@ -2280,6 +2291,17 @@ describe("押したときの診断の記録（0.21.0）", () => {
     expect(よそ).toBe("返事なし");
     expect(記録.置いた).toBeUndefined();
     expect((await 頼む(受け口, { type: "options-copy-text", text: "" })).ok).toBe(false);
+  });
+
+  it("障害報告用の記録のコピーは、ほかの押しの途中なら受けず、受け渡しのページを重ねない（二度押し・アイコンの押しと重なったとき）", async () => {
+    const { 記録, 受け口 } = 作り物のChrome();
+    const 一つ目 = 頼む(受け口, { type: "options-copy-text", text: "NAI-20261128-ab12.md" });
+    const 二つ目 = 頼む(受け口, { type: "options-copy-text", text: "要約" });
+    const [一, 二] = await Promise.all([一つ目, 二つ目]);
+    expect(一.ok).toBe(true);
+    expect(二.ok).toBe(false);
+    expect(二.busy).toBe(true);
+    expect(記録.置いた).toBe("NAI-20261128-ab12.md");
   });
 
   it("1回目の途中で2回目を押しても、1回目の記録は書き換わらない（2回目は「前の処理の途中」で別に残す）", async () => {
