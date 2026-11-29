@@ -2304,6 +2304,39 @@ describe("押したときの診断の記録（0.21.0）", () => {
     expect(記録.置いた).toBe("NAI-20261128-ab12.md");
   });
 
+  it("確認の窓が開いているタブでもう一度押しても、ページへ頼まず「窓で答えてから」と言う。結果が届くか、ページを読み直したら、また頼む（1.1.3）", async () => {
+    const 封 = JSON.stringify({ "novelai-post": 1, site: "kakuyomu", workId: 作品ID, title: "題", body: "本文" });
+    const { 記録, 受け口, 診断 } = 作り物のChrome({ クリップボード: 封, ページの返事: { fill: { accepted: true } } });
+    const 貼る頼み = () => 記録.ページへ.filter((r) => r.type === "fill").length;
+    受け口.clicked({ id: 7, url: 話の作成画面 });
+    await 片付くまで(30);
+    const id = 診断().entries.at(-1).id;
+    expect(貼る頼み()).toBe(1);
+    受け口.clicked({ id: 7, url: 話の作成画面 });
+    await 片付くまで(30);
+    expect(貼る頼み()).toBe(1);
+    expect(診断().entries.at(-1)).toMatchObject({ did: "fill", result: "stopped", reason: "fill-waiting" });
+    expect(記録.知らせ.at(-1).message).toContain("確認の窓");
+    // 別のタブなら、いつもどおり頼む
+    受け口.clicked({ id: 8, url: 話の作成画面 });
+    await 片付くまで(30);
+    expect(貼る頼み()).toBe(2);
+    // 結果が届いたら、同じタブでまた頼める
+    受け口.message(
+      { type: "fill-result", result: { ok: true, message: "本文欄を入れました。" }, workIdChecked: true, pressId: id },
+      { id: "self", tab: { id: 7, active: true }, url: 話の作成画面 }
+    );
+    await 片付くまで(30);
+    受け口.clicked({ id: 7, url: 話の作成画面 });
+    await 片付くまで(30);
+    expect(貼る頼み()).toBe(3);
+    // 結果が届く前にページを読み直したら（窓ごと消える）、また頼める
+    受け口.updated(7, { status: "loading" }, { id: 7 });
+    受け口.clicked({ id: 7, url: 話の作成画面 });
+    await 片付くまで(30);
+    expect(貼る頼み()).toBe(4);
+  });
+
   it("1回目の途中で2回目を押しても、1回目の記録は書き換わらない（2回目は「前の処理の途中」で別に残す）", async () => {
     const 封 = JSON.stringify({ "novelai-post": 1, site: "kakuyomu", workId: 作品ID, title: "題", body: "本文" });
     const { 受け口, 診断 } = 作り物のChrome({ クリップボード: 封, ページの返事: { fill: { accepted: true } } });

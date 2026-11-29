@@ -195,7 +195,7 @@ async function 障害報告用の記録を作る() {
   }
   await 診断の書き込み;
   const 読めた = await chrome.storage.local.get(診断の鍵);
-  入.pressLog = PressLog.normalizeLog(読めた && 読めた[診断の鍵]);
+  入.pressLog = PressLog.normalizeLog(読めた && 読めた[診断の鍵], new Date());
   入.labels = { did: PressLog.DID_LABELS, result: PressLog.RESULT_LABELS, reason: PressLog.REASON_LABELS };
   入.toLocal = (iso) => new Date(iso).toLocaleString("ja-JP", { timeZone: "Asia/Tokyo" });
   return IssueReport.buildIssueReport(入);
@@ -730,6 +730,25 @@ function ページへ頼む(tabId, request) {
  */
 let 処理中 = false;
 
+/**
+ * 貼り込みの確認の窓を開いているタブ（1.1.3）。タブの番号 → 頼んだ時刻。
+ * 窓が開いているあいだ、ページは次の頼みに答えられない（窓が閉じるまで待たされ、押しが終わらない）。
+ * 結果が届いたとき・ページを読み直したとき・タブを閉じたとき・30分たったときに外す。裏方が止められたら忘れる（前と同じ動きに戻るだけ）
+ */
+const 確認待ちのタブ = new Map();
+
+function 確認の窓を待っているか(tabId) {
+  const 頼んだ = 確認待ちのタブ.get(tabId);
+  if (頼んだ === undefined) {
+    return false;
+  }
+  if (Date.now() - 頼んだ > PressLog.WAITING_MAX_MS) {
+    確認待ちのタブ.delete(tabId);
+    return false;
+  }
+  return true;
+}
+
 async function 貼り込む(tab, url, 読んだもの) {
   // 0.20.0：話の編集画面では、貼るかを決めるときに一度読んでいる（同じ押下で2回読まない）
   const 読めた = 読んだもの || (await クリップボードに頼む({ type: "read" }));
@@ -770,6 +789,7 @@ async function 貼り込む(tab, url, 読んだもの) {
     知らせる("fill", false, Messages.PAGE.notReady, "page-not-ready");
     return;
   }
+  確認待ちのタブ.set(tab.id, Date.now());
   if (いまの押し) {
     いまの押し.待ち = pressId;
   }
@@ -1366,6 +1386,12 @@ async function 実行する(tab, 予備のURL) {
   try {
     const 決まり = await できることを決める(url);
     kind = 決まり.行い.kind;
+    // 1.1.3：このタブで貼り込みの確認の窓が開いたまま。ページへ頼むと窓が閉じるまで返らないので、頼まない
+    if (kind === "fill" && tab && typeof tab.id === "number" && 確認の窓を待っているか(tab.id)) {
+      した = "fill";
+      知らせる("fill", false, Messages.fillWaiting, "fill-waiting");
+      return;
+    }
     // 0.20.0：投稿したあとの画面（話の編集画面・なろうの管理画面）。押したときだけ、URL の数字を送り返す
     const 投稿後 = Posted.matchPostedPage(url);
     番号の画面 = 投稿後.ok === true;
@@ -2159,12 +2185,12 @@ async function 説明のページの頼み(request, sender) {
       // 0.21.0：押したときの診断の記録。字にして返す（ページで要素を作らないため）
       await 診断の書き込み;
       const 読めた = await chrome.storage.local.get(診断の鍵);
-      const 記録 = PressLog.normalizeLog(読めた && 読めた[診断の鍵]);
+      const 記録 = PressLog.normalizeLog(読めた && 読めた[診断の鍵], new Date());
       return {
         ok: true,
         count: 記録.entries.length,
         max: PressLog.PRESS_LOG_MAX,
-        text: PressLog.formatLog(記録, (iso) => new Date(iso).toLocaleString("ja-JP", { timeZone: "Asia/Tokyo" })),
+        text: PressLog.formatLog(記録, (iso) => new Date(iso).toLocaleString("ja-JP", { timeZone: "Asia/Tokyo" }), new Date()),
       };
     }
     case "options-issue-report":
@@ -2266,6 +2292,9 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
     return false;
   }
   if (request.type === "fill-result" && request.result) {
+    if (sender.tab && typeof sender.tab.id === "number") {
+      確認待ちのタブ.delete(sender.tab.id);
+    }
     // 作品IDを突き合わせられなかったときは、結果の前に但し書きを付ける
     // （「照合したうえで貼り込んだ」と受け取られると、取り違えに気づけない）
     const 但し書き = request.workIdChecked === true ? "" : Messages.PAGE.workIdUnchecked;
@@ -2286,6 +2315,10 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
 // 同じ作品サイトの中で、ページを読み直さずにURLだけが変わったとき（アクセス数の「次へ」など）
 // （Chrome がURLを教えてくれるのは、この拡張の入るページのときだけ）
 chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
+  // 1.1.3：ページを読み直したら、確認の窓も消えている
+  if (changeInfo.status === "loading") {
+    確認待ちのタブ.delete(tabId);
+  }
   if (typeof changeInfo.url !== "string") {
     return;
   }
@@ -2298,6 +2331,7 @@ chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
 
 chrome.tabs.onRemoved.addListener((tabId) => {
   最近読んだ.delete(tabId);
+  確認待ちのタブ.delete(tabId);
 });
 
 chrome.tabs.onActivated.addListener((activeInfo) => {
