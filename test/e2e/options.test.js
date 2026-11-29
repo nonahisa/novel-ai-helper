@@ -297,7 +297,7 @@ describe("障害報告用の記録（1.1.0）", () => {
       const 中身 = await 説明.textContent("#issue-report-preview");
       expect(中身).toContain("製品: 投稿ヘルパー");
       expect(中身).toContain("記録の形 1");
-      expect(中身).toContain("覚えた作品: カクヨム 1");
+      expect(中身).toContain("登録した作品: カクヨム 1");
       expect(中身).toContain("kakuyomu.jp/users/〈語〉/works");
       expect(中身).toContain("止めた（別の作品の原稿）");
       for (const 目印 of [WORK_ID, "secretuser"]) {

@@ -138,7 +138,7 @@
     }
     if (Array.isArray(input.ownWorks)) {
       const 並び = input.ownWorks.filter((w) => w && typeof w.label === "string" && isCount(w.count) && w.count > 0);
-      行.push(`覚えた作品: ${並び.length > 0 ? 並び.map((w) => `${w.label} ${w.count}`).join("・") : "なし"}`);
+      行.push(`登録した作品: ${並び.length > 0 ? 並び.map((w) => `${w.label} ${w.count}`).join("・") : "なし"}`);
     }
     if (isCount(input.stashCount)) {
       行.push(`溜まり: ${input.stashCount}件`);

@@ -115,7 +115,7 @@
     "contests-read": "公募の一覧を読めなかった",
     "rankings-not-ready": "ランキングの画面が応えなかった",
     "rankings-not-found": "ランキングに作品が無い",
-    "rankings-no-own-works": "このサイトで覚えた作品が無い",
+    "rankings-no-own-works": "このサイトで登録した作品が無い",
     "rankings-read": "ランキングを読めなかった",
     "fill-waiting": "確認の窓が開いたまま",
   };

@@ -41,16 +41,16 @@
         小説家になろうの作品なら、分析サイトなろうファンDB の作品のページ（<code>db.narou.fun/novels/Nコード</code>）です。
       </li>
       <li>
-        <strong>作品を覚える。</strong>
-        カクヨムの作品管理の画面とアルファポリスのマイページは、ご本人しか開けないので、読めたら自動で覚えます（初めて開いたときの「開いたときに自動で取得しますか？」に「自動で取得する」と答えるか、アイコンを押すと読みます）。
+        <strong>作品を登録する。</strong>
+        カクヨムの作品管理の画面とアルファポリスのマイページは、ご本人しか開けないので、読めたら自動で登録します（初めて開いたときの「開いたときに自動で取得しますか？」に「自動取得」と答えるか、アイコンを押すと読みます）。
         なろうファンDB のページ（どなたの作品でも開けます）では、ツールバーのアイコンに <span class="badge approve">?</span> が付きます。
-        アイコンを押して「覚える」を選ぶか、下の「ご自分の作品として覚えた作品」に Nコードを書いて保存してください。
-        覚えた作品だけを記録します（ほかの方の作品は記録しません）。
+        アイコンを押して「覚える」を選ぶか、下の「ご自分の作品として登録した作品」に Nコードを書いて保存してください。
+        登録した作品だけを記録します（ほかの方の作品は記録しません）。
       </li>
       <li>
         <strong>集計を見る。</strong>
-        覚えた作品の画面を開くたびに、その日の数を記録します。集計はこのページの下の「読者の反応の集計」で見られます。
-        あとから開くときは、ツールバーのアイコンを右クリックして「集計を表示」を選びます。
+        登録した作品の画面を開くたびに、その日の数を記録します。集計はこのページの下の「読者の反応の集計」で見られます。
+        あとから開くときは、ツールバーのアイコンを右クリックして「集計表示」を選びます。
       </li>
     </ol>
     <p class="note">
@@ -62,7 +62,7 @@
   <section>
     <h2>読者の反応の集計</h2>
     <p class="muted">
-      覚えた作品ごとに、いまの数・日ごとの数・率を出します。数は、画面を開いたときにサイトが出していた数そのままです。
+      登録した作品ごとに、いまの数・日ごとの数・率を出します。数は、画面を開いたときにサイトが出していた数そのままです。
       率が出せないときは、0% とせずに、足りない材料を書きます。
     </p>
     <pre id="report" class="report">読み込んでいます…</pre>
@@ -72,8 +72,8 @@
       記録はこの拡張の中（Chrome の拡張用の保存場所）にだけあり、どこへも送りません。
     </p>
     <p class="buttons">
-      <button id="refresh-report" type="button">集計を読み直す</button>
-      <button id="clear-history" type="button">集計の記録を消す</button>
+      <button id="refresh-report" type="button">集計の再読み込み</button>
+      <button id="clear-history" type="button">集計の記録削除</button>
     </p>
     <p id="report-result" class="result" role="status"></p>
   </section>
@@ -120,7 +120,7 @@
   </section>
 
   <section>
-    <h2>ご自分の作品として覚えた作品</h2>
+    <h2>ご自分の作品として登録した作品</h2>
     <div id="pending" class="pending" hidden>
       <p id="pending-text"></p>
       <p class="buttons">
@@ -130,14 +130,14 @@
     </div>
     <p>
       この作品の画面を開いたときだけ、読者の反応を記録します。1行に1つずつ書きます。消した行の作品は、以後記録せず、
-      その作品の集計の記録と、統合小説執筆環境へ渡す溜まりからも消えます。カクヨムの作品は、作品管理の画面を読むと自動で覚えます。
+      その作品の集計の記録と、統合小説執筆環境へ渡す溜まりからも消えます。カクヨムの作品は、作品管理の画面を読むと自動で登録します。
     </p>
     <label for="own-narou">なろうファンDB の Nコード（例：N1234AB）</label>
     <textarea id="own-narou" rows="4" spellcheck="false"></textarea>
     <label for="own-kakuyomu">カクヨムの作品ID（作品のURLの数字）</label>
     <textarea id="own-kakuyomu" rows="4" spellcheck="false"></textarea>
     <p class="buttons">
-      <button id="save-own" type="button">覚えた作品を保存する</button>
+      <button id="save-own" type="button">覚えた作品の保存</button>
     </p>
     <p id="own-result" class="result" role="status"></p>
   </section>
@@ -145,7 +145,7 @@
   <section>
     <h2>アイコンの印と、押したときにすること</h2>
     <p>
-      ツールバーのアイコンを押すか、ページの上で右クリックして「本文を貼り込み」「読者の反応を取得」などの項目を選ぶと、
+      ツールバーのアイコンを押すか、ページの上で右クリックして「本文貼り込み」「読者の反応取得」などの項目を選ぶと、
       <strong>いま開いている画面でできることを1つだけ</strong>実行します。
     </p>
     <table>
@@ -155,7 +155,7 @@
       <tbody>
         <tr>
           <td><span class="badge approve">?</span></td>
-          <td>まだご自分の作品として覚えていない作品の、なろうファンDB のページ・カクヨムのアクセス数の画面</td>
+          <td>まだご自分の作品として登録していない作品の、なろうファンDB のページ・カクヨムのアクセス数の画面</td>
           <td>
             「ご自分の作品ですか？」とお尋ねします。「覚える」を選ぶと、以後はその作品の画面を開いたときに記録します。
             どなたの作品でも開ける画面なので、ほかの方の作品は記録しません
@@ -165,7 +165,7 @@
           <td><span class="badge stats">読3</span></td>
           <td>ご自分の作品の、カクヨムの作品管理・アクセス数の画面、アルファポリスのマイページの作品管理の一覧・作品の管理画面・作品の設定の画面と、なろうファンDB のページ</td>
           <td>
-            「開いたときの自動取得」で「自動で取得する」と答えていれば、開いただけで画面の読者の反応を記録します（集計はこのページ）。
+            「開いたときの自動取得」で「自動取得」と答えていれば、開いただけで画面の読者の反応を記録します（集計はこのページ）。
             <strong>統合小説執筆環境をお使いの方向け：</strong>押すと、その画面を読み直してから、
             溜まった分をまとめてクリップボードへ置き、VS Code を呼び出します（数字は溜まっている画面の数）
           </td>
@@ -174,7 +174,7 @@
           <td><span class="badge rankings">位</span></td>
           <td>カクヨム・アルファポリスのランキングの画面</td>
           <td>
-            ご自分の作品として覚えた作品の順位を読みます（ほかの方の作品は読みません）。載っていれば、アイコンの吹き出しでお祝いします。
+            ご自分の作品として登録した作品の順位を読みます（ほかの方の作品は読みません）。載っていれば、アイコンの吹き出しでお祝いします。
             もうお祝いした順位だけのときに押すと、溜まった分をまとめて統合小説執筆環境へ渡します。
             お祝いを出せなかった画面（裏のタブで開いたとき）には <span class="badge celebrate">祝</span> が付きます。そのタブで押すとお祝いします
           </td>
@@ -211,60 +211,60 @@
     <h2>開いたときの自動取得</h2>
     <p>
       取得できる画面を初めて開いたとき、「開いたときに自動で取得しますか？」とお尋ねします（画面の種類ごとに1回だけ）。
-      「自動で取得する」と答えた種類の画面は、開いたときに読んで記録し、アイコンの吹き出し（出せないときは Chrome のお知らせ）で
+      「自動取得」と答えた種類の画面は、開いたときに読んで記録し、アイコンの吹き出し（出せないときは Chrome のお知らせ）で
       「取得しました」とお知らせします。<strong>統合小説執筆環境へ渡すのは、これまでどおりアイコンを押したときだけ</strong>です。
-      読者の反応の画面は、ご自分の作品として覚えた作品だけを読みます（ほかの方の作品は、自動でも読みません）。
+      読者の反応の画面は、ご自分の作品として登録した作品だけを読みます（ほかの方の作品は、自動でも読みません）。
     </p>
     <table class="auto-read">
       <tbody>
         <tr>
           <th><label for="auto-read-kakuyomu-work">カクヨムの作品管理</label></th>
-          <td><select id="auto-read-kakuyomu-work" data-auto-read="kakuyomu|work" disabled><option value="undecided">まだ決めていない（次に開いたときにお尋ねします）</option><option value="asked">お尋ねしたが未回答（開いても取得しません）</option><option value="auto">自動で取得する</option><option value="manual">今までどおり押して取得する</option></select></td>
+          <td><select id="auto-read-kakuyomu-work" data-auto-read="kakuyomu|work" disabled><option value="undecided">まだ決めていない（次に開いたときにお尋ねします）</option><option value="asked">お尋ねしたが未回答（開いても取得しません）</option><option value="auto">自動取得</option><option value="manual">押したときだけ取得</option></select></td>
         </tr>
         <tr>
           <th><label for="auto-read-kakuyomu-accesses">カクヨムのアクセス数</label></th>
-          <td><select id="auto-read-kakuyomu-accesses" data-auto-read="kakuyomu|accesses" disabled><option value="undecided">まだ決めていない（次に開いたときにお尋ねします）</option><option value="asked">お尋ねしたが未回答（開いても取得しません）</option><option value="auto">自動で取得する</option><option value="manual">今までどおり押して取得する</option></select></td>
+          <td><select id="auto-read-kakuyomu-accesses" data-auto-read="kakuyomu|accesses" disabled><option value="undecided">まだ決めていない（次に開いたときにお尋ねします）</option><option value="asked">お尋ねしたが未回答（開いても取得しません）</option><option value="auto">自動取得</option><option value="manual">押したときだけ取得</option></select></td>
         </tr>
         <tr>
           <th><label for="auto-read-narouFun">なろうファンDB の作品ページ</label></th>
-          <td><select id="auto-read-narouFun" data-auto-read="narouFun|narouFun" disabled><option value="undecided">まだ決めていない（次に開いたときにお尋ねします）</option><option value="asked">お尋ねしたが未回答（開いても取得しません）</option><option value="auto">自動で取得する</option><option value="manual">今までどおり押して取得する</option></select></td>
+          <td><select id="auto-read-narouFun" data-auto-read="narouFun|narouFun" disabled><option value="undecided">まだ決めていない（次に開いたときにお尋ねします）</option><option value="asked">お尋ねしたが未回答（開いても取得しません）</option><option value="auto">自動取得</option><option value="manual">押したときだけ取得</option></select></td>
         </tr>
         <tr>
           <th><label for="auto-read-alphapolis-list">アルファポリスの作品管理の一覧</label></th>
-          <td><select id="auto-read-alphapolis-list" data-auto-read="alphapolis|list" disabled><option value="undecided">まだ決めていない（次に開いたときにお尋ねします）</option><option value="asked">お尋ねしたが未回答（開いても取得しません）</option><option value="auto">自動で取得する</option><option value="manual">今までどおり押して取得する</option></select></td>
+          <td><select id="auto-read-alphapolis-list" data-auto-read="alphapolis|list" disabled><option value="undecided">まだ決めていない（次に開いたときにお尋ねします）</option><option value="asked">お尋ねしたが未回答（開いても取得しません）</option><option value="auto">自動取得</option><option value="manual">押したときだけ取得</option></select></td>
         </tr>
         <tr>
           <th><label for="auto-read-alphapolis-detail">アルファポリスの作品の管理画面</label></th>
-          <td><select id="auto-read-alphapolis-detail" data-auto-read="alphapolis|detail" disabled><option value="undecided">まだ決めていない（次に開いたときにお尋ねします）</option><option value="asked">お尋ねしたが未回答（開いても取得しません）</option><option value="auto">自動で取得する</option><option value="manual">今までどおり押して取得する</option></select></td>
+          <td><select id="auto-read-alphapolis-detail" data-auto-read="alphapolis|detail" disabled><option value="undecided">まだ決めていない（次に開いたときにお尋ねします）</option><option value="asked">お尋ねしたが未回答（開いても取得しません）</option><option value="auto">自動取得</option><option value="manual">押したときだけ取得</option></select></td>
         </tr>
         <tr>
           <th><label for="auto-read-alphapolis-settings">アルファポリスの作品の設定の画面</label></th>
-          <td><select id="auto-read-alphapolis-settings" data-auto-read="alphapolis|settings" disabled><option value="undecided">まだ決めていない（次に開いたときにお尋ねします）</option><option value="asked">お尋ねしたが未回答（開いても取得しません）</option><option value="auto">自動で取得する</option><option value="manual">今までどおり押して取得する</option></select></td>
+          <td><select id="auto-read-alphapolis-settings" data-auto-read="alphapolis|settings" disabled><option value="undecided">まだ決めていない（次に開いたときにお尋ねします）</option><option value="asked">お尋ねしたが未回答（開いても取得しません）</option><option value="auto">自動取得</option><option value="manual">押したときだけ取得</option></select></td>
         </tr>
         <tr>
           <th><label for="auto-read-novelportal">ノベルポータルの公募の一覧</label></th>
-          <td><select id="auto-read-novelportal" data-auto-read="novelportal|contests" disabled><option value="undecided">まだ決めていない（次に開いたときにお尋ねします）</option><option value="asked">お尋ねしたが未回答（開いても取得しません）</option><option value="auto">自動で取得する</option><option value="manual">今までどおり押して取得する</option></select></td>
+          <td><select id="auto-read-novelportal" data-auto-read="novelportal|contests" disabled><option value="undecided">まだ決めていない（次に開いたときにお尋ねします）</option><option value="asked">お尋ねしたが未回答（開いても取得しません）</option><option value="auto">自動取得</option><option value="manual">押したときだけ取得</option></select></td>
         </tr>
         <tr>
           <th><label for="auto-read-tsukuritemirai">ツクリテミライの公募の一覧</label></th>
-          <td><select id="auto-read-tsukuritemirai" data-auto-read="tsukuritemirai|contests" disabled><option value="undecided">まだ決めていない（次に開いたときにお尋ねします）</option><option value="asked">お尋ねしたが未回答（開いても取得しません）</option><option value="auto">自動で取得する</option><option value="manual">今までどおり押して取得する</option></select></td>
+          <td><select id="auto-read-tsukuritemirai" data-auto-read="tsukuritemirai|contests" disabled><option value="undecided">まだ決めていない（次に開いたときにお尋ねします）</option><option value="asked">お尋ねしたが未回答（開いても取得しません）</option><option value="auto">自動取得</option><option value="manual">押したときだけ取得</option></select></td>
         </tr>
         <tr>
           <th><label for="auto-read-kakuyomu-rankings">カクヨムのランキング</label></th>
-          <td><select id="auto-read-kakuyomu-rankings" data-auto-read="kakuyomu|rankings" disabled><option value="undecided">まだ決めていない（次に開いたときにお尋ねします）</option><option value="asked">お尋ねしたが未回答（開いても取得しません）</option><option value="auto">自動で取得する</option><option value="manual">今までどおり押して取得する</option></select></td>
+          <td><select id="auto-read-kakuyomu-rankings" data-auto-read="kakuyomu|rankings" disabled><option value="undecided">まだ決めていない（次に開いたときにお尋ねします）</option><option value="asked">お尋ねしたが未回答（開いても取得しません）</option><option value="auto">自動取得</option><option value="manual">押したときだけ取得</option></select></td>
         </tr>
         <tr>
           <th><label for="auto-read-alphapolis-rankings">アルファポリスのランキング</label></th>
-          <td><select id="auto-read-alphapolis-rankings" data-auto-read="alphapolis|rankings" disabled><option value="undecided">まだ決めていない（次に開いたときにお尋ねします）</option><option value="asked">お尋ねしたが未回答（開いても取得しません）</option><option value="auto">自動で取得する</option><option value="manual">今までどおり押して取得する</option></select></td>
+          <td><select id="auto-read-alphapolis-rankings" data-auto-read="alphapolis|rankings" disabled><option value="undecided">まだ決めていない（次に開いたときにお尋ねします）</option><option value="asked">お尋ねしたが未回答（開いても取得しません）</option><option value="auto">自動取得</option><option value="manual">押したときだけ取得</option></select></td>
         </tr>
       </tbody>
     </table>
     <p class="note">
       公募の一覧は、開いたときに取得した分を、この拡張の中にページごとに1つだけ置いておきます（押したときに画面を読めなかったときに使います）。
-      カクヨムの章立ては、これまでどおり右クリックの「章立てを取得」を選んだときだけ読みます。
+      カクヨムの章立ては、これまでどおり右クリックの「章立て取得」を選んだときだけ読みます。
     </p>
     <p class="note">
-      ランキング（カクヨム・アルファポリス）では、ご自分の作品として覚えた作品の順位だけを読みます（ほかの方の作品の順位や作品名は読みません）。
+      ランキング（カクヨム・アルファポリス）では、ご自分の作品として登録した作品の順位だけを読みます（ほかの方の作品の順位や作品名は読みません）。
       載っていれば、アイコンの吹き出しでお祝いします。小説家になろうのランキングでは何もしません。
     </p>
     <p id="auto-read-result" class="result" role="status"></p>
@@ -296,16 +296,16 @@
     <p id="stash-count" class="muted">読み込んでいます…</p>
     <pre id="stash-list" class="list"></pre>
     <p class="buttons">
-      <button id="hand-now" type="button">まとめて渡す</button>
-      <button id="clear-stash" type="button">溜まりを空にする</button>
+      <button id="hand-now" type="button">一括受け渡し</button>
+      <button id="clear-stash" type="button">溜まりの消去</button>
     </p>
     <p id="handed-summary" class="muted"></p>
     <p class="buttons">
-      <button id="hand-again" type="button">もう一度渡す</button>
+      <button id="hand-again" type="button">再受け渡し</button>
     </p>
     <p class="note">
       渡した分は、統合小説執筆環境が受け取れたかをこの拡張では確かめられないので、次に渡すまで（長くても7日）控えておきます。
-      取り込めなかったときは「もう一度渡す」を押してください。溜めておけるのは <span id="limit-items"></span> 画面までで、
+      取り込めなかったときは「再受け渡し」を押してください。溜めておけるのは <span id="limit-items"></span> 画面までで、
       越えたら古いものから消えます。
     </p>
     <p id="action-result" class="result" role="status"></p>
@@ -325,7 +325,7 @@
       記録はこの拡張の中にだけあり、どこへも送らず、統合小説執筆環境へ渡す分にも入れません。
     </p>
     <p class="buttons">
-      <button id="clear-press-log" type="button">診断の記録を消す</button>
+      <button id="clear-press-log" type="button">診断の記録削除</button>
     </p>
     <p id="press-log-result" class="result" role="status"></p>
   </section>
@@ -342,19 +342,19 @@
       押したときだけ作り、どこへも送りません。添えるかどうかは、中身を見てから決められます。
     </p>
     <ul class="note">
-      <li>入れるもの：この拡張の版・入れ方・ブラウザと OS の種類・「統合小説執筆環境へ渡す」の入り切り・覚えた作品の数（サイトごと）・溜まりの件数・開いたときの自動取得の答え・上の「診断」の記録（押して何をしたか、止めたときの理由）</li>
+      <li>入れるもの：この拡張の版・入れ方・ブラウザと OS の種類・「統合小説執筆環境へ渡す」の入り切り・登録した作品の数（サイトごと）・溜まりの件数・開いたときの自動取得の答え・上の「診断」の記録（押して何をしたか、止めたときの理由）</li>
       <li>伏せるもの：アドレスの中の数字は「#」、なろうの Nコードは「N#」、ユーザー名やタグの名前のような部分は「〈語〉」</li>
       <li>入れないもの：欄に入れた本文・題・章、クリップボードの中身、作品の番号、作品名、読者の反応の数、アドレスそのもの、会員の情報</li>
     </ul>
     <p class="buttons">
-      <button id="make-issue-report" type="button">障害報告用の記録を書き出す</button>
+      <button id="make-issue-report" type="button">障害報告用の記録書き出し</button>
     </p>
     <p id="issue-report-result" class="result" role="status"></p>
     <div id="issue-report-next" hidden>
       <pre id="issue-report-preview" class="list"></pre>
       <p class="buttons">
-        <a id="save-issue-report" class="button-link" download>ファイルに保存する</a>
-        <button id="copy-issue-summary" type="button">要約をコピー</button>
+        <a id="save-issue-report" class="button-link" download>ファイル保存</a>
+        <button id="copy-issue-summary" type="button">要約コピー</button>
       </p>
       <p>
         保存したら、
@@ -364,7 +364,7 @@
           href="https://discord.com/channels/1561045589142142976/1561059988237983790"
           target="_blank"
           rel="noopener noreferrer"
-          >Discord で報告する</a
+          >Discord で報告</a
         >
         を押してください。ファイルの名前をクリップボードへ写してから、#不具合報告 のチャンネルを新しいタブで開きます。
       </p>
@@ -377,7 +377,7 @@
       </ol>
       <p class="note">
         まだサーバーに入っていない方は、上の「Discord のサーバー「小説執筆部屋」」のリンクから先に参加してください。
-        ファイルを添えずに送るときは、［要約をコピー］を押して、入力窓へ欄ごとに貼ってください。
+        ファイルを添えずに送るときは、［要約コピー］を押して、入力窓へ欄ごとに貼ってください。
       </p>
       <p id="issue-report-copy-result" class="result" role="status"></p>
     </div>
@@ -393,8 +393,8 @@
       <li>勝手に新しいタブを開きません。開くのは、入れた直後のこのページと、アイコンの右クリックで選んだときのこのページ、「統合小説執筆環境へ渡す」を切っているときにアイコンを押したときのこのページ、上の「統合小説執筆環境」のリンクを押したときだけです（リンクにデータは載せません）</li>
       <li>ログイン画面では動きません</li>
       <li>本文は読みません。読むのは、ご自分の管理画面と、ご自分の作品のなろうファンDB のページに出ている数と、集計の見出しに出す作品名・タグ・連載の状態（連載中か完結か）だけです。ほかの方の作品は記録しません（どなたの作品でも開ける画面では、「覚える」を選んだ作品だけを記録します）</li>
-      <li>公募の一覧のページ（ノベルポータル・ツクリテミライの3ページ）では、アイコンを押したときに、並んでいる公募を読んでクリップボードへ置きます。開いたときに読むのは「自動で取得する」と答えたときだけで、そのときはページごとに最新の1つだけこの拡張の中に置きます</li>
-      <li>カクヨムの作品管理の画面では、右クリックの「章立てを取得」を選んだときだけ、話の題と大見出しを読んでクリップボードへ置きます。この拡張の中には残しません</li>
+      <li>公募の一覧のページ（ノベルポータル・ツクリテミライの3ページ）では、アイコンを押したときに、並んでいる公募を読んでクリップボードへ置きます。開いたときに読むのは「自動取得」と答えたときだけで、そのときはページごとに最新の1つだけこの拡張の中に置きます</li>
+      <li>カクヨムの作品管理の画面では、右クリックの「章立て取得」を選んだときだけ、話の題と大見出しを読んでクリップボードへ置きます。この拡張の中には残しません</li>
       <li>なろう本体とそのアクセス解析（KASASAGI）は読みません</li>
       <li>開いただけでは貼り込みません。承認したページの種類だけ、開いたときに読みます（承認は上の「開いたときの自動取得」で取り消せます）。読むのは開いたときに1回だけです（ページを見張り続けません）</li>
     </ul>
