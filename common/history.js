@@ -1153,7 +1153,7 @@
   function formatReport(history, ownWorks, now) {
     const 報告 = buildReport(history, ownWorks, now);
     if (報告.length === 0) {
-      return "まだ、ご自分の作品を覚えていません。上の「はじめに」の手順で、ご自分の作品の画面を開いてください。";
+      return "まだ、ご自分の作品を登録していません。上の「はじめに」の手順で、ご自分の作品の画面を開いてください。";
     }
     return 報告.map((r) => formatWorkReport(r).join("\n")).join("\n\n");
   }

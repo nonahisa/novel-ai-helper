@@ -127,7 +127,7 @@
     欄("approve-pending").disabled = false;
     欄("decline-pending").disabled = false;
     if (訊きかけ) {
-      欄("pending-text").textContent = `${文言.workLabel(訊きかけ.siteId, 訊きかけ.workId)}を、ご自分の作品として覚えますか？（${日時(訊きかけ.askedAt)}にお尋ねしました）`;
+      欄("pending-text").textContent = `${文言.workLabel(訊きかけ.siteId, 訊きかけ.workId)}を、ご自分の作品として登録しますか？（${日時(訊きかけ.askedAt)}にお尋ねしました）`;
     }
 
     const 覚えた = 様子.ownWorks || [];
@@ -208,7 +208,7 @@
     欄("issue-report-preview").textContent = 記録.document;
     欄("issue-report-result").textContent =
       `記録 ${記録.fileName} を作りました。下に中身を出しています。` +
-      "［ファイルに保存する］を押すと、ブラウザの「ダウンロード」のフォルダーに保存されます。";
+      "［ファイル保存］を押すと、ブラウザの「ダウンロード」のフォルダーに保存されます。";
     欄("issue-report-next").hidden = false;
   });
   欄("copy-issue-summary").addEventListener("click", async () => {
@@ -231,7 +231,7 @@
   });
   欄("clear-history").addEventListener("click", () => {
     // 記録は消すと戻らない（サイトは過去の日の数を出さないことが多い）。押し間違いで消さないよう、一度だけ確かめる
-    if (!window.confirm("集計の記録（日ごとの数と、覚えた作品名）を消します。消した分は戻りません（作品名は、その作品の画面をもう一度開くと戻ります）。よろしいですか？（覚えた作品と、統合小説執筆環境へ渡す溜まりは残ります）")) {
+    if (!window.confirm("集計の記録（日ごとの数と、登録した作品名）を消します。消した分は戻りません（作品名は、その作品の画面をもう一度開くと戻ります）。よろしいですか？（登録した作品と、統合小説執筆環境へ渡す溜まりは残ります）")) {
       return;
     }
     押した(欄("clear-history"), { type: "options-clear-history" }, 欄("report-result"));

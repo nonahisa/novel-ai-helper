@@ -49,8 +49,8 @@ describe("いまの画面でできる1つのこと（0.8.0）", () => {
     expect(行い.kind).toBe("fill");
     expect(行い.badgeText).toBe("貼");
     expect(行い.badgeColor).toBe(BADGES.fill.color);
-    expect(行い.title).toBe("統合小説執筆環境ヘルパー：この画面に貼り込む");
-    expect(行い.menuTitle).toBe("本文を貼り込み");
+    expect(行い.title).toBe("統合小説執筆環境ヘルパー：本文貼り込み");
+    expect(行い.menuTitle).toBe("本文貼り込み");
   });
 
   it("読者の反応を読める画面なら、まとめて渡す（0.9.0）。印は「読」、溜まっていれば「読3」", () => {
@@ -59,8 +59,8 @@ describe("いまの画面でできる1つのこと（0.8.0）", () => {
       expect(行い.kind, url).toBe("stats");
       expect(行い.badgeText, url).toBe("読");
       expect(行い.badgeColor, url).toBe(BADGES.stats.color);
-      expect(行い.title, url).toBe("統合小説執筆環境ヘルパー：読者の反応をまとめて渡す");
-      expect(行い.menuTitle, url).toBe("読者の反応を取得");
+      expect(行い.title, url).toBe("統合小説執筆環境ヘルパー：読者の反応の一括受け渡し");
+      expect(行い.menuTitle, url).toBe("読者の反応取得");
       const 溜まって = actionForPage(describePage(url, SITES, STATS_SITES), { stashCount: 3 });
       expect(溜まって.badgeText, url).toBe("読3");
     }
@@ -71,8 +71,8 @@ describe("いまの画面でできる1つのこと（0.8.0）", () => {
     expect(行い.kind).toBe("approve");
     expect(行い.badgeText).toBe("?");
     expect(行い.badgeColor).toBe(BADGES.approve.color);
-    expect(行い.title).toBe("統合小説執筆環境ヘルパー：この作品を自分の作品として覚える");
-    expect(行い.menuTitle).toBe("自分の作品として覚える");
+    expect(行い.title).toBe("統合小説執筆環境ヘルパー：自分の作品として登録");
+    expect(行い.menuTitle).toBe("自分の作品として登録");
   });
 
   it("溜まりがあれば、ほかの画面では「まとめて渡す」。このタブだけの印は付けない（全体の印が出る）", () => {
@@ -80,8 +80,8 @@ describe("いまの画面でできる1つのこと（0.8.0）", () => {
       const 行い = actionForPage(describePage(url, SITES, STATS_SITES), { stashCount: 2 });
       expect(行い.kind, url).toBe("hand");
       expect(行い.badgeText, url).toBe(null);
-      expect(行い.title, url).toBe("統合小説執筆環境ヘルパー：溜まった読者の反応をまとめて渡す");
-      expect(行い.menuTitle, url).toBe("読者の反応を取得（溜めた分）");
+      expect(行い.title, url).toBe("統合小説執筆環境ヘルパー：溜まった読者の反応の一括受け渡し");
+      expect(行い.menuTitle, url).toBe("読者の反応取得（溜めた分）");
     }
     // 話の作成画面では、溜まりがあっても貼り込み
     expect(actionForPage(describePage(画面.話の作成画面, SITES, STATS_SITES), { stashCount: 2 }).kind).toBe("fill");
@@ -155,8 +155,8 @@ describe("「統合小説執筆環境へ渡す」を切っているとき（0.11
       expect(行い.kind, url).toBe("report");
       expect(行い.badgeText, url).toBe("読");
       expect(行い.badgeColor, url).toBe(BADGES.stats.color);
-      expect(行い.title, url).toBe("統合小説執筆環境ヘルパー：読者の反応の集計を見る");
-      expect(行い.menuTitle, url).toBe("集計を表示");
+      expect(行い.title, url).toBe("統合小説執筆環境ヘルパー：読者の反応の集計表示");
+      expect(行い.menuTitle, url).toBe("集計表示");
       expect(行い.menuVisible, url).toBe(true);
     }
   });
@@ -173,8 +173,8 @@ describe("「統合小説執筆環境へ渡す」を切っているとき（0.11
     expect(行い.kind).toBe("fill");
     expect(行い.badgeText).toBe("貼");
     expect(行い.badgeColor).toBe(BADGES.fill.color);
-    expect(行い.title).toBe("統合小説執筆環境ヘルパー：この画面に貼り込む");
-    expect(行い.menuTitle).toBe("本文を貼り込み");
+    expect(行い.title).toBe("統合小説執筆環境ヘルパー：本文貼り込み");
+    expect(行い.menuTitle).toBe("本文貼り込み");
     expect(行い.menuVisible).toBe(true);
   });
 
@@ -247,7 +247,7 @@ describe("押した結果の知らせ（0.8.0）", () => {
     expect(Messages.notificationFor("stats", false, "x").title).toBe("渡せませんでした");
     expect(Messages.notificationFor("hand", true, "x").title).toBe("読者の反応をまとめて渡しました");
     expect(Messages.notificationFor("hand", false, "x").title).toBe("渡せませんでした");
-    expect(Messages.notificationFor("approved", true, "x").title).toBe("ご自分の作品として覚えました");
+    expect(Messages.notificationFor("approved", true, "x").title).toBe("ご自分の作品として登録しました");
     expect(Messages.notificationFor(null, false, "x").title).toBe("この画面ではできることがありません");
     // 処理中・思わぬ失敗を「この画面ではできることがありません」と言わない
     expect(Messages.notificationFor("busy", false, "x").title).toBe("まだ前の分を処理しています");
@@ -508,8 +508,8 @@ describe("公募の一覧のページ（0.12.0）", () => {
       expect(行い.kind, url).toBe("contests");
       expect(行い.badgeText).toBe("募");
       expect(行い.badgeColor).toBe(BADGES.contests.color);
-      expect(行い.title).toBe("統合小説執筆環境ヘルパー：公募の一覧を統合小説執筆環境へ渡す");
-      expect(行い.menuTitle).toBe("公募一覧を取得");
+      expect(行い.title).toBe("統合小説執筆環境ヘルパー：公募一覧の受け渡し（統合小説執筆環境）");
+      expect(行い.menuTitle).toBe("公募一覧取得");
       expect(行い.menuVisible).toBe(true);
     }
   });
@@ -517,8 +517,8 @@ describe("公募の一覧のページ（0.12.0）", () => {
   it("「統合小説執筆環境へ渡す」を切っていても、コピーはする（集計は開かない）", () => {
     const 行い = actionForPage(describePage(一覧[0], SITES, STATS_SITES), { handToIde: false });
     expect(行い.kind).toBe("contests");
-    expect(行い.title).toBe("統合小説執筆環境ヘルパー：公募の一覧をコピーする");
-    expect(行い.menuTitle).toBe("公募一覧をコピー");
+    expect(行い.title).toBe("統合小説執筆環境ヘルパー：公募一覧コピー");
+    expect(行い.menuTitle).toBe("公募一覧コピー");
   });
 
   it("渡したあとに呼ぶのは公募の取り込み口（データはリンクに載せない）", () => {
@@ -563,9 +563,9 @@ describe("右クリックの項目の名（0.13.3。作者の裁定 2026-10-11�
       expect(名.length, 名).toBeLessThanOrEqual(20);
       expect(名, 名).not.toContain("統合小説執筆環境");
     }
-    expect(Messages.MENU_LABELS.stats).toBe("読者の反応を取得");
-    expect(Messages.CHAPTERS_MENU_TITLE).toBe("章立てを取得");
-    expect(Messages.MENU_LABELS.contests).toBe("公募一覧を取得");
+    expect(Messages.MENU_LABELS.stats).toBe("読者の反応取得");
+    expect(Messages.CHAPTERS_MENU_TITLE).toBe("章立て取得");
+    expect(Messages.MENU_LABELS.contests).toBe("公募一覧取得");
   });
 
   it("作品管理の画面で並ぶ2つ（読者の反応・章立て）は、頭の言葉が違う（押し間違えない）", () => {
@@ -575,11 +575,78 @@ describe("右クリックの項目の名（0.13.3。作者の裁定 2026-10-11�
   });
 
   it("アイコンに重ねたときの説明は、これまでどおり拡張名つきの言い方", () => {
-    expect(Messages.actionTitle("stats")).toBe("統合小説執筆環境ヘルパー：読者の反応をまとめて渡す");
-    expect(Messages.actionTitle("report")).toBe("統合小説執筆環境ヘルパー：読者の反応の集計を見る");
+    expect(Messages.actionTitle("stats")).toBe("統合小説執筆環境ヘルパー：読者の反応の一括受け渡し");
+    expect(Messages.actionTitle("report")).toBe("統合小説執筆環境ヘルパー：読者の反応の集計表示");
   });
 
   it("できることが無い画面では、右クリックの名は拡張名だけ（項目そのものを出さない）", () => {
     expect(Messages.menuTitle(null)).toBe(Messages.APP_NAME);
+  });
+});
+
+/**
+ * 1.1.4：メニュー・ボタンの名は、文にせず名詞の形にそろえる（作者の決め表 2026-11-30、母艦経由。
+ * 統合 0.79.0 と同じ決まり：助詞と和語の動詞を落として漢語で体言止め）。答えの一語（覚える／覚えない）はそのまま。
+ */
+describe("メニュー・ボタンの名は名詞の形（1.1.4）", () => {
+  it("右クリックの項目とアイコンの説明", () => {
+    expect(Messages.MENU_LABELS).toEqual({
+      fill: "本文貼り込み",
+      stats: "読者の反応取得",
+      approve: "自分の作品として登録",
+      hand: "読者の反応取得（溜めた分）",
+      report: "集計表示",
+      contests: "公募一覧取得",
+      contestsCopy: "公募一覧コピー",
+      rankings: "順位取得",
+    });
+    const 説明 = (k) => Messages.actionTitle(k).replace(`${Messages.APP_NAME}：`, "");
+    expect(["fill", "stats", "approve", "hand", "report", "contests", "contestsCopy", "rankings"].map(説明)).toEqual([
+      "本文貼り込み",
+      "読者の反応の一括受け渡し",
+      "自分の作品として登録",
+      "溜まった読者の反応の一括受け渡し",
+      "読者の反応の集計表示",
+      "公募一覧の受け渡し（統合小説執筆環境）",
+      "公募一覧コピー",
+      "自分の作品の順位取得",
+    ]);
+    expect(Messages.AUTO_READ.BUTTONS).toEqual(["自動取得", "押したときだけ取得"]);
+    expect(Messages.APPROVE_BUTTONS).toEqual(["覚える", "覚えない"]);
+  });
+
+  it("説明のページのボタンの名", () => {
+    const html = 読む("options.html");
+    const 名 = (id) => {
+      const m = html.match(new RegExp(`id="${id}"[^>]*>\\s*([^<]+?)\\s*<`));
+      return m && m[1];
+    };
+    expect({
+      "refresh-report": 名("refresh-report"),
+      "clear-history": 名("clear-history"),
+      "save-own": 名("save-own"),
+      "hand-now": 名("hand-now"),
+      "clear-stash": 名("clear-stash"),
+      "hand-again": 名("hand-again"),
+      "clear-press-log": 名("clear-press-log"),
+      "make-issue-report": 名("make-issue-report"),
+      "save-issue-report": 名("save-issue-report"),
+      "copy-issue-summary": 名("copy-issue-summary"),
+    }).toEqual({
+      "refresh-report": "集計の再読み込み",
+      "clear-history": "集計の記録削除",
+      "save-own": "覚えた作品の保存",
+      "hand-now": "一括受け渡し",
+      "clear-stash": "溜まりの消去",
+      "hand-again": "再受け渡し",
+      "clear-press-log": "診断の記録削除",
+      "make-issue-report": "障害報告用の記録書き出し",
+      "save-issue-report": "ファイル保存",
+      "copy-issue-summary": "要約コピー",
+    });
+    // 選び欄の言葉も、答えのボタンと同じ名
+    expect(html).not.toContain("自動で取得する");
+    expect(html).not.toContain("今までどおり押して取得する");
+    expect(html).toContain("Discord で報告</a");
   });
 });

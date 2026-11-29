@@ -394,7 +394,7 @@ describe("アイコンの印と行い", () => {
     expect(見立て).toMatchObject({ kind: "rankings", siteId: "kakuyomu", pageKind: "rankings" });
     for (const handToIde of [true, false]) {
       const 行い = Actions.actionForPage(見立て, { stashCount: 3, handToIde });
-      expect(行い).toMatchObject({ kind: "rankings", badgeText: "位", menuTitle: "順位を取得", menuVisible: true });
+      expect(行い).toMatchObject({ kind: "rankings", badgeText: "位", menuTitle: "順位取得", menuVisible: true });
     }
     expect(PageState.describePage("https://www.alphapolis.co.jp/novel/ranking/hot", Sites.SITES, Stats.STATS_SITES).kind).toBe("rankings");
   });
