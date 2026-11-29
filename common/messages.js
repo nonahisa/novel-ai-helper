@@ -934,6 +934,9 @@
   /** 前の処理がまだ終わっていないときに、もう一度押された（0.8.0）。 */
   const busy = "前に押した分を、まだ処理しています。終わってから、もう一度押してください。";
 
+  /** 貼り込みの確認の窓が、そのタブでまだ開いているときに、もう一度押された（1.1.3） */
+  const fillWaiting = "この画面で、貼り込みの確認の窓がまだ開いています。窓で答えてから、もう一度押してください。";
+
   /** 思わぬ失敗（0.8.0。以前はポップアップの中に直書きしていた）。 */
   const unexpected = (detail) => `思わぬ問題が起きました：${detail}`;
 
@@ -1066,6 +1069,7 @@
     notificationFor,
     clipboardReadFailed,
     busy,
+    fillWaiting,
     unexpected,
     SITE_LABELS,
     siteLabel,

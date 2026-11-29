@@ -19,6 +19,11 @@
   const PRESS_LOG_MAX = 10;
   /** 1件のアドレスの形の長さの上限（変わったアドレスで保存が膨らまないように） */
   const SHAPE_MAX = 200;
+  /**
+   * 結果待ちの行を「結果が届かなかった」とみなすまでの時間（1.1.3）。確認の窓を開いたまま席を外しても
+   * 届くよう長めに取る。それまでは、あとから押した行に押し流されない
+   */
+  const WAITING_MAX_MS = 30 * 60 * 1000;
 
   /** ホストが、残してよいホストの一覧に入るか（サブドメインも含む） */
   function hostKnown(host, knownHosts) {
@@ -65,6 +70,8 @@
     done: "済み",
     stopped: "止めた",
     waiting: "結果待ち",
+    // 1.1.3：結果待ちのまま WAITING_MAX_MS が過ぎた（ページを閉じた・保存に失敗した・押し流された前の版の行など）
+    lost: "結果が届かなかった",
   };
 
   /** 止めた理由の札と、作者が読む名前（説明のページ・障害報告用の記録に出す） */
@@ -110,6 +117,7 @@
     "rankings-not-found": "ランキングに作品が無い",
     "rankings-no-own-works": "このサイトで覚えた作品が無い",
     "rankings-read": "ランキングを読めなかった",
+    "fill-waiting": "確認の窓が開いたまま",
   };
 
   /** 結果待ちの押しの鍵（ページ側の結果を、同じ押しの1件へ戻すため。中身は乱数だけ） */
@@ -145,8 +153,17 @@
 
   /** この次の部分は、どんな字でも必ず伏せる（人の名前・タグの名前が入る） */
   const ALWAYS_MASK_AFTER = new Set(["users", "user", "tags"]);
-  /** この次の2つまでの部分は、英小文字と _ だけならそのまま（ランキングのジャンルと期間の名） */
+  /** この次の2つまでの部分は、下の名ならそのまま（ランキングのジャンルと期間の名） */
   const CATEGORY_AFTER = new Set(["rankings", "ranking", "rank"]);
+  /**
+   * ランキングのジャンル・期間・種類の名（1.1.3。content/statsSites.js の表と同じ。test/pressLog.test.js が見張る）。
+   * 1.1.2 までは英小文字なら何でも残していた——ここに無い名は〈語〉に伏せる
+   */
+  const CATEGORY_WORDS = new Set([
+    "daily", "weekly", "monthly", "yearly", "entire", "all",
+    "fantasy", "action", "sf", "love_story", "romance", "drama", "horror", "mystery", "nonfiction", "history",
+    "criticism", "others", "hot", "annual", "completed",
+  ]);
 
   /** アドレスの形の、決まった語でない部分を〈語〉に伏せる。伏せた数も返す */
   function maskShape(shape) {
@@ -172,7 +189,7 @@
         }
         // 数字を # にした語（例 weekly_#・#contest）は、# と前後の記号を外して語として見る
         const 語 = part.replace(/#/g, "").replace(/^[-_.]+|[-_.]+$/g, "");
-        if (語 === "" || SHAPE_WORDS.has(語) || (区分 && /^[a-z_]+$/.test(語))) {
+        if (語 === "" || SHAPE_WORDS.has(語) || (区分 && CATEGORY_WORDS.has(語))) {
           if (ALWAYS_MASK_AFTER.has(語)) 必ず伏せる = true;
           if (CATEGORY_AFTER.has(語)) 区分の残り = 2;
           return part;
@@ -184,8 +201,51 @@
     return { shape: 形, masked };
   }
 
-  /** 保存から読んだものを、形を確かめながら記録にする（壊れた行は捨てる。札だけ壊れていれば札を捨てる） */
-  function normalizeLog(raw) {
+  /** 伏せた形を上限で切る（1.1.3：〈語〉を途中で切らないよう、はみ出す部分は区切りの「/」から捨てる） */
+  function 上限で切る(shape) {
+    if (shape.length <= SHAPE_MAX) {
+      return shape;
+    }
+    const 切った = shape.slice(0, SHAPE_MAX);
+    const 区切り = 切った.lastIndexOf("/");
+    return 区切り > 0 ? 切った.slice(0, 区切り + 1) : 切った.replace(/〈語?$/, "");
+  }
+
+  /** 伏せて、上限で切る */
+  function 伏せた形(shape) {
+    return 上限で切る(maskShape(shape).shape);
+  }
+
+  /** 結果待ちのまま、時が過ぎていないか（時が無ければ過ぎていないとみなす） */
+  function 待ちが新しい(e, now) {
+    if (e.result !== "waiting") {
+      return false;
+    }
+    if (!(now instanceof Date) || Number.isNaN(now.getTime())) {
+      return true;
+    }
+    const 押した = Date.parse(e.at);
+    return Number.isNaN(押した) || now.getTime() - 押した <= WAITING_MAX_MS;
+  }
+
+  /**
+   * 上限まで詰める（1.1.3）。古いものから消すが、まだ新しい結果待ちの行は後回しにする
+   * （結果が届く前に何度も押されても、届いた結果を戻せるように）。それしか無ければ古いものから消す
+   */
+  function 詰める(entries, now) {
+    const 残す = entries.slice();
+    while (残す.length > PRESS_LOG_MAX) {
+      const 何番 = 残す.findIndex((e) => !待ちが新しい(e, now));
+      残す.splice(何番 < 0 ? 0 : 何番, 1);
+    }
+    return 残す;
+  }
+
+  /**
+   * 保存から読んだものを、形を確かめながら記録にする（壊れた行は捨てる。札だけ壊れていれば札を捨てる）。
+   * now を渡すと（1.1.3）、結果待ちのまま WAITING_MAX_MS が過ぎた行を「結果が届かなかった」にする
+   */
+  function normalizeLog(raw, now) {
     const 行たち = raw && Array.isArray(raw.entries) ? raw.entries : [];
     const 良い = 行たち
       .filter(
@@ -199,9 +259,10 @@
       )
       .map((e) =>
         // 1.1.1：前の版で名前のまま残った行も、読むときに伏せ直す（消さない）
-        withOutcome({ at: e.at, place: e.place, shape: maskShape(e.shape).shape.slice(0, SHAPE_MAX), did: e.did, posted: !!e.posted }, e.result, e.reason, e.id)
-      );
-    return { entries: 良い.slice(-PRESS_LOG_MAX) };
+        withOutcome({ at: e.at, place: e.place, shape: 伏せた形(e.shape), did: e.did, posted: !!e.posted }, e.result, e.reason, e.id)
+      )
+      .map((e) => (e.result === "waiting" && !待ちが新しい(e, now) ? withOutcome({ at: e.at, place: e.place, shape: e.shape, did: e.did, posted: e.posted }, "lost") : e));
+    return { entries: 詰める(良い, now) };
   }
 
   /**
@@ -216,7 +277,7 @@
     const 形 = shapeOf(press && press.url, knownHosts);
     const place = 形.place;
     // 1.1.1：ユーザー名・タグの名のような、決まった語でない部分は保存の前に〈語〉にする
-    const shape = maskShape(形.shape).shape.slice(0, SHAPE_MAX);
+    const shape = 伏せた形(形.shape);
     const d = now instanceof Date && !Number.isNaN(now.getTime()) ? now : new Date();
     const 行 = withOutcome(
       {
@@ -230,7 +291,7 @@
       press && press.reason,
       press && press.id
     );
-    return { entries: normalizeLog(log).entries.concat([行]).slice(-PRESS_LOG_MAX) };
+    return { entries: 詰める(normalizeLog(log, d).entries.concat([行]), d) };
   }
 
   /**
@@ -282,9 +343,9 @@
     error: "思わぬ失敗",
   };
 
-  /** 説明のページに出す字（1件1行。新しい順） */
-  function formatLog(log, toLocal) {
-    const 行たち = normalizeLog(log).entries.slice().reverse();
+  /** 説明のページに出す字（1件1行。新しい順）。now を渡すと、届かなかった結果待ちをそう書く（1.1.3） */
+  function formatLog(log, toLocal, now) {
+    const 行たち = normalizeLog(log, now).entries.slice().reverse();
     if (行たち.length === 0) {
       return "まだ記録はありません。投稿サイトの画面でツールバーのアイコンを押すと、ここに残ります。";
     }
@@ -304,6 +365,7 @@
   const api = {
     PRESS_LOG_MAX,
     SHAPE_MAX,
+    WAITING_MAX_MS,
     DID_LABELS,
     RESULT_LABELS,
     REASON_LABELS,

@@ -173,3 +173,59 @@ describe("封筒を断った理由の札（1.1.0 の見直し 2026-11-29）", ()
     }
   });
 });
+
+describe("1.1.2 の見直しの残り（1.1.3。2026-11-29）", () => {
+  const 入る = ["kakuyomu.jp", "www.alphapolis.co.jp"];
+  const 時 = (分) => new Date(Date.UTC(2026, 10, 29, 0, 分));
+
+  it("結果待ちの行は、あとから10回押しても押し流さず、結果が届けば直せる", () => {
+    let 記録 = PressLog.addPress({ entries: [] }, { url: "https://kakuyomu.jp/my/works/1/episodes/new", did: "fill", result: "waiting", id: "abcd1234" }, 入る, 時(0));
+    for (let i = 1; i <= 10; i += 1) {
+      記録 = PressLog.addPress(記録, { url: "https://kakuyomu.jp/works/1/accesses", did: "stats", result: "done" }, 入る, 時(i));
+    }
+    expect(記録.entries).toHaveLength(PressLog.PRESS_LOG_MAX);
+    const 直した = PressLog.settleResult(記録, "abcd1234", true);
+    expect(直した.entries.filter((e) => e.did === "fill")).toEqual([expect.objectContaining({ result: "done" })]);
+  });
+
+  it("30分たっても結果が届かない行は「結果が届かなかった」にし、押し流してよい行にする", () => {
+    const 記録 = PressLog.addPress({ entries: [] }, { url: "https://kakuyomu.jp/my/works/1/episodes/new", did: "fill", result: "waiting", id: "abcd1234" }, 入る, 時(0));
+    const 後 = PressLog.normalizeLog(記録, 時(31));
+    expect(後.entries[0]).toMatchObject({ result: "lost" });
+    expect("id" in 後.entries[0]).toBe(false);
+    expect(PressLog.formatLog(記録, (x) => x, 時(31))).toContain("結果が届かなかった");
+    // 時を渡さなければ、そのまま（結果待ち）
+    expect(PressLog.normalizeLog(記録).entries[0]).toMatchObject({ result: "waiting", id: "abcd1234" });
+  });
+
+  it("ランキングの次の2つは、この拡張が知っているジャンルと期間の名だけ残し、ほかの英小文字の語は伏せる", () => {
+    expect(PressLog.maskShape("/rankings/taroyamada/weekly").shape).toBe("/rankings/〈語〉/weekly");
+    expect(PressLog.maskShape("/rankings/fantasy/weekly").shape).toBe("/rankings/fantasy/weekly");
+    expect(PressLog.maskShape("/rankings/all/entire").shape).toBe("/rankings/all/entire");
+    expect(PressLog.maskShape("/novel/ranking/hot").shape).toBe("/novel/ranking/hot");
+  });
+
+  it("content/statsSites.js のランキングのジャンル・期間・種類の名は、どれも伏せずに残る", () => {
+    const 元 = require("node:fs").readFileSync(require("node:path").join(__dirname, "..", "content", "statsSites.js"), "utf8");
+    const 名 = [];
+    for (const 表 of ["カクヨムの期間", "カクヨムのジャンル", "アルファポリスの種類"]) {
+      const 始め = 元.indexOf(`const ${表} = {`);
+      const m = 始め < 0 ? null : /\{([\s\S]*?)\n {2}\};/.exec(元.slice(始め));
+      expect(m, 表).not.toBeNull();
+      for (const k of m[1].matchAll(/^\s+([a-z_]+):/gm)) 名.push(k[1]);
+    }
+    expect(名.length).toBeGreaterThan(15);
+    for (const n of 名) {
+      expect(PressLog.maskShape(`/rankings/${n}/${n}`).shape, n).toBe(`/rankings/${n}/${n}`);
+    }
+  });
+
+  it("長いアドレスを200字で切るときは区切りの「/」で切り、〈語〉を途中で切らない", () => {
+    for (let 前 = 150; 前 < 200; 前 += 1) {
+      const url = "https://kakuyomu.jp/" + "my/".repeat(Math.floor(前 / 3)) + "users/" + "x".repeat(10) + "/" + "y".repeat(80);
+      const 形 = PressLog.addPress({ entries: [] }, { url, did: "nothing" }, 入る, 時(0)).entries[0].shape;
+      expect(形.length).toBeLessThanOrEqual(PressLog.SHAPE_MAX);
+      expect(形.replace(/〈語〉/g, ""), 形).not.toMatch(/[〈〉]/);
+    }
+  });
+});
