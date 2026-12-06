@@ -94,6 +94,8 @@
     "envelope-bad-workid": "作品の番号の形が合わない",
     "envelope-bad-chapter": "章の形が合わない",
     "envelope-bad-postref": "話の番号の形が合わない",
+    "envelope-bad-html": "書式つきの本文の形が合わない",
+    "envelope-bad-images": "画像の形が合わない",
     "match-bad-url": "画面のアドレスを読めない",
     "match-site-mismatch": "別のサイトの原稿",
     "match-unsupported-site": "貼り込みに対応していないサイト",

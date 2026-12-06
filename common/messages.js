@@ -90,6 +90,19 @@
       case "bad-chapter":
       case "bad-postRef":
         return "クリップボードに貼り込み用のデータがありません。VS Code の拡張機能「統合小説執筆環境」の投稿キットで、ヘルパーへ渡す形のコピーを実行してから、もう一度押してください。";
+      case "bad-html":
+        if (typeof result.detail === "string" && result.detail.startsWith("too-long")) {
+          return "貼り込もうとしている本文が長すぎます。1話分だけをコピーし直してください。";
+        }
+        return "貼り込みデータの書式つきの本文の形が合っていません。VS Code の拡張機能「統合小説執筆環境」を新しくしてから、もう一度コピーし直してください。";
+      case "bad-images":
+        if (typeof result.detail === "string" && result.detail.startsWith("too-many")) {
+          return `貼り込みデータの画像が多すぎます（${result.detail.split(":")[1]}枚。20枚まで）。画像を減らすか、話を分けてコピーし直してください。`;
+        }
+        if (typeof result.detail === "string" && result.detail.startsWith("too-large")) {
+          return "貼り込みデータに 10MB を超える画像があります（note に載せられる画像は1枚 10MB まで）。画像を小さくしてから、もう一度コピーし直してください。";
+        }
+        return "貼り込みデータの画像の形が合っていません（JPEG か PNG だけを渡せます）。VS Code の拡張機能「統合小説執筆環境」を新しくしてから、もう一度コピーし直してください。";
       case "bad-version":
         // どちらが古いかはここでは決められない（データが新しすぎても古すぎても
         // 同じ失敗になる）ので、両方を新しくしてもらう

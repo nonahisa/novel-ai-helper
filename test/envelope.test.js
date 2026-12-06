@@ -191,3 +191,51 @@ describe("封筒の章（chapter。0.15.0。省いてよい欄なので版は1�
     expect(文).toContain("コピー");
   });
 });
+
+describe("note の封筒（1.2.0。省いてよい欄 html・images を足すだけなので版は1のまま）", () => {
+  const 画像 = (上書き = {}) => Object.assign({ ref: "1", mime: "image/jpeg", data: "/9j/4AAQ" }, 上書き);
+
+  it("site に note を読める", () => {
+    const r = parseEnvelope(正しい封筒({ site: "note", workId: undefined }));
+    expect(r.ok).toBe(true);
+    expect(r.envelope.site).toBe("note");
+  });
+
+  it("html と images を読み、そのまま渡す", () => {
+    const r = parseEnvelope(正しい封筒({ site: "note", html: "<p>a</p>", images: [画像()] }));
+    expect(r.ok).toBe(true);
+    expect(r.envelope.html).toBe("<p>a</p>");
+    expect(r.envelope.images).toEqual([{ ref: "1", mime: "image/jpeg", data: "/9j/4AAQ" }]);
+  });
+
+  it("html も images も無ければ、どちらの欄も作らない（いままでの封筒と同じ）", () => {
+    const r = parseEnvelope(正しい封筒());
+    expect(r.envelope).not.toHaveProperty("html");
+    expect(r.envelope).not.toHaveProperty("images");
+  });
+
+  it("html が文字列でない・長すぎるときは封筒ごと断る", () => {
+    expect(parseEnvelope(正しい封筒({ site: "note", html: 1 })).reason).toBe("bad-html");
+    expect(parseEnvelope(正しい封筒({ site: "note", html: "a".repeat(2000001) })).reason).toBe("bad-html");
+  });
+
+  it("images が配列でない・21枚以上・形の崩れた1枚があれば封筒ごと断る", () => {
+    const 断る = (images) => parseEnvelope(正しい封筒({ site: "note", images })).reason;
+    expect(断る({})).toBe("bad-images");
+    expect(断る(Array.from({ length: 21 }, (_v, i) => 画像({ ref: String(i) })))).toBe("bad-images");
+    expect(断る([画像({ ref: "../x" })])).toBe("bad-images");
+    expect(断る([画像({ mime: "image/svg+xml" })])).toBe("bad-images");
+    expect(断る([画像({ data: "not base64!" })])).toBe("bad-images");
+    expect(断る([画像(), 画像()])).toBe("bad-images"); // 同じ札が2つ
+  });
+
+  it("1枚が 10MB（note の上限）を超えるなら断る", () => {
+    const 大きい = "A".repeat(Math.ceil((10 * 1024 * 1024 * 4) / 3) + 8);
+    expect(parseEnvelope(正しい封筒({ site: "note", images: [画像({ data: 大きい })] })).reason).toBe("bad-images");
+  });
+
+  it("断った html・images には、作者へ次の一手を言う文がある", () => {
+    expect(messageForEnvelope(parseEnvelope(正しい封筒({ site: "note", html: 1 })))).toContain("コピー");
+    expect(messageForEnvelope(parseEnvelope(正しい封筒({ site: "note", images: {} })))).toContain("コピー");
+  });
+});
