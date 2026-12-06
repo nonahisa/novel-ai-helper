@@ -210,15 +210,19 @@
    * 見出し・段落・太字・引用・区切り線が note の形になる。HTML は受け手の物を素通しにせず、
    * common/richText.js で決めたタグだけに組み直す。封筒に html が無ければ、文字だけの本文から1行1段落で作る。
    *
-   * **画像**（作者の答え 2026-12-06「1枚30秒まで待つ」。押した間だけ）：画像のファイルを貼ると、note のページが自分で
-   * note のサーバーへ上げ、上げ終わってから（数秒）置く。待たずに次を貼ると順が崩れる（2026-12-06 の試し）。そこで
-   * 文 → 画像 → 文の順に1つずつ貼り、画像は欄の中の画像の数が増えるのを最大30秒待ってから次へ進む。
+   * **画像**（作者の答え 2026-12-06「1枚30秒まで待つ」。押した間だけ）。2026-12-06 の作者の Chrome での試しで分かったこと：
+   * - 画像のファイルを貼ると、note のページが自分で note のサーバーへ上げる。貼った直後は上げる途中の仮の画像が置かれ、
+   *   上がり終わるとアドレスが https://assets.st-note.com/… に変わる
+   * - 画像のあとはカーソルが画像の出典の欄に入り、続けて貼った文はそこへ入ってしまう（受けた扱いのまま、黙って違う所へ）
+   * - 段落を選んで画像を貼ると、画像はその段落の**すぐ後ろ**に入る
+   * そこで、文は**全部1回で**貼り、画像の位置には目印の段落（〔画像1をここに〕）を置く。そのあと画像を1枚ずつ、
+   * 目印の段落を選んで貼り、note のサーバーの画像が1枚増えるのを最大30秒待ち、増えたら目印を消して次へ進む。
    * 待つのはこの押しの間だけで、ページを見張り続ける仕組みは作らない（setTimeout で区切って数えるだけ）。
-   * 30秒で置かれなければ、そこで止めて「入れた所まで」を言う。
+   * 30秒で上がらなければそこで止める。残った目印が、どこへ画像を入れればよいかの印になる。
    * 送信・保存のボタンには触れない（貼り付けの出来事は欄にだけ配る）。ヘルパー自身は通信しない
    *
    * @returns {Promise<{ok:boolean, imagesPlaced:number, stoppedAtImage?:number}>}
-   *          ok は「最初の文を欄が受けた」。受けなければ何も入っていない
+   *          ok は「文を欄が受けた」。受けなければ何も入っていない
    */
   async function pasteRichBody(el, envelope) {
     const RichText = globalThis.NPHRichText;
@@ -227,52 +231,107 @@
         ? RichText.sanitizeToSegments(envelope.html).segments
         : [{ kind: "html", html: RichText.plainToHtml(envelope.body) }];
     const 画像の中身 = new Map((envelope.images || []).map((i) => [i.ref, i]));
-    try {
-      el.focus();
-    } catch (_e) {
-      // 欄へ合わせられなくても、出来事は欄へ直に配る
-    }
-    let imagesPlaced = 0;
-    let 何か入れた = false;
+    // 文の全部と、画像の位置の目印を1つの HTML にする
+    const 画像たち = [];
+    let html = "";
     for (const seg of segments) {
       if (seg.kind === "html") {
-        caretToEnd(el);
-        const data = new DataTransfer();
-        data.setData("text/html", seg.html);
-        data.setData("text/plain", seg.html.replace(/<[^>]+>/g, ""));
-        const ev = new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true });
-        el.dispatchEvent(ev);
-        // 編集欄が貼り付けを受けると、既定の動きを止めて自分で入れる。止めなかった＝受けていない
-        if (ev.defaultPrevented !== true) {
-          return 何か入れた ? { ok: true, imagesPlaced, stoppedAtText: true } : { ok: false, imagesPlaced };
-        }
-        何か入れた = true;
+        html += seg.html;
         continue;
       }
       const 中身 = 画像の中身.get(seg.ref);
       if (!中身) {
         continue; // 封筒の検査で1対1を確かめてあるので、ここには来ない
       }
-      const 前の数 = countImages(el);
-      caretToEnd(el);
-      const data = new DataTransfer();
-      data.items.add(imageFile(中身));
-      const ev = new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true });
-      el.dispatchEvent(ev);
-      const 置かれた = ev.defaultPrevented === true && (await waitForImage(el, 前の数));
-      if (!置かれた) {
-        return { ok: 何か入れた || imagesPlaced > 0, imagesPlaced, stoppedAtImage: imagesPlaced + 1 };
+      const 目印 = imageMarker(画像たち.length + 1);
+      画像たち.push({ 中身, 目印 });
+      html += `<p>${目印}</p>`;
+    }
+    if (html === "") {
+      return { ok: false, imagesPlaced: 0 };
+    }
+    try {
+      el.focus();
+    } catch (_e) {
+      // 欄へ合わせられなくても、出来事は欄へ直に配る
+    }
+    const 前の字数 = String(el.textContent || "").length;
+    caretToEnd(el);
+    const data = new DataTransfer();
+    data.setData("text/html", html);
+    data.setData("text/plain", envelope.body);
+    const ev = new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true });
+    el.dispatchEvent(ev);
+    // 編集欄が貼り付けを受けると、既定の動きを止めて自分で入れる。止めなかった・字が増えない＝受けていない
+    if (ev.defaultPrevented !== true || String(el.textContent || "").length <= 前の字数) {
+      return { ok: false, imagesPlaced: 0 };
+    }
+    let imagesPlaced = 0;
+    for (const { 中身, 目印 } of 画像たち) {
+      const 置けた = await placeImageAtMarker(el, 中身, 目印);
+      if (!置けた) {
+        return { ok: true, imagesPlaced, stoppedAtImage: imagesPlaced + 1 };
       }
       imagesPlaced += 1;
-      何か入れた = true;
     }
-    return { ok: 何か入れた, imagesPlaced };
+    return { ok: true, imagesPlaced };
   }
 
-  /** 欄の中の画像の数（数えるだけ。中身は読まない） */
-  function countImages(el) {
+  /** 画像の位置の目印（貼り込みが途中で止まったとき、作者がどこへ画像を入れればよいかの印にもなる） */
+  function imageMarker(n) {
+    return `〔画像${n}をここに〕`;
+  }
+
+  /** 目印の段落を探す（字がちょうど目印のもの） */
+  function findMarker(el, 目印) {
     try {
-      return el.querySelectorAll("img").length;
+      return Array.from(el.querySelectorAll("p")).find((p) => String(p.textContent || "") === 目印) || null;
+    } catch (_e) {
+      return null;
+    }
+  }
+
+  /** 段落の中身を選ぶ */
+  function selectContents(node) {
+    try {
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      const selection = globalThis.getSelection();
+      selection.removeAllRanges();
+      selection.addRange(range);
+      return true;
+    } catch (_e) {
+      return false;
+    }
+  }
+
+  /**
+   * 目印の段落を選んで画像を1枚貼り、note のサーバーの画像が1枚増えるのを最大30秒待ち、増えたら目印を消す。
+   * @returns {Promise<boolean>} 置けたか
+   */
+  async function placeImageAtMarker(el, 中身, 目印) {
+    const 目印の段落 = findMarker(el, 目印);
+    if (!目印の段落 || !selectContents(目印の段落)) {
+      return false;
+    }
+    const 前の数 = countUploadedImages(el);
+    const data = new DataTransfer();
+    data.items.add(imageFile(中身));
+    const ev = new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true });
+    el.dispatchEvent(ev);
+    if (ev.defaultPrevented !== true || !(await waitForUpload(el, 前の数))) {
+      return false;
+    }
+    removeMarker(el, 目印);
+    return true;
+  }
+
+  /** 欄の中の、note のサーバーへ上がり終えた画像の数（アドレスの頭だけを見る。中身は読まない） */
+  function countUploadedImages(el) {
+    try {
+      return Array.from(el.querySelectorAll("img")).filter((img) =>
+        String(img.getAttribute("src") || "").startsWith("https://assets.st-note.com/")
+      ).length;
     } catch (_e) {
       return 0;
     }
@@ -281,15 +340,34 @@
   /** 画像の待ちの上限と、数え直す間隔（作者の答え 2026-12-06「1枚30秒まで待つ」） */
   const 画像の待ち = { 上限ms: 30000, 間隔ms: 300 };
 
-  /** 欄の画像の数が増えるまで、押しの間だけ待つ。増えたら true、30秒で増えなければ false */
-  async function waitForImage(el, 前の数) {
+  /** 上がり終えた画像が増えるまで、押しの間だけ待つ。増えたら true、30秒で増えなければ false */
+  async function waitForUpload(el, 前の数) {
     for (let 待った = 0; 待った < 画像の待ち.上限ms; 待った += 画像の待ち.間隔ms) {
       await new Promise((resolve) => setTimeout(resolve, 画像の待ち.間隔ms));
-      if (countImages(el) > 前の数) {
+      if (countUploadedImages(el) > 前の数) {
         return true;
       }
     }
     return false;
+  }
+
+  /**
+   * 目印の段落を消す。字を選んで消し、残った空の段落を後ろ向きに消す（前の段落・見出しにくっつく形で消える。
+   * 2026-12-06 の試しで、前が段落でも見出しでも崩れなかった）。いちばん上の目印は空の段落が1つ残る
+   */
+  function removeMarker(el, 目印) {
+    const 目印の段落 = findMarker(el, 目印);
+    if (!目印の段落 || !selectContents(目印の段落)) {
+      return;
+    }
+    try {
+      document.execCommand("delete");
+      if (Array.from(el.children || []).indexOf(目印の段落) > 0) {
+        document.execCommand("delete");
+      }
+    } catch (_e) {
+      // 消せなくても画像は入っている。目印の字が残るだけ
+    }
   }
 
   /** 封筒の画像（base64）を、貼り付けに載せるファイルにする。名前は札から作る（作者のファイルの名前は使わない） */
@@ -526,7 +604,6 @@
       Messages.pasteFilledNote({
         placed: 貼った.imagesPlaced,
         stoppedAtImage: 貼った.stoppedAtImage,
-        stoppedAtText: 貼った.stoppedAtText === true,
       });
     return { ok: true, message };
   }

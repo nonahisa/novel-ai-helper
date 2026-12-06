@@ -106,6 +106,8 @@
     "login-page": "ログインの画面",
     "fields-not-found": "欄が見つからない",
     "over-limit": "サイトの字数の上限を超える",
+    "body-not-empty": "本文に字や画像がある記事（note）",
+    "paste-not-accepted": "ページが貼り付けを受けなかった（note）",
     canceled: "確認の窓で取りやめた",
     "page-exception": "ページの中で思わぬ失敗",
     "posted-not-here": "話の番号を読めない画面",

@@ -60,12 +60,15 @@ function 要素(tag, attrs = {}, 子たち = [], 字 = "") {
     focus() {},
     画像を置くまで: -1,
     画像の待ち回数: 2,
+    置く先: null,
     待つ() {
-      // 裏の時計が1回進むたびに呼ぶ。数え終えたら画像を1枚置く
+      // 裏の時計が1回進むたびに呼ぶ。数え終えたら、貼ったときに選んでいた段落のすぐ後ろへ画像を1枚置く
+      // （2026-12-06 作者の Chrome で見た note の動き。上がり終えたら note のサーバーのアドレスになる）
       if (el.画像を置くまで > 0) {
         el.画像を置くまで -= 1;
         if (el.画像を置くまで === 0) {
-          el.children.push(要素("figure", {}, [要素("img", { src: "https://assets.st-note.com/img/x.png" })]));
+          const 位置 = el.children.indexOf(el.置く先);
+          el.children.splice(位置 + 1, 0, 要素("figure", {}, [要素("img", { src: "https://assets.st-note.com/img/x.png" })]));
           el.画像を置くまで = -1;
         }
       }
@@ -76,6 +79,7 @@ function 要素(tag, attrs = {}, 子たち = [], 字 = "") {
         // note のふりをする：画像は上げ終わってから（待ちを何回か挟んで）置く。0 なら置かない（上がらない）
         const f = ev.clipboardData.files[0];
         el.貼った.push({ file: f.name, type: f.type, size: f.size });
+        el.置く先 = el.選択 ? el.選択.node : null;
         el.画像を置くまで = el.画像の待ち回数;
         ev.defaultPrevented = true;
         return true;
@@ -83,7 +87,10 @@ function 要素(tag, attrs = {}, 子たち = [], 字 = "") {
       if (ev.type === "paste" && el.受ける貼り付け) {
         const html = ev.clipboardData.getData("text/html");
         el.貼った.push({ html, files: ev.clipboardData.files.length });
-        // ProseMirror のふりをする：HTML のタグを外した字を本文に足し、既定の動きを止めたことにする
+        // ProseMirror のふりをする：HTML の段落ごとに子を作って本文に足し、既定の動きを止めたことにする
+        for (const m of html.matchAll(/<(p|h2|h3)>([\s\S]*?)<\/\1>/g)) {
+          el.children.push(要素(m[1], {}, [], m[2].replace(/<[^>]+>/g, "")));
+        }
         el.textContent += html.replace(/<[^>]+>/g, "");
         ev.defaultPrevented = true;
       }
@@ -119,6 +126,7 @@ function 編集画面({ 本文の字 = "", 貼り付けを受ける = true, 画�
   );
   本文.受ける貼り付け = 貼り付けを受ける;
   本文.画像の待ち回数 = 画像の待ち回数;
+  本文.選択 = { node: null };
   const AI = 要素("textarea", { placeholder: "AIにお願いしたいことをくわしく書いてください" });
   const 保存 = 要素("button", {}, [], "下書き保存");
   const ページ = 要素("html", {}, [要素("div", {}, [AI]), 要素("main", {}, [題, 本文]), 保存]);
@@ -171,9 +179,35 @@ async function 貼り込む(画面, 封筒, { 確認の答え = true, 確認の�
       }
     },
     document: Object.assign(画面.ページ, {
-      createRange: () => ({ selectNodeContents() {}, collapse() {} }),
+      createRange: () => ({
+        node: null,
+        selectNodeContents(n) {
+          this.node = n;
+        },
+        collapse() {
+          this.node = null;
+        },
+      }),
+      // 選んだ段落の字を消す → もう一度で空の段落を消す（2026-12-06 作者の Chrome で見た動き）
+      execCommand(cmd) {
+        const 選んだ = 画面.本文.選択.node;
+        if (cmd !== "delete" || !選んだ) return false;
+        if (選んだ.textContent !== "") {
+          選んだ.textContent = "";
+          画面.本文.textContent = 画面.本文.textContent.replace(/〔画像\d+をここに〕/, "");
+        } else {
+          画面.本文.children.splice(画面.本文.children.indexOf(選んだ), 1);
+          画面.本文.選択.node = null;
+        }
+        return true;
+      },
     }),
-    getSelection: () => ({ removeAllRanges() {}, addRange() {} }),
+    getSelection: () => ({
+      removeAllRanges() {},
+      addRange(r) {
+        画面.本文.選択.node = r.node;
+      },
+    }),
     window: { confirm: (文) => (確認の文.push(文), 確認の答え) },
     HTMLInputElement: class {},
     HTMLTextAreaElement: class {},
@@ -274,18 +308,30 @@ describe("note へ画像も入れる（作者の答え 2026-12-06「1枚30秒ま
       images: [画像("1"), 画像("2", "image/jpeg")],
     });
 
-  it("文 → 画像 → 文の順に、1枚ずつ上がり終わりを待ってから次を貼る", async () => {
+  it("文は1回で全部貼り、画像の位置には目印の段落を置く（画像のあとに貼った文は出典の欄へ入ってしまうため）", async () => {
+    const 画面 = 編集画面();
+    await 貼り込む(画面, 封筒に画像());
+    expect(画面.本文.貼った[0]).toEqual({
+      html: "<p>前</p><p>〔画像1をここに〕</p><p>間</p><p>〔画像2をここに〕</p><p>後</p>",
+      files: 0,
+    });
+  });
+
+  it("画像は1枚ずつ、目印を選んで貼り、上がり終えたら目印を消して次へ進む（目印の後ろ＝決めた位置に入る）", async () => {
     const 画面 = 編集画面();
     const 結果 = await 貼り込む(画面, 封筒に画像());
     expect(結果.ok).toBe(true);
-    expect(画面.本文.貼った).toEqual([
-      { html: "<p>前</p>", files: 0 },
+    expect(画面.本文.貼った.slice(1)).toEqual([
       { file: "image-1.png", type: "image/png", size: 8 },
-      { html: "<p>間</p>", files: 0 },
       { file: "image-2.jpg", type: "image/jpeg", size: 8 },
-      { html: "<p>後</p>", files: 0 },
     ]);
-    expect(画面.本文.querySelectorAll("img").length).toBe(2);
+    expect(画面.本文.children.map((c) => (c.tagName === "FIGURE" ? "画像" : c.textContent))).toEqual([
+      "前",
+      "画像",
+      "間",
+      "画像",
+      "後",
+    ]);
   });
 
   it("画像が note のサーバーへ送られたことを、知らせで言う", async () => {
@@ -299,9 +345,11 @@ describe("note へ画像も入れる（作者の答え 2026-12-06「1枚30秒ま
     const 時計 = { 待った: 0 };
     const 結果 = await 貼り込む(画面, 封筒に画像(), { 時計 });
     expect(結果.ok).toBe(true);
-    // 1枚目で止まり、その後ろ（「間」以降）は貼らない
-    expect(画面.本文.貼った.map((p) => p.html || p.file)).toEqual(["<p>前</p>", "image-1.png"]);
+    // 文は全部入っている。画像は1枚目で止まり、2枚目は貼らない。目印は残り、どこへ入れればよいかの印になる
+    expect(画面.本文.貼った.map((p) => (p.html ? "文" : p.file))).toEqual(["文", "image-1.png"]);
+    expect(画面.本文.children.map((c) => c.textContent)).toEqual(["前", "〔画像1をここに〕", "間", "〔画像2をここに〕", "後"]);
     expect(結果.message).toContain("1枚目の画像が30秒たっても入らなかった");
+    expect(結果.message).toContain("〔画像1をここに〕");
     // 待ったのは30秒まで（それより長く待たない）
     expect(時計.待った).toBeLessThanOrEqual(30000);
     expect(時計.待った).toBeGreaterThanOrEqual(29000);
