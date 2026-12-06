@@ -14,7 +14,25 @@
  */
 (function (global) {
   /** 残すタグ（そろえたあとの名前） */
-  const KEEP = new Set(["h2", "h3", "p", "br", "strong", "blockquote", "hr"]);
+  const KEEP = new Set([
+    "h2",
+    "h3",
+    "p",
+    "br",
+    "strong",
+    "blockquote",
+    "hr",
+    // 1.2.0：統合の返事（2026-12-06）と作者の問い「noteはコードや引用なども再現できますか？」。
+    // note でリスト・コードの枠・引用の出典・リンクになることを、2026-12-06 作者の Chrome で確かめた
+    "ul",
+    "ol",
+    "li",
+    "pre",
+    "code",
+    "figure",
+    "figcaption",
+    "a",
+  ]);
   /** そろえる名前 */
   const RENAME = { b: "strong", h1: "h2", h4: "h3", h5: "h3", h6: "h3" };
   /** 中身のない（閉じない）タグ */
@@ -79,14 +97,19 @@
     }
     const closing = m[1] === "/";
     const name = m[2].toLowerCase();
+    const attr = (attrName) => {
+      const r = new RegExp(`(?:^|\\s)${attrName}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s"'>]+))`, "i").exec(m[3] || "");
+      return r ? (r[1] !== undefined ? r[1] : r[2] !== undefined ? r[2] : r[3]) : undefined;
+    };
     let ref;
+    let href;
     if (!closing && name === "img") {
-      const r = /\bdata-ref\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/i.exec(m[3] || "");
-      if (r) {
-        ref = r[1] !== undefined ? r[1] : r[2] !== undefined ? r[2] : r[3];
-      }
+      ref = attr("data-ref");
     }
-    return { closing, name, ref };
+    if (!closing && name === "a") {
+      href = attr("href");
+    }
+    return { closing, name, ref, href };
   }
 
   /**
@@ -168,6 +191,15 @@
       if (VOID.has(name)) {
         if (!t.closing) {
           out += `<${name}>`;
+        }
+        continue;
+      }
+      if (!t.closing && name === "a") {
+        // リンクは https の href だけを残す。それ以外（javascript:・http:・相対）は a を外して字だけ残す
+        const href = typeof t.href === "string" ? decodeEntities(t.href).trim() : "";
+        if (/^https:\/\/[^\s"<>]+$/i.test(href)) {
+          open.push("a");
+          out += `<a href="${escapeText(href)}">`;
         }
         continue;
       }

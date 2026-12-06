@@ -202,9 +202,9 @@ describe("note の封筒（1.2.0。省いてよい欄 html・images を足すだ
   });
 
   it("html と images を読み、そのまま渡す", () => {
-    const r = parseEnvelope(正しい封筒({ site: "note", html: "<p>a</p>", images: [画像()] }));
+    const r = parseEnvelope(正しい封筒({ site: "note", html: '<p>a</p><img data-ref="1">', images: [画像()] }));
     expect(r.ok).toBe(true);
-    expect(r.envelope.html).toBe("<p>a</p>");
+    expect(r.envelope.html).toBe('<p>a</p><img data-ref="1">');
     expect(r.envelope.images).toEqual([{ ref: "1", mime: "image/jpeg", data: "/9j/4AAQ" }]);
   });
 
@@ -231,7 +231,30 @@ describe("note の封筒（1.2.0。省いてよい欄 html・images を足すだ
 
   it("1枚が 10MB（note の上限）を超えるなら断る", () => {
     const 大きい = "A".repeat(Math.ceil((10 * 1024 * 1024 * 4) / 3) + 8);
-    expect(parseEnvelope(正しい封筒({ site: "note", images: [画像({ data: 大きい })] })).reason).toBe("bad-images");
+    expect(parseEnvelope(正しい封筒({ site: "note", html: '<img data-ref="1">', images: [画像({ data: 大きい })] })).reason).toBe("bad-images");
+  });
+
+  it("GIF も受ける（note は GIF を受ける。統合の返事 2026-12-06）", () => {
+    const r = parseEnvelope(正しい封筒({ site: "note", html: '<img data-ref="1">', images: [画像({ mime: "image/gif" })] }));
+    expect(r.ok).toBe(true);
+  });
+
+  it("画像の合計が 25MB（元の大きさ）を超えるなら断る（クリップボードに大きすぎる字が乗らないように）", () => {
+    const 九MB = "A".repeat(Math.floor((9 * 1024 * 1024 * 4) / 3));
+    const images = ["1", "2", "3"].map((ref) => 画像({ ref, data: 九MB }));
+    const html = images.map((i) => `<img data-ref="${i.ref}">`).join("");
+    const r = parseEnvelope(正しい封筒({ site: "note", html, images }));
+    expect(r.reason).toBe("bad-images");
+    expect(r.detail).toMatch(/^total-too-large/);
+  });
+
+  it("html の <img data-ref> と images の札が1対1で合わなければ封筒ごと断る", () => {
+    const 断る = (html, images) => parseEnvelope(正しい封筒({ site: "note", html, images })).reason;
+    expect(断る('<img data-ref="1">', [])).toBe("bad-images"); // 画像が無い札
+    expect(断る("<p>a</p>", [画像()])).toBe("bad-images"); // 使われない画像
+    expect(断る('<img data-ref="1"><img data-ref="1">', [画像()])).toBe("bad-images"); // 同じ画像を2度
+    expect(断る(undefined, [画像()])).toBe("bad-images"); // html が無いのに画像だけ
+    expect(parseEnvelope(正しい封筒({ site: "note", html: '<p>a</p><img data-ref="1">', images: [画像()] })).ok).toBe(true);
   });
 
   it("断った html・images には、作者へ次の一手を言う文がある", () => {

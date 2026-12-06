@@ -42,8 +42,8 @@ describe("受け手の HTML を、決めたタグだけで組み直す（sanitiz
   });
 
   it("知らないタグは外し、中の字は残す", () => {
-    const r = RichText.sanitizeToSegments('<p>前<a href="https://example.com">リンク</a><span>後</span></p>');
-    expect(r.segments[0].html).toBe("<p>前リンク後</p>");
+    const r = RichText.sanitizeToSegments('<p>前<em class="x">斜体</em><span>後</span><u>下線</u></p>');
+    expect(r.segments[0].html).toBe("<p>前斜体後下線</p>");
   });
 
   it("script・style・iframe などは中身ごと捨てる", () => {
@@ -97,6 +97,29 @@ describe("受け手の HTML を、決めたタグだけで組み直す（sanitiz
       { kind: "image", ref: "1" },
       { kind: "image", ref: "2" },
     ]);
+  });
+
+  it("リスト・コード・引用の出典も残す（統合の返事と作者の問い 2026-12-06。note で入ることを作者の Chrome で確かめた）", () => {
+    const r = RichText.sanitizeToSegments(
+      '<ul><li>一</li></ul><ol><li>二</li></ol><pre><code class="x">a\n  b</code></pre>' +
+        "<figure><blockquote><p>引</p></blockquote><figcaption>出典</figcaption></figure>"
+    );
+    expect(r.segments[0].html).toBe(
+      "<ul><li>一</li></ul><ol><li>二</li></ol><pre><code>a\n  b</code></pre>" +
+        "<figure><blockquote><p>引</p></blockquote><figcaption>出典</figcaption></figure>"
+    );
+  });
+
+  it("リンクは https の href だけを残す（ほかの属性は落とす）", () => {
+    const r = RichText.sanitizeToSegments('<p><a href="https://example.com/a?b=1&amp;c=2" target="_blank" onclick="x">字</a></p>');
+    expect(r.segments[0].html).toBe('<p><a href="https://example.com/a?b=1&amp;c=2">字</a></p>');
+  });
+
+  it("https でないリンク（javascript:・http:・相対）は、a を外して字だけ残す", () => {
+    for (const href of ["javascript:alert(1)", "http://example.com/", "/path", " JAVASCRIPT:x"]) {
+      const r = RichText.sanitizeToSegments(`<p><a href="${href}">字</a></p>`);
+      expect(r.segments[0].html).toBe("<p>字</p>");
+    }
   });
 
   it("コメント・doctype は捨てる", () => {

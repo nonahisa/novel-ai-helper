@@ -29,7 +29,9 @@
   /** 画像の上限（1.2.0）。枚数と1枚の大きさ（note の本文の画像の上限 10MB に合わせる。公式ヘルプ 2026-12-06） */
   const MAX_IMAGES = 20;
   const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
-  const IMAGE_MIMES = ["image/jpeg", "image/png"];
+  /** 画像の合計の上限（元の大きさ。統合の返事 2026-12-06：base64 で最大約270MB の字がクリップボードに乗らないように） */
+  const MAX_IMAGES_TOTAL_BYTES = 25 * 1024 * 1024;
+  const IMAGE_MIMES = ["image/jpeg", "image/png", "image/gif"];
 
   /** 母艦と揃える封筒の版。将来1以外が来たら、読まずに断る。 */
   const ENVELOPE_VERSION = 1;
@@ -186,6 +188,16 @@
       }
       images = checked.images.length === 0 ? undefined : checked.images;
     }
+    // html の <img data-ref> と images の札は1対1（統合の返事 2026-12-06。受け手の検査 4.10の2 と同じ厳しさ）。
+    // 札の無い画像の位置・使われない画像・同じ画像を2度置くのは、受け手の作りの崩れなので封筒ごと断る
+    const 置いた札 = html === undefined ? [] : imageRefsIn(html);
+    const 持つ札 = images === undefined ? [] : images.map((i) => i.ref);
+    if (置いた札.length !== new Set(置いた札).size) {
+      return fail("bad-images", "ref-twice");
+    }
+    if (置いた札.length !== 持つ札.length || 置いた札.some((r) => !持つ札.includes(r))) {
+      return fail("bad-images", "ref-mismatch");
+    }
 
     // 知っている欄だけを取り出して返す（余分な欄はここで落ちる）。
     const envelope = {
@@ -211,6 +223,17 @@
     return { ok: true, envelope };
   }
 
+  /** html の中の <img data-ref="…"> の札を、出てきた順に拾う（組み直しの richText.js と同じ読み方） */
+  function imageRefsIn(html) {
+    const refs = [];
+    const re = /<\s*img\b[^>]*?\bdata-ref\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/gi;
+    let m;
+    while ((m = re.exec(html)) !== null) {
+      refs.push(m[1] !== undefined ? m[1] : m[2] !== undefined ? m[2] : m[3]);
+    }
+    return refs;
+  }
+
   /**
    * 画像の並びを確かめる（1.2.0）。1枚でも崩れていれば全体を断る。
    * 札（ref）は richText.js の REF_PATTERN と同じ形。中身は base64 の字だけで、大きさは字数から見積もる。
@@ -224,6 +247,7 @@
     }
     const seen = new Set();
     const images = [];
+    let 合計 = 0;
     for (const item of list) {
       if (item === null || typeof item !== "object" || Array.isArray(item)) {
         return { ok: false, detail: "not-object" };
@@ -240,6 +264,10 @@
       if (Math.floor((item.data.length * 3) / 4) > MAX_IMAGE_BYTES) {
         return { ok: false, detail: `too-large:${item.ref}` };
       }
+      合計 += Math.floor((item.data.length * 3) / 4);
+      if (合計 > MAX_IMAGES_TOTAL_BYTES) {
+        return { ok: false, detail: "total-too-large" };
+      }
       seen.add(item.ref);
       images.push({ ref: item.ref, mime: item.mime, data: item.data });
     }
@@ -255,6 +283,7 @@
     MAX_HTML_LENGTH,
     MAX_IMAGES,
     MAX_IMAGE_BYTES,
+    MAX_IMAGES_TOTAL_BYTES,
     parseEnvelope,
   };
 
