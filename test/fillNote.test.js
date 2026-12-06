@@ -313,3 +313,21 @@ describe("note へ画像も入れる（作者の答え 2026-12-06「1枚30秒ま
     expect(時計.待った).toBe(0);
   });
 });
+
+describe("押すたびに係を入れても、受け口は1つだけ（1.2.0。押したときだけ入る形）", () => {
+  it("同じページで fill.js を2度読んでも、受け口の登録は1回", () => {
+    let 登録 = 0;
+    const 場 = {
+      console,
+      chrome: { runtime: { onMessage: { addListener: () => (登録 += 1) }, sendMessage: () => {}, lastError: undefined } },
+    };
+    場.globalThis = 場;
+    vm.createContext(場);
+    for (let i = 0; i < 2; i++) {
+      for (const f of ["common/messages.js", "common/guard.js", "common/match.js", "common/richText.js", "content/sites.js", "content/fill.js"]) {
+        vm.runInContext(readFileSync(join(ルート, f), "utf8"), 場, { filename: f });
+      }
+    }
+    expect(登録).toBe(1);
+  });
+});

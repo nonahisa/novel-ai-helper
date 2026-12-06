@@ -749,6 +749,32 @@ function 確認の窓を待っているか(tabId) {
   return true;
 }
 
+/**
+ * 押したタブにだけ、貼り込みの係を入れる（1.2.0。note）。
+ *
+ * manifest の入る範囲（content_scripts.matches）にサイトを足すと、いま使っている人の拡張が「新しい許可を承認する」まで
+ * 止まる（Chrome の決まり）。そこで、作者がアイコンや右クリックで押したときに Chrome がくれる、そのタブだけの一時の許し
+ * （activeTab）で、押したタブにだけ係を入れる（scripting）。開いただけでは入らない。2度入れても係は1つしか動かない（fill.js）
+ */
+async function 押したタブへ係を入れる(tabId) {
+  try {
+    await chrome.scripting.executeScript({
+      target: { tabId },
+      files: [
+        "common/messages.js",
+        "common/guard.js",
+        "common/match.js",
+        "common/richText.js",
+        "content/sites.js",
+        "content/fill.js",
+      ],
+    });
+    return true;
+  } catch (_e) {
+    return false;
+  }
+}
+
 async function 貼り込む(tab, url, 読んだもの) {
   // 0.20.0：話の編集画面では、貼るかを決めるときに一度読んでいる（同じ押下で2回読まない）
   const 読めた = 読んだもの || (await クリップボードに頼む({ type: "read" }));
@@ -768,6 +794,17 @@ async function 貼り込む(tab, url, 読んだもの) {
   if (!target.ok) {
     知らせる("fill", false, Messages.messageForMatch(target), 照合の札(target));
     return;
+  }
+
+  // 1.2.0：manifest で入らないサイト（note）は、押したこのタブにだけ係を入れてから頼む（activeTab＋scripting。
+  // 作者の答え 2026-12-06「押したときだけ入る形」）。入れられなければ頼まない
+  const サイト = Sites.siteById(envelope.site);
+  if (サイト && サイト.injectOnPress === true) {
+    const 入れた = await 押したタブへ係を入れる(tab.id);
+    if (!入れた) {
+      知らせる("fill", false, Messages.PAGE.notReady, "page-not-ready");
+      return;
+    }
   }
 
   // 0.20.0：貼り込めたら控える封筒（本文は持たない）。結果が届いたときに、作品ごとの最後の1件へ移す

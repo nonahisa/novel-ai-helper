@@ -196,6 +196,11 @@
         置き換えると元の原稿が消え、読み直しても戻らない（置き換えを許すかは作者の判断待ち）
       */
       bodyMode: "paste",
+      /*
+        manifest の入る範囲には書かず、作者が押したときだけ、押したタブへ係を入れる（activeTab＋scripting。background.js）。
+        入る範囲にサイトを足すと、いま使っている人の拡張が承認し直すまで止まるため（作者の答え 2026-12-06「押したときだけ入る形」）
+      */
+      injectOnPress: true,
       fields: {
         title: {
           label: "タイトル欄",

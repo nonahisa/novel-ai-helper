@@ -24,6 +24,12 @@
  *    ——見当違いの欄へ無確認で書き込むのが、いちばん起きてほしくない事故のため。
  */
 (function () {
+  // 1.2.0：note では押すたびに裏方がこのファイルを入れ直す（押したときだけ入る形）。同じページで2度読まれても、
+  // 受け口は1つだけにする（2つあると、1回の押しで2回貼り込む）
+  if (globalThis.NPHFillListening === true) {
+    return;
+  }
+  globalThis.NPHFillListening = true;
   const Sites = globalThis.NPHSites;
   const Guard = globalThis.NPHGuard;
   const Messages = globalThis.NPHMessages;

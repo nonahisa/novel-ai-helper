@@ -10,7 +10,8 @@
     "notifications",
     "contextMenus",
     "offscreen",
-    "storage"
+    "storage",
+    "scripting"
   ],
   "icons": {
     "16": "icons/icon16.png",
