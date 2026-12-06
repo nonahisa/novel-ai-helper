@@ -203,38 +203,98 @@
    * 字をまるごと置き換えると1段落につぶれる（2026-12-06 作者の Chrome で確かめた）。貼り付けなら、
    * 見出し・段落・太字・引用・区切り線が note の形になる。HTML は受け手の物を素通しにせず、
    * common/richText.js で決めたタグだけに組み直す。封筒に html が無ければ、文字だけの本文から1行1段落で作る。
-   * **画像はまだ入れない**（上がり終わりを待つ必要があり、作者の判断待ち）。何枚飛ばしたかを返して知らせで言う。
-   * 送信・保存のボタンには触れない（貼り付けの出来事は欄にだけ配る）
    *
-   * @returns {{ok:boolean, imagesSkipped:number}}
+   * **画像**（作者の答え 2026-12-06「1枚30秒まで待つ」。押した間だけ）：画像のファイルを貼ると、note のページが自分で
+   * note のサーバーへ上げ、上げ終わってから（数秒）置く。待たずに次を貼ると順が崩れる（2026-12-06 の試し）。そこで
+   * 文 → 画像 → 文の順に1つずつ貼り、画像は欄の中の画像の数が増えるのを最大30秒待ってから次へ進む。
+   * 待つのはこの押しの間だけで、ページを見張り続ける仕組みは作らない（setTimeout で区切って数えるだけ）。
+   * 30秒で置かれなければ、そこで止めて「入れた所まで」を言う。
+   * 送信・保存のボタンには触れない（貼り付けの出来事は欄にだけ配る）。ヘルパー自身は通信しない
+   *
+   * @returns {Promise<{ok:boolean, imagesPlaced:number, stoppedAtImage?:number}>}
+   *          ok は「最初の文を欄が受けた」。受けなければ何も入っていない
    */
-  function pasteRichBody(el, envelope) {
+  async function pasteRichBody(el, envelope) {
     const RichText = globalThis.NPHRichText;
     const segments =
       typeof envelope.html === "string" && envelope.html !== ""
         ? RichText.sanitizeToSegments(envelope.html).segments
         : [{ kind: "html", html: RichText.plainToHtml(envelope.body) }];
-    const html = segments
-      .filter((s) => s.kind === "html")
-      .map((s) => s.html)
-      .join("");
-    const imagesSkipped = segments.filter((s) => s.kind === "image").length;
-    if (html === "") {
-      return { ok: false, imagesSkipped };
-    }
+    const 画像の中身 = new Map((envelope.images || []).map((i) => [i.ref, i]));
     try {
       el.focus();
     } catch (_e) {
       // 欄へ合わせられなくても、出来事は欄へ直に配る
     }
-    caretToEnd(el);
-    const data = new DataTransfer();
-    data.setData("text/html", html);
-    data.setData("text/plain", envelope.body);
-    const ev = new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true });
-    el.dispatchEvent(ev);
-    // 編集欄が貼り付けを受けると、既定の動きを止めて自分で入れる。止めなかった＝受けていない
-    return { ok: ev.defaultPrevented === true, imagesSkipped };
+    let imagesPlaced = 0;
+    let 何か入れた = false;
+    for (const seg of segments) {
+      if (seg.kind === "html") {
+        caretToEnd(el);
+        const data = new DataTransfer();
+        data.setData("text/html", seg.html);
+        data.setData("text/plain", seg.html.replace(/<[^>]+>/g, ""));
+        const ev = new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true });
+        el.dispatchEvent(ev);
+        // 編集欄が貼り付けを受けると、既定の動きを止めて自分で入れる。止めなかった＝受けていない
+        if (ev.defaultPrevented !== true) {
+          return 何か入れた ? { ok: true, imagesPlaced, stoppedAtText: true } : { ok: false, imagesPlaced };
+        }
+        何か入れた = true;
+        continue;
+      }
+      const 中身 = 画像の中身.get(seg.ref);
+      if (!中身) {
+        continue; // 封筒の検査で1対1を確かめてあるので、ここには来ない
+      }
+      const 前の数 = countImages(el);
+      caretToEnd(el);
+      const data = new DataTransfer();
+      data.items.add(imageFile(中身));
+      const ev = new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true });
+      el.dispatchEvent(ev);
+      const 置かれた = ev.defaultPrevented === true && (await waitForImage(el, 前の数));
+      if (!置かれた) {
+        return { ok: 何か入れた || imagesPlaced > 0, imagesPlaced, stoppedAtImage: imagesPlaced + 1 };
+      }
+      imagesPlaced += 1;
+      何か入れた = true;
+    }
+    return { ok: 何か入れた, imagesPlaced };
+  }
+
+  /** 欄の中の画像の数（数えるだけ。中身は読まない） */
+  function countImages(el) {
+    try {
+      return el.querySelectorAll("img").length;
+    } catch (_e) {
+      return 0;
+    }
+  }
+
+  /** 画像の待ちの上限と、数え直す間隔（作者の答え 2026-12-06「1枚30秒まで待つ」） */
+  const 画像の待ち = { 上限ms: 30000, 間隔ms: 300 };
+
+  /** 欄の画像の数が増えるまで、押しの間だけ待つ。増えたら true、30秒で増えなければ false */
+  async function waitForImage(el, 前の数) {
+    for (let 待った = 0; 待った < 画像の待ち.上限ms; 待った += 画像の待ち.間隔ms) {
+      await new Promise((resolve) => setTimeout(resolve, 画像の待ち.間隔ms));
+      if (countImages(el) > 前の数) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /** 封筒の画像（base64）を、貼り付けに載せるファイルにする。名前は札から作る（作者のファイルの名前は使わない） */
+  function imageFile(中身) {
+    const 字 = atob(中身.data);
+    const bytes = new Uint8Array(字.length);
+    for (let i = 0; i < 字.length; i++) {
+      bytes[i] = 字.charCodeAt(i);
+    }
+    const 拡張子 = 中身.mime === "image/png" ? "png" : 中身.mime === "image/gif" ? "gif" : "jpg";
+    return new File([bytes], `image-${中身.ref}.${拡張子}`, { type: 中身.mime });
   }
 
   /**
@@ -413,14 +473,9 @@
     // 4. 埋める。ここで終わり——送信はしない。
     const filled = [];
     const skipped = [];
-    // 本文を貼り付けで渡すサイト（note）は、本文を先に渡す。ページが貼り付けを受けなければ、題にも触らずに止める
-    // （「何もしませんでした」と知らせるので、題だけ入った状態を残さない）
-    let 貼った = null;
     if (貼り付けで渡す) {
-      貼った = pasteRichBody(body.el, envelope);
-      if (!貼った.ok) {
-        return { ok: false, reason: "paste-not-accepted", message: Messages.PAGE.fieldsNotFound };
-      }
+      // 本文を貼り付けで渡すサイト（note）。画像の上がり待ちがあるので、ここからは非同期で返す
+      return fillByPaste(site, title, body, envelope, willFillTitle);
     }
     if (willFillTitle) {
       setFieldValue(title.el, envelope.title);
@@ -430,11 +485,6 @@
     } else {
       skipped.push("タイトル（コピーしたデータの題が空）");
     }
-    if (貼った) {
-      filled.push(Messages.describeField(site.fields.body.label, elementSignature(body.el)));
-      const message = Messages.messageForFilled(filled, skipped, undefined) + Messages.pasteFilledNote(貼った.imagesSkipped);
-      return { ok: true, message };
-    }
     setFieldValue(body.el, envelope.body);
     filled.push(Messages.describeField(site.fields.body.label, elementSignature(body.el)));
 
@@ -442,6 +492,36 @@
     const chapter = selectChapter(site, scope, scopeFound, envelope.chapter);
 
     const message = Messages.messageForFilled(filled, skipped, chapter);
+    return { ok: true, message };
+  }
+
+  /**
+   * 本文を貼り付けで渡すサイト（note。1.2.0）の埋め方。本文を先に渡し、ページが貼り付けを受けなければ、
+   * 題にも触らずに止める（「何もしませんでした」と知らせるので、題だけ入った状態を残さない）
+   */
+  async function fillByPaste(site, title, body, envelope, willFillTitle) {
+    const filled = [];
+    const skipped = [];
+    const 貼った = await pasteRichBody(body.el, envelope);
+    if (!貼った.ok) {
+      return { ok: false, reason: "paste-not-accepted", message: Messages.PAGE.fieldsNotFound };
+    }
+    if (willFillTitle) {
+      setFieldValue(title.el, envelope.title);
+      filled.push(Messages.describeField(site.fields.title.label, elementSignature(title.el)));
+    } else if (title === null) {
+      skipped.push(site.fields.title.label);
+    } else {
+      skipped.push("タイトル（コピーしたデータの題が空）");
+    }
+    filled.push(Messages.describeField(site.fields.body.label, elementSignature(body.el)));
+    const message =
+      Messages.messageForFilled(filled, skipped, undefined) +
+      Messages.pasteFilledNote({
+        placed: 貼った.imagesPlaced,
+        stoppedAtImage: 貼った.stoppedAtImage,
+        stoppedAtText: 貼った.stoppedAtText === true,
+      });
     return { ok: true, message };
   }
 
@@ -509,14 +589,12 @@
       （結果の前に「取り違えを機械で確かめられません」の但し書きを付けるかを、裏方が決める）。
     */
     sendResponse({ accepted: true });
-    setTimeout(() => {
-      let result;
-      try {
-        result = fill(request.envelope, request.pageKind === "edit" ? "edit" : "post");
-      } catch (e) {
-        // 何が起きても、原稿の側は壊れない（埋める以外のことをしていないため）。
-        result = { ok: false, reason: "page-exception", message: `貼り込みの途中で問題が起きました：${e && e.message}` };
-      }
+    const 例外の結果 = (e) => ({
+      ok: false,
+      reason: "page-exception",
+      message: `貼り込みの途中で問題が起きました：${e && e.message}`,
+    });
+    const 結果を返す = (result) => {
       try {
         chrome.runtime.sendMessage(
           // 押しの鍵（1.1.0）は、裏方が押しの記録の「結果待ち」を直すためにそのまま返す
@@ -526,6 +604,22 @@
       } catch (_e) {
         // 拡張を入れ直した直後の古いページ。結果の知らせは出ないが、欄は画面で確かめられる
       }
+    };
+    setTimeout(() => {
+      let result;
+      try {
+        result = fill(request.envelope, request.pageKind === "edit" ? "edit" : "post");
+      } catch (e) {
+        // 何が起きても、原稿の側は壊れない（埋める以外のことをしていないため）。
+        結果を返す(例外の結果(e));
+        return;
+      }
+      // 本文を貼り付けで渡すサイト（note）は、画像の上がり待ちがあるので結果が後から届く
+      if (result && typeof result.then === "function") {
+        result.then(結果を返す, (e) => 結果を返す(例外の結果(e)));
+        return;
+      }
+      結果を返す(result);
     }, 0);
     return false;
   });

@@ -58,8 +58,28 @@ function 要素(tag, attrs = {}, 子たち = [], 字 = "") {
       return [{}];
     },
     focus() {},
+    画像を置くまで: -1,
+    画像の待ち回数: 2,
+    待つ() {
+      // 裏の時計が1回進むたびに呼ぶ。数え終えたら画像を1枚置く
+      if (el.画像を置くまで > 0) {
+        el.画像を置くまで -= 1;
+        if (el.画像を置くまで === 0) {
+          el.children.push(要素("figure", {}, [要素("img", { src: "https://assets.st-note.com/img/x.png" })]));
+          el.画像を置くまで = -1;
+        }
+      }
+    },
     dispatchEvent(ev) {
       el.配った.push(ev.type);
+      if (ev.type === "paste" && el.受ける貼り付け && ev.clipboardData.files.length > 0) {
+        // note のふりをする：画像は上げ終わってから（待ちを何回か挟んで）置く。0 なら置かない（上がらない）
+        const f = ev.clipboardData.files[0];
+        el.貼った.push({ file: f.name, type: f.type, size: f.size });
+        el.画像を置くまで = el.画像の待ち回数;
+        ev.defaultPrevented = true;
+        return true;
+      }
       if (ev.type === "paste" && el.受ける貼り付け) {
         const html = ev.clipboardData.getData("text/html");
         el.貼った.push({ html, files: ev.clipboardData.files.length });
@@ -88,7 +108,7 @@ function 要素(tag, attrs = {}, 子たち = [], 字 = "") {
 }
 
 /** note の記事の編集画面（要素の形だけ。2026-12-06 作者の Chrome で読んだ形） */
-function 編集画面({ 本文の字 = "", 貼り付けを受ける = true, 画像がある = false } = {}) {
+function 編集画面({ 本文の字 = "", 貼り付けを受ける = true, 画像がある = false, 画像の待ち回数 = 2 } = {}) {
   const 題 = 要素("textarea", { placeholder: "記事タイトル", class: "sc-80832eb4-0 heevId" });
   const 本文の子 = 画像がある ? [要素("figure", {}, [要素("img", { src: "https://assets.st-note.com/img/x.png" })])] : [];
   const 本文 = 要素(
@@ -98,6 +118,7 @@ function 編集画面({ 本文の字 = "", 貼り付けを受ける = true, 画�
     本文の字
   );
   本文.受ける貼り付け = 貼り付けを受ける;
+  本文.画像の待ち回数 = 画像の待ち回数;
   const AI = 要素("textarea", { placeholder: "AIにお願いしたいことをくわしく書いてください" });
   const 保存 = 要素("button", {}, [], "下書き保存");
   const ページ = 要素("html", {}, [要素("div", {}, [AI]), 要素("main", {}, [題, 本文]), 保存]);
@@ -125,15 +146,30 @@ class 偽のClipboardEvent {
   }
 }
 
-function 貼り込む(画面, 封筒, { 確認の答え = true, 確認の文 = [] } = {}) {
+async function 貼り込む(画面, 封筒, { 確認の答え = true, 確認の文 = [], 時計 = { 待った: 0 } } = {}) {
   let 受け口 = null;
   const 返事 = [];
+  let 届いた;
+  const 届くまで = new Promise((r) => (届いた = r));
   const 場 = {
     console,
     Event,
     URL,
     location: new URL("https://editor.note.com/notes/n1fc4142b07db/edit/"),
-    setTimeout: (f) => f(),
+    setTimeout: (f, ms) => {
+      時計.待った += Number(ms) || 0;
+      画面.本文.待つ();
+      f();
+    },
+    atob: (b) => Buffer.from(b, "base64").toString("binary"),
+    Uint8Array,
+    File: class {
+      constructor(parts, name, opts) {
+        this.name = name;
+        this.type = opts.type;
+        this.size = parts[0].length;
+      }
+    },
     document: Object.assign(画面.ページ, {
       createRange: () => ({ selectNodeContents() {}, collapse() {} }),
     }),
@@ -147,7 +183,7 @@ function 貼り込む(画面, 封筒, { 確認の答え = true, 確認の文 = [
     chrome: {
       runtime: {
         onMessage: { addListener: (f) => (受け口 = f) },
-        sendMessage: (m) => 返事.push(m),
+        sendMessage: (m) => (返事.push(m), 届いた()),
         lastError: undefined,
       },
     },
@@ -165,15 +201,16 @@ function 貼り込む(画面, 封筒, { 確認の答え = true, 確認の文 = [
     vm.runInContext(readFileSync(join(ルート, f), "utf8"), 場, { filename: f });
   }
   受け口({ type: "fill", envelope: 封筒, workIdChecked: false, pageKind: "post", pressId: "abcd1234" }, {}, () => {});
+  await 届くまで;
   return 返事[0].result;
 }
 
 const 封筒 = (上書き = {}) => ({ site: "note", title: "第1話 港", body: "　霧が出ていた。\n\n　鐘が鳴った。", ...上書き });
 
 describe("note の記事の編集画面へ貼り込む（content/fill.js。1.2.0）", () => {
-  it("題は題の欄へ、本文は1行1段落の HTML にして貼り付けの出来事で渡す", () => {
+  it("題は題の欄へ、本文は1行1段落の HTML にして貼り付けの出来事で渡す", async () => {
     const 画面 = 編集画面();
-    const 結果 = 貼り込む(画面, 封筒());
+    const 結果 = await 貼り込む(画面, 封筒());
     expect(結果.ok).toBe(true);
     expect(画面.題.value).toBe("第1話 港");
     expect(画面.本文.貼った).toEqual([{ html: "<p>　霧が出ていた。</p><p></p><p>　鐘が鳴った。</p>", files: 0 }]);
@@ -181,16 +218,16 @@ describe("note の記事の編集画面へ貼り込む（content/fill.js。1.2.0
     expect(画面.本文.配った).toEqual(["paste"]);
   });
 
-  it("封筒に html があれば、決めたタグだけで組み直して渡す", () => {
+  it("封筒に html があれば、決めたタグだけで組み直して渡す", async () => {
     const 画面 = 編集画面();
-    貼り込む(画面, 封筒({ html: '<h2 style="x">大</h2><p>文<strong>太</strong></p><script>x</script>' }));
+    await 貼り込む(画面, 封筒({ html: '<h2 style="x">大</h2><p>文<strong>太</strong></p><script>x</script>' }));
     expect(画面.本文.貼った[0].html).toBe("<h2>大</h2><p>文<strong>太</strong></p>");
   });
 
-  it("本文に字がある記事には入れずに止める（note は自動で下書きに保存するので、置き換えると元が消える）", () => {
+  it("本文に字がある記事には入れずに止める（note は自動で下書きに保存するので、置き換えると元が消える）", async () => {
     const 画面 = 編集画面({ 本文の字: "書きかけ" });
     const 確認の文 = [];
-    const 結果 = 貼り込む(画面, 封筒(), { 確認の文 });
+    const 結果 = await 貼り込む(画面, 封筒(), { 確認の文 });
     expect(結果.ok).toBe(false);
     expect(結果.reason).toBe("body-not-empty");
     expect(結果.message).toContain("新しい記事");
@@ -199,14 +236,14 @@ describe("note の記事の編集画面へ貼り込む（content/fill.js。1.2.0
     expect(確認の文).toEqual([]);
   });
 
-  it("本文に画像だけがあっても、空ではないとみなして止める", () => {
+  it("本文に画像だけがあっても、空ではないとみなして止める", async () => {
     const 画面 = 編集画面({ 画像がある: true });
-    expect(貼り込む(画面, 封筒()).reason).toBe("body-not-empty");
+    expect((await 貼り込む(画面, 封筒())).reason).toBe("body-not-empty");
   });
 
-  it("ページが貼り付けを受けなかったら「ページの形が変わったようです」で止める", () => {
+  it("ページが貼り付けを受けなかったら「ページの形が変わったようです」で止める", async () => {
     const 画面 = 編集画面({ 貼り付けを受ける: false });
-    const 結果 = 貼り込む(画面, 封筒());
+    const 結果 = await 貼り込む(画面, 封筒());
     expect(結果.ok).toBe(false);
     expect(結果.message).toContain("ページの形が変わった");
     // 本文が入らなかったなら、題にも触らない（「何もしませんでした」と知らせるので）
@@ -214,17 +251,65 @@ describe("note の記事の編集画面へ貼り込む（content/fill.js。1.2.0
     expect(画面.題.配った).toEqual([]);
   });
 
-  it("知らせに、note が自動で下書きに保存すること・公開は作者が押すことを書く", () => {
-    const 結果 = 貼り込む(編集画面(), 封筒());
+  it("知らせに、note が自動で下書きに保存すること・公開は作者が押すことを書く", async () => {
+    const 結果 = await 貼り込む(編集画面(), 封筒());
     expect(結果.message).toContain("下書き");
     expect(結果.message).toContain("公開");
   });
 
-  it("AI の欄（別の textarea）や保存のボタンには触れない", () => {
+  it("AI の欄（別の textarea）や保存のボタンには触れない", async () => {
     const 画面 = 編集画面();
-    貼り込む(画面, 封筒());
+    await 貼り込む(画面, 封筒());
     const AI = 画面.ページ.children[0].children[0];
     expect(AI.value).toBe("");
     expect(画面.保存.配った).toEqual([]);
+  });
+});
+
+describe("note へ画像も入れる（作者の答え 2026-12-06「1枚30秒まで待つ」。押した間だけ）", () => {
+  const 画像 = (ref, mime = "image/png") => ({ ref, mime, data: "iVBORw0KGgo=" });
+  const 封筒に画像 = () =>
+    封筒({
+      html: '<p>前</p><img data-ref="1"><p>間</p><img data-ref="2"><p>後</p>',
+      images: [画像("1"), 画像("2", "image/jpeg")],
+    });
+
+  it("文 → 画像 → 文の順に、1枚ずつ上がり終わりを待ってから次を貼る", async () => {
+    const 画面 = 編集画面();
+    const 結果 = await 貼り込む(画面, 封筒に画像());
+    expect(結果.ok).toBe(true);
+    expect(画面.本文.貼った).toEqual([
+      { html: "<p>前</p>", files: 0 },
+      { file: "image-1.png", type: "image/png", size: 8 },
+      { html: "<p>間</p>", files: 0 },
+      { file: "image-2.jpg", type: "image/jpeg", size: 8 },
+      { html: "<p>後</p>", files: 0 },
+    ]);
+    expect(画面.本文.querySelectorAll("img").length).toBe(2);
+  });
+
+  it("画像が note のサーバーへ送られたことを、知らせで言う", async () => {
+    const 結果 = await 貼り込む(編集画面(), 封筒に画像());
+    expect(結果.message).toContain("画像（2枚）");
+    expect(結果.message).toContain("note のサーバーへ送られました");
+  });
+
+  it("30秒たっても画像が置かれなければ、そこで止めて、入れた所までと残りを言う", async () => {
+    const 画面 = 編集画面({ 画像の待ち回数: 0 });
+    const 時計 = { 待った: 0 };
+    const 結果 = await 貼り込む(画面, 封筒に画像(), { 時計 });
+    expect(結果.ok).toBe(true);
+    // 1枚目で止まり、その後ろ（「間」以降）は貼らない
+    expect(画面.本文.貼った.map((p) => p.html || p.file)).toEqual(["<p>前</p>", "image-1.png"]);
+    expect(結果.message).toContain("1枚目の画像が30秒たっても入らなかった");
+    // 待ったのは30秒まで（それより長く待たない）
+    expect(時計.待った).toBeLessThanOrEqual(30000);
+    expect(時計.待った).toBeGreaterThanOrEqual(29000);
+  });
+
+  it("画像の無い本文では待たない", async () => {
+    const 時計 = { 待った: 0 };
+    await 貼り込む(編集画面(), 封筒(), { 時計 });
+    expect(時計.待った).toBe(0);
   });
 });
