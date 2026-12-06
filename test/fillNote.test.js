@@ -1,0 +1,230 @@
+import { describe, it, expect } from "vitest";
+import { readFileSync } from "node:fs";
+import { join, dirname } from "node:path";
+import { fileURLToPath } from "node:url";
+import vm from "node:vm";
+
+/**
+ * note の記事の編集画面へ貼り込む（content/fill.js。1.2.0。作者の答え 2026-12-06「文と画像の両方で作る」）。
+ *
+ * note の本文は ProseMirror（書式つきの編集欄）で、字をまるごと置き換えると1段落につぶれる（2026-12-06 作者の Chrome で確かめた）。
+ * そこで本文は「貼り付けの出来事」に、決めたタグだけで組み直した HTML を載せて渡す。ここでは偽のページの上で、
+ * - 何を貼り付けの出来事に載せたか（HTML の中身）
+ * - 本文に字がある記事には入れずに止めること（note は自動で下書きに保存するので、置き換えると元が消える）
+ * - 送信・保存のボタンに触れないこと
+ * を確かめる。本物の画面で貼り付けが効くかは E2E と作者の Chrome で確かめる（ここでは確かめられない）。
+ */
+
+const ルート = join(dirname(fileURLToPath(import.meta.url)), "..");
+
+function 合う(el, 単純) {
+  const m = /^([a-zA-Z][a-zA-Z0-9]*)?((?:\.[\w-]+|#[\w-]+|\[[^\]]*\])*)$/.exec(単純.trim());
+  if (!m) return false;
+  if (m[1] && el.tagName !== m[1].toUpperCase()) return false;
+  for (const 条件 of m[2].match(/\.[\w-]+|#[\w-]+|\[[^\]]*\]/g) || []) {
+    if (条件.startsWith(".")) {
+      if (!String(el.getAttribute("class") || "").split(/\s+/).includes(条件.slice(1))) return false;
+      continue;
+    }
+    if (条件.startsWith("#")) {
+      if (el.getAttribute("id") !== 条件.slice(1)) return false;
+      continue;
+    }
+    const c = /^\[([\w-]+)(?:([\^*]?=)"([^"]*)")?\]$/.exec(条件);
+    if (!c) return false;
+    const 値 = el.getAttribute(c[1]);
+    if (値 === null) return false;
+    if (c[2] === "=" && 値 !== c[3]) return false;
+  }
+  return true;
+}
+
+function 要素(tag, attrs = {}, 子たち = [], 字 = "") {
+  const el = {
+    tagName: tag.toUpperCase(),
+    children: 子たち,
+    textContent: 字,
+    value: "",
+    id: attrs.id || "",
+    readOnly: false,
+    disabled: false,
+    isContentEditable: attrs.contenteditable === "true",
+    配った: [],
+    貼った: [],
+    getAttribute(name) {
+      return Object.prototype.hasOwnProperty.call(attrs, name) ? String(attrs[name]) : null;
+    },
+    getClientRects() {
+      return [{}];
+    },
+    focus() {},
+    dispatchEvent(ev) {
+      el.配った.push(ev.type);
+      if (ev.type === "paste" && el.受ける貼り付け) {
+        const html = ev.clipboardData.getData("text/html");
+        el.貼った.push({ html, files: ev.clipboardData.files.length });
+        // ProseMirror のふりをする：HTML のタグを外した字を本文に足し、既定の動きを止めたことにする
+        el.textContent += html.replace(/<[^>]+>/g, "");
+        ev.defaultPrevented = true;
+      }
+      return true;
+    },
+    querySelectorAll(selector) {
+      const 結果 = [];
+      const 潜る = (親) => {
+        for (const c of 親.children) {
+          if (selector.split(",").some((単純) => 合う(c, 単純))) 結果.push(c);
+          潜る(c);
+        }
+      };
+      潜る(el);
+      return 結果;
+    },
+    querySelector(selector) {
+      return el.querySelectorAll(selector)[0] || null;
+    },
+  };
+  return el;
+}
+
+/** note の記事の編集画面（要素の形だけ。2026-12-06 作者の Chrome で読んだ形） */
+function 編集画面({ 本文の字 = "", 貼り付けを受ける = true, 画像がある = false } = {}) {
+  const 題 = 要素("textarea", { placeholder: "記事タイトル", class: "sc-80832eb4-0 heevId" });
+  const 本文の子 = 画像がある ? [要素("figure", {}, [要素("img", { src: "https://assets.st-note.com/img/x.png" })])] : [];
+  const 本文 = 要素(
+    "div",
+    { contenteditable: "true", class: "ProseMirror note-common-styles__textnote-body", role: "textbox" },
+    本文の子,
+    本文の字
+  );
+  本文.受ける貼り付け = 貼り付けを受ける;
+  const AI = 要素("textarea", { placeholder: "AIにお願いしたいことをくわしく書いてください" });
+  const 保存 = 要素("button", {}, [], "下書き保存");
+  const ページ = 要素("html", {}, [要素("div", {}, [AI]), 要素("main", {}, [題, 本文]), 保存]);
+  return { ページ, 題, 本文, 保存 };
+}
+
+class 偽のDataTransfer {
+  constructor() {
+    this.中身 = {};
+    this.files = [];
+    this.items = { add: (f) => this.files.push(f) };
+  }
+  setData(type, v) {
+    this.中身[type] = v;
+  }
+  getData(type) {
+    return this.中身[type] || "";
+  }
+}
+class 偽のClipboardEvent {
+  constructor(type, init) {
+    this.type = type;
+    this.clipboardData = init.clipboardData;
+    this.defaultPrevented = false;
+  }
+}
+
+function 貼り込む(画面, 封筒, { 確認の答え = true, 確認の文 = [] } = {}) {
+  let 受け口 = null;
+  const 返事 = [];
+  const 場 = {
+    console,
+    Event,
+    URL,
+    location: new URL("https://editor.note.com/notes/n1fc4142b07db/edit/"),
+    setTimeout: (f) => f(),
+    document: Object.assign(画面.ページ, {
+      createRange: () => ({ selectNodeContents() {}, collapse() {} }),
+    }),
+    getSelection: () => ({ removeAllRanges() {}, addRange() {} }),
+    window: { confirm: (文) => (確認の文.push(文), 確認の答え) },
+    HTMLInputElement: class {},
+    HTMLTextAreaElement: class {},
+    HTMLSelectElement: class {},
+    DataTransfer: 偽のDataTransfer,
+    ClipboardEvent: 偽のClipboardEvent,
+    chrome: {
+      runtime: {
+        onMessage: { addListener: (f) => (受け口 = f) },
+        sendMessage: (m) => 返事.push(m),
+        lastError: undefined,
+      },
+    },
+  };
+  場.globalThis = 場;
+  vm.createContext(場);
+  for (const f of [
+    "common/messages.js",
+    "common/guard.js",
+    "common/match.js",
+    "common/richText.js",
+    "content/sites.js",
+    "content/fill.js",
+  ]) {
+    vm.runInContext(readFileSync(join(ルート, f), "utf8"), 場, { filename: f });
+  }
+  受け口({ type: "fill", envelope: 封筒, workIdChecked: false, pageKind: "post", pressId: "abcd1234" }, {}, () => {});
+  return 返事[0].result;
+}
+
+const 封筒 = (上書き = {}) => ({ site: "note", title: "第1話 港", body: "　霧が出ていた。\n\n　鐘が鳴った。", ...上書き });
+
+describe("note の記事の編集画面へ貼り込む（content/fill.js。1.2.0）", () => {
+  it("題は題の欄へ、本文は1行1段落の HTML にして貼り付けの出来事で渡す", () => {
+    const 画面 = 編集画面();
+    const 結果 = 貼り込む(画面, 封筒());
+    expect(結果.ok).toBe(true);
+    expect(画面.題.value).toBe("第1話 港");
+    expect(画面.本文.貼った).toEqual([{ html: "<p>　霧が出ていた。</p><p></p><p>　鐘が鳴った。</p>", files: 0 }]);
+    // 字をまるごと置き換えない（ProseMirror がつぶれるため）
+    expect(画面.本文.配った).toEqual(["paste"]);
+  });
+
+  it("封筒に html があれば、決めたタグだけで組み直して渡す", () => {
+    const 画面 = 編集画面();
+    貼り込む(画面, 封筒({ html: '<h2 style="x">大</h2><p>文<strong>太</strong></p><script>x</script>' }));
+    expect(画面.本文.貼った[0].html).toBe("<h2>大</h2><p>文<strong>太</strong></p>");
+  });
+
+  it("本文に字がある記事には入れずに止める（note は自動で下書きに保存するので、置き換えると元が消える）", () => {
+    const 画面 = 編集画面({ 本文の字: "書きかけ" });
+    const 確認の文 = [];
+    const 結果 = 貼り込む(画面, 封筒(), { 確認の文 });
+    expect(結果.ok).toBe(false);
+    expect(結果.reason).toBe("body-not-empty");
+    expect(結果.message).toContain("新しい記事");
+    expect(画面.本文.貼った).toEqual([]);
+    expect(画面.題.配った).toEqual([]);
+    expect(確認の文).toEqual([]);
+  });
+
+  it("本文に画像だけがあっても、空ではないとみなして止める", () => {
+    const 画面 = 編集画面({ 画像がある: true });
+    expect(貼り込む(画面, 封筒()).reason).toBe("body-not-empty");
+  });
+
+  it("ページが貼り付けを受けなかったら「ページの形が変わったようです」で止める", () => {
+    const 画面 = 編集画面({ 貼り付けを受ける: false });
+    const 結果 = 貼り込む(画面, 封筒());
+    expect(結果.ok).toBe(false);
+    expect(結果.message).toContain("ページの形が変わった");
+    // 本文が入らなかったなら、題にも触らない（「何もしませんでした」と知らせるので）
+    expect(画面.題.value).toBe("");
+    expect(画面.題.配った).toEqual([]);
+  });
+
+  it("知らせに、note が自動で下書きに保存すること・公開は作者が押すことを書く", () => {
+    const 結果 = 貼り込む(編集画面(), 封筒());
+    expect(結果.message).toContain("下書き");
+    expect(結果.message).toContain("公開");
+  });
+
+  it("AI の欄（別の textarea）や保存のボタンには触れない", () => {
+    const 画面 = 編集画面();
+    貼り込む(画面, 封筒());
+    const AI = 画面.ページ.children[0].children[0];
+    expect(AI.value).toBe("");
+    expect(画面.保存.配った).toEqual([]);
+  });
+});

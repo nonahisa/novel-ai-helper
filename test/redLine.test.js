@@ -775,10 +775,12 @@ describe("ページから集めない（6.79.7 の枠に言い直した一線）
 describe("サイトの表", () => {
   const { SITES, siteById } = require("../content/sites.js");
 
-  it("対応サイトはカクヨムとアルファポリス、なろうは枠だけ", () => {
-    expect(SITES.map((s) => s.id)).toEqual(["kakuyomu", "alphapolis", "narou"]);
+  it("対応サイトはカクヨム・アルファポリス・note、なろうは枠だけ", () => {
+    // note は 1.2.0（作者の答え 2026-12-06「規約を確かめた上で作ってください」。規約の原文は設計書3章）
+    expect(SITES.map((s) => s.id)).toEqual(["kakuyomu", "alphapolis", "note", "narou"]);
     expect(siteById("kakuyomu").supported).toBe(true);
     expect(siteById("alphapolis").supported).toBe(true);
+    expect(siteById("note").supported).toBe(true);
     // なろうの貼り込みは作ってよいと決まった（作者の決定 2026-11-17）が、作る時期は別。それまでは枠だけ（設計書3章）。
     expect(siteById("narou").supported).toBe(false);
   });

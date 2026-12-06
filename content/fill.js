@@ -169,6 +169,75 @@
   }
 
   /**
+   * 本文を貼り付けで渡すサイト（note。1.2.0）で、本文に字か画像（区切り線・図も）があるか。
+   * 空の ProseMirror は空の段落1つだけを持つ。字を数えるだけで、外へは出さない
+   */
+  function pasteBodyOccupied(el) {
+    if (String(el.textContent || "").trim() !== "") {
+      return true;
+    }
+    try {
+      return el.querySelector("img") !== null || el.querySelector("hr") !== null || el.querySelector("figure") !== null;
+    } catch (_e) {
+      return true; // 確かめられないときは「中身がある」側＝止める側に倒す
+    }
+  }
+
+  /** 書式つきの欄の、いちばん終わりにカーソルを置く（貼り付けがそこへ入るように） */
+  function caretToEnd(el) {
+    try {
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      range.collapse(false);
+      const selection = globalThis.getSelection();
+      selection.removeAllRanges();
+      selection.addRange(range);
+    } catch (_e) {
+      // カーソルを置けなくても、欄の中へ貼り付けを渡せば編集欄がどこかへ入れる（空の欄なので先頭＝終わり）
+    }
+  }
+
+  /**
+   * 書式つきの欄（note の本文。ProseMirror）へ、本文を貼り付けの出来事で渡す（1.2.0）。
+   *
+   * 字をまるごと置き換えると1段落につぶれる（2026-12-06 作者の Chrome で確かめた）。貼り付けなら、
+   * 見出し・段落・太字・引用・区切り線が note の形になる。HTML は受け手の物を素通しにせず、
+   * common/richText.js で決めたタグだけに組み直す。封筒に html が無ければ、文字だけの本文から1行1段落で作る。
+   * **画像はまだ入れない**（上がり終わりを待つ必要があり、作者の判断待ち）。何枚飛ばしたかを返して知らせで言う。
+   * 送信・保存のボタンには触れない（貼り付けの出来事は欄にだけ配る）
+   *
+   * @returns {{ok:boolean, imagesSkipped:number}}
+   */
+  function pasteRichBody(el, envelope) {
+    const RichText = globalThis.NPHRichText;
+    const segments =
+      typeof envelope.html === "string" && envelope.html !== ""
+        ? RichText.sanitizeToSegments(envelope.html).segments
+        : [{ kind: "html", html: RichText.plainToHtml(envelope.body) }];
+    const html = segments
+      .filter((s) => s.kind === "html")
+      .map((s) => s.html)
+      .join("");
+    const imagesSkipped = segments.filter((s) => s.kind === "image").length;
+    if (html === "") {
+      return { ok: false, imagesSkipped };
+    }
+    try {
+      el.focus();
+    } catch (_e) {
+      // 欄へ合わせられなくても、出来事は欄へ直に配る
+    }
+    caretToEnd(el);
+    const data = new DataTransfer();
+    data.setData("text/html", html);
+    data.setData("text/plain", envelope.body);
+    const ev = new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true });
+    el.dispatchEvent(ev);
+    // 編集欄が貼り付けを受けると、既定の動きを止めて自分で入れる。止めなかった＝受けていない
+    return { ok: ev.defaultPrevented === true, imagesSkipped };
+  }
+
+  /**
    * 章を選ぶ（0.15.0。表に chapter の欄を持つサイト＝いまはアルファポリスだけ）。
    *
    * 呼ぶのは、題と本文を入れ終えたあとだけ。ログイン画面・本文欄が無い画面・確認で断られたときは
@@ -287,6 +356,13 @@
       return { ok: false, reason: "fields-not-found", message: Messages.PAGE.fieldsNotFound };
     }
 
+    // 2の2. 本文を貼り付けで渡すサイト（note。1.2.0）は、本文に字か画像があれば入れずに止める。
+    //      自動で下書きに保存されるので、置き換えると元の原稿が消え、読み直しても戻らない。確認の窓も出さない
+    const 貼り付けで渡す = site.bodyMode === "paste";
+    if (貼り付けで渡す && pasteBodyOccupied(body.el)) {
+      return { ok: false, reason: "body-not-empty", message: Messages.PAGE.pasteBodyNotEmpty };
+    }
+
     // 3. 入れる欄を決め、それぞれ「中身があるか」「確かな当たり方か」を見る。
     const willFillTitle = title !== null && envelope.title !== "";
     const targets = [];
@@ -337,6 +413,15 @@
     // 4. 埋める。ここで終わり——送信はしない。
     const filled = [];
     const skipped = [];
+    // 本文を貼り付けで渡すサイト（note）は、本文を先に渡す。ページが貼り付けを受けなければ、題にも触らずに止める
+    // （「何もしませんでした」と知らせるので、題だけ入った状態を残さない）
+    let 貼った = null;
+    if (貼り付けで渡す) {
+      貼った = pasteRichBody(body.el, envelope);
+      if (!貼った.ok) {
+        return { ok: false, reason: "paste-not-accepted", message: Messages.PAGE.fieldsNotFound };
+      }
+    }
     if (willFillTitle) {
       setFieldValue(title.el, envelope.title);
       filled.push(Messages.describeField(site.fields.title.label, elementSignature(title.el)));
@@ -344,6 +429,11 @@
       skipped.push(site.fields.title.label);
     } else {
       skipped.push("タイトル（コピーしたデータの題が空）");
+    }
+    if (貼った) {
+      filled.push(Messages.describeField(site.fields.body.label, elementSignature(body.el)));
+      const message = Messages.messageForFilled(filled, skipped, undefined) + Messages.pasteFilledNote(貼った.imagesSkipped);
+      return { ok: true, message };
     }
     setFieldValue(body.el, envelope.body);
     filled.push(Messages.describeField(site.fields.body.label, elementSignature(body.el)));

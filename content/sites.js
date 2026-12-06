@@ -170,6 +170,52 @@
       },
     },
     {
+      id: "note",
+      label: "note",
+      supported: true,
+      /*
+        1.2.0（作者の答え 2026-12-06「規約を確かめた上で作ってください」「文と画像の両方で作る」）。
+        note ご利用規約（2026-11-25 改定）の禁止事項に、自動化・収集を名指す条は無い（設計書3章）。
+        **2026-12-06 作者の Chrome で読んだ形**：
+        - 記事の編集画面は /notes/{記事の番号}/edit/。［記事を書く］の /new は、開くと記事の枠ができて、
+          読み直さずに画面の中で /notes/…/edit/ へ書き換わる（だから /new も話の作成画面として認める）
+        - 新しい記事・下書き・公開済みの直しが同じ形の URL。**中身は自動で下書きに保存される**（保存のボタンを押さなくても）
+        - 題は main の中の textarea（placeholder「記事タイトル」。id も name も無い）。ほかに AI に頼む欄と名無しの textarea がある
+        - 本文は ProseMirror（div.ProseMirror[contenteditable="true"][role="textbox"]）。字をまるごと置き換えると1段落につぶれるので、
+          **貼り付けの出来事で渡す**（bodyMode: "paste"。fill.js）
+        - パスワード欄は無い。作品の考えが無いので作品IDの照合はしない（workIdPatterns は空）
+      */
+      hosts: ["editor.note.com"],
+      postPagePatterns: [/^\/new\/?$/, /^\/notes\/n[0-9a-z]+\/edit\/?$/],
+      postPageLabel: "記事の編集画面",
+      editPagePatterns: [],
+      workIdPatterns: [],
+      formScopes: ["main"],
+      /*
+        本文は貼り付けで渡す（1.2.0）。**本文に字か画像があれば入れずに止める**——note は自動で下書きに保存するので、
+        置き換えると元の原稿が消え、読み直しても戻らない（置き換えを許すかは作者の判断待ち）
+      */
+      bodyMode: "paste",
+      fields: {
+        title: {
+          label: "タイトル欄",
+          required: false,
+          selectors: {
+            strict: ['textarea[placeholder="記事タイトル"]'],
+            generic: [],
+          },
+        },
+        body: {
+          label: "本文欄",
+          required: true,
+          selectors: {
+            strict: ['div.ProseMirror[contenteditable="true"][role="textbox"]'],
+            generic: [],
+          },
+        },
+      },
+    },
+    {
       id: "narou",
       label: "小説家になろう",
       // 枠だけ置く。第14条23号が「APIを利用する以外の方法で、自動化された手段でのアクセス・データ収集」を
