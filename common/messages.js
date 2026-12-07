@@ -620,11 +620,17 @@
     return `${siteName}の${内訳}。入れると保存のときに止まるので、何もしませんでした。短くするか分けてから、もう一度コピーして押してください。`;
   }
 
-  function messageForFilled(filled, skipped, chapter) {
+  /** 入れた欄・入れなかった欄の部分だけ（締めの一文は付けない） */
+  function filledFieldsPart(filled, skipped) {
     const done = filled.length > 0 ? `${filled.join("と")}を入れました。` : "入れた欄はありません。";
     const skip = skipped.length > 0 ? `（${skipped.join("と")}は入れていません）` : "";
+    return `${done}${skip}`;
+  }
+
+  function messageForFilled(filled, skipped, chapter) {
     // 6.79.2-2：送信は必ず作者の手であることを、成功時に毎回伝える。
-    return `${done}${skip}${chapterNote(chapter)}内容を確かめてから、投稿ボタンはご自分で押してください。`;
+    // note は締めを pasteFilledNote の1文にする（作者の答え 2026-12-07「note だけの文1つにする」）
+    return `${filledFieldsPart(filled, skipped)}${chapterNote(chapter)}内容を確かめてから、投稿ボタンはご自分で押してください。`;
   }
 
   /**
@@ -1114,6 +1120,7 @@
     messageForEnvelope,
     messageForMatch,
     messageForFilled,
+    filledFieldsPart,
     pasteFilledNote,
     messageForOverLimit,
     messageForHanded,

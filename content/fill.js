@@ -600,7 +600,7 @@
     }
     filled.push(Messages.describeField(site.fields.body.label, elementSignature(body.el)));
     const message =
-      Messages.messageForFilled(filled, skipped, undefined) +
+      Messages.filledFieldsPart(filled, skipped) +
       Messages.pasteFilledNote({
         placed: 貼った.imagesPlaced,
         stoppedAtImage: 貼った.stoppedAtImage,

@@ -291,6 +291,13 @@ describe("note の記事の編集画面へ貼り込む（content/fill.js。1.2.0
     expect(結果.message).toContain("公開");
   });
 
+  it("知らせの締めは note だけの文1つ（共通の「投稿ボタンはご自分で」は出さない。作者の答え 2026-12-07）", async () => {
+    const 結果 = await 貼り込む(編集画面(), 封筒());
+    expect(結果.message).not.toContain("投稿ボタン");
+    expect(結果.message.match(/ご自分で押してください/g)).toHaveLength(1);
+    expect(結果.message).toContain("を入れました。");
+  });
+
   it("AI の欄（別の textarea）や保存のボタンには触れない", async () => {
     const 画面 = 編集画面();
     await 貼り込む(画面, 封筒());
