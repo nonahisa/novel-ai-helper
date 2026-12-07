@@ -137,10 +137,8 @@ export async function sweepProfiles() {
  * 拡張を読み込んだ Chromium を起こし、終わったら必ず閉じて消す。
  *
  * @param {(h: HelperSession) => Promise<void>} 本体
- * @param {{extensionRoot?: string, installedKeys?: string[], extraArgs?: string[]}} [設定]
- *   extraArgs：ブラウザの起動の引数を足す（1.2.0。note の「アイコンを押す」を CDP で起こすため。test/e2e/note.test.js）
  */
-export async function withHelper(本体, { extensionRoot = EXTENSION_ROOT, installedKeys, extraArgs = [] } = {}) {
+export async function withHelper(本体, { extensionRoot = EXTENSION_ROOT, installedKeys } = {}) {
   const プロフィール = await mkdtemp(join(tmpdir(), PROFILE_PREFIX));
   let context = null;
   try {
@@ -150,7 +148,7 @@ export async function withHelper(本体, { extensionRoot = EXTENSION_ROOT, insta
       headless: true,
       // Playwright は既定で --disable-extensions を付ける。拡張を読むので外す
       ignoreDefaultArgs: ["--disable-extensions"],
-      args: [`--disable-extensions-except=${extensionRoot}`, `--load-extension=${extensionRoot}`, ...extraArgs],
+      args: [`--disable-extensions-except=${extensionRoot}`, `--load-extension=${extensionRoot}`],
     });
     await 通信を止めて見本を返す(context);
     const session = await HelperSession.start(context, プロフィール, installedKeys);

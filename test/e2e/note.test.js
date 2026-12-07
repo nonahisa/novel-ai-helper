@@ -12,8 +12,8 @@
  *   executeScript が「Cannot access contents of the page」で断られる）。そのときは「まだ動いていません」を知らせて止める
  *   ——これも下の1件で確かめる
  * - そこで、押しは CDP の `Extensions.triggerAction`（ツールバーのアイコンを押したのと同じ道。chrome.action.onClicked が
- *   呼ばれ、押したタブに activeTab の許しが出る）で起こす。これには起動の引数 `--enable-unsafe-extension-debugging` が要る
- *   （テストのブラウザにだけ足す。manifest の権限も入る範囲も変えていない）。この道で、本物の executeScript が係を
+ *   呼ばれ、押したタブに activeTab の許しが出る）で起こす。この PC の Edge では、起動の引数を足さずに通った（2026-12-07。
+ *   Playwright の Chromium・Mac・ノートPCでこの口が効くかは未確認）。manifest の権限も入る範囲も変えていない。この道で、本物の executeScript が係を
  *   拡張の世界（isolated world）へ入れ、本物の tabs.sendMessage で頼み、ページの "fill-result" が裏方へ届いて知らせになる
  *
  * ## ここで確かめないこと（作者の Chrome で残る）
@@ -25,9 +25,6 @@
  */
 import { describe, expect, it } from "vitest";
 import { Messages, PAGES, waitUntil, withHelper } from "./support/helperBrowser.js";
-
-/** CDP の Extensions.triggerAction を使うための起動の引数 */
-const 押せるブラウザ = { extraArgs: ["--enable-unsafe-extension-debugging"] };
 
 /** 1×1 の PNG（見本の画像。中身は何でもよい。note のふりをする見本は中身を見ない） */
 const 小さな画像 =
