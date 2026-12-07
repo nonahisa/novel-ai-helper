@@ -54,6 +54,8 @@ export const PAGES = {
   novelportal: "https://creative-story.net/bungakusyou/",
   // 0.20.0：なろうの作品の管理画面（拡張はページに入らない。押したときの URL の小説番号だけを渡す）
   narouManage: "https://syosetu.com/usernovelmanage/top/ncode/1234567/",
+  // 1.2.0：note の記事の編集画面（拡張は入る範囲に持たず、押したときだけ係を入れる。test/e2e/note.test.js）
+  noteEdit: "https://editor.note.com/notes/n0a1b2c3d4e5f/edit/",
 };
 
 const 見本の表 = new Map([
@@ -65,6 +67,7 @@ const 見本の表 = new Map([
   [PAGES.narouRanking, "narou-ranking.html"],
   [PAGES.novelportal, "novelportal-bungakusyou.html"],
   [PAGES.narouManage, "narou-manage.html"],
+  [PAGES.noteEdit, "note-new.html"],
 ]);
 
 /** 待つ（肯定の確かめは、固定の時間ではなくこれで待つ）。 */
@@ -134,8 +137,10 @@ export async function sweepProfiles() {
  * 拡張を読み込んだ Chromium を起こし、終わったら必ず閉じて消す。
  *
  * @param {(h: HelperSession) => Promise<void>} 本体
+ * @param {{extensionRoot?: string, installedKeys?: string[], extraArgs?: string[]}} [設定]
+ *   extraArgs：ブラウザの起動の引数を足す（1.2.0。note の「アイコンを押す」を CDP で起こすため。test/e2e/note.test.js）
  */
-export async function withHelper(本体, { extensionRoot = EXTENSION_ROOT, installedKeys } = {}) {
+export async function withHelper(本体, { extensionRoot = EXTENSION_ROOT, installedKeys, extraArgs = [] } = {}) {
   const プロフィール = await mkdtemp(join(tmpdir(), PROFILE_PREFIX));
   let context = null;
   try {
@@ -145,7 +150,7 @@ export async function withHelper(本体, { extensionRoot = EXTENSION_ROOT, insta
       headless: true,
       // Playwright は既定で --disable-extensions を付ける。拡張を読むので外す
       ignoreDefaultArgs: ["--disable-extensions"],
-      args: [`--disable-extensions-except=${extensionRoot}`, `--load-extension=${extensionRoot}`],
+      args: [`--disable-extensions-except=${extensionRoot}`, `--load-extension=${extensionRoot}`, ...extraArgs],
     });
     await 通信を止めて見本を返す(context);
     const session = await HelperSession.start(context, プロフィール, installedKeys);

@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8" />
+<title>記事の編集 - note</title>
+</head>
+<body>
+<!--
+  note の記事の編集画面（https://editor.note.com/notes/{記事の番号}/edit/）の見本。画面の自動テスト（test/e2e/note.test.js）が、
+  本物のサイトの代わりに Playwright の route で返す。**本物のページの写しではない**——貼り込み係が当てにしている
+  起点と欄の形（content/sites.js の note の formScopes・fields の strict。2026-12-06 に作者の Chrome で読んだ形）と、
+  本物の note の本文の欄（ProseMirror）が貼り付けを受けたときの動き（同じ日に作者の Chrome で確かめたもの）だけを真似た。
+
+  真似ている動き：
+  - 本文の欄は、貼り付けの出来事の text/html を受けると、既定の動きを止めて、決めたタグだけを欄の終わりへ入れる
+    （ProseMirror は自分で組み直して入れる。知らないタグは外して字を残す）
+  - 画像のファイルの貼り付けを受けると、選んでいた段落の**すぐ後ろ**へ、まず上げる途中の仮の画像（blob:）を置き、
+    少し遅れて https://assets.st-note.com/… のアドレスへ差し替える（note のページが自分で note のサーバーへ上げる動き）
+  - 見本の設定（window.見本の設定）で、差し替えまでの遅れと「いつまでも上げない」を決められる（テストの側から変える）
+  assets.st-note.com への読み込みは、テストの土台が全部の通信を止めているので外へ出ない（helperBrowser.js）。
+  送信・公開のボタンは置かない（貼り込み係は押さない）。AI に頼む欄は main の外に置く（本物も題の欄と取り違えうる位置にある）。
+-->
+<div class="ai-assist">
+  <textarea placeholder="AIにお願いしたいことをくわしく書いてください"></textarea>
+</div>
+<main>
+  <textarea class="sc-80832eb4-0 heevId" placeholder="記事タイトル"></textarea>
+  <div class="ProseMirror note-common-styles__textnote-body" contenteditable="true" role="textbox" translate="no"><p><br class="ProseMirror-trailingBreak" /></p></div>
+</main>
+<script>
+  "use strict";
+  // テストの側から変える見本の設定。上げる遅れ（ミリ秒）と、いつまでも上げない（30秒の待ちを確かめる）
+  window.見本の設定 = { 上げる遅れms: 600, 上げない: false };
+  // 貼り付けを受けた記録（テストが見る。中身の字は持たない）
+  window.見本の記録 = { 文の貼り付け: 0, 画像の貼り付け: 0, 上げた: 0 };
+
+  const 欄 = document.querySelector("div.ProseMirror");
+  const 残すタグ = new Set(["H2", "H3", "P", "BR", "STRONG", "BLOCKQUOTE", "HR", "UL", "OL", "LI", "PRE", "CODE", "FIGURE", "FIGCAPTION", "A"]);
+  const 段落の形 = new Set(["P", "H2", "H3", "BLOCKQUOTE", "HR", "UL", "OL", "PRE", "FIGURE"]);
+
+  /** 貼られた HTML を、決めたタグだけに組み直す（知らないタグは外して中身を残す。a は https の href だけ残す） */
+  function 組み直す(元) {
+    const 先 = document.createDocumentFragment();
+    for (const 子 of Array.from(元.childNodes)) {
+      if (子.nodeType === Node.TEXT_NODE) {
+        先.appendChild(document.createTextNode(子.textContent));
+        continue;
+      }
+      if (子.nodeType !== Node.ELEMENT_NODE) {
+        continue;
+      }
+      if (!残すタグ.has(子.tagName)) {
+        先.appendChild(組み直す(子));
+        continue;
+      }
+      const 新 = document.createElement(子.tagName.toLowerCase());
+      if (子.tagName === "A" && /^https:\/\//.test(子.getAttribute("href") || "")) {
+        新.setAttribute("href", 子.getAttribute("href"));
+      }
+      新.appendChild(組み直す(子));
+      先.appendChild(新);
+    }
+    return 先;
+  }
+
+  /** 欄が空（空の段落1つだけ）か */
+  function 空か() {
+    return 欄.children.length === 1 && 欄.firstElementChild.tagName === "P" && 欄.textContent === "";
+  }
+
+  /** 選んでいる所を含む、欄の直下の段落 */
+  function 選んでいる段落() {
+    const sel = getSelection();
+    let n = sel && sel.rangeCount > 0 ? sel.getRangeAt(0).startContainer : null;
+    while (n && n.parentNode !== 欄) {
+      n = n.parentNode;
+    }
+    return n && n.nodeType === Node.ELEMENT_NODE ? n : null;
+  }
+
+  function 文を入れる(html) {
+    const 型 = document.createElement("template");
+    型.innerHTML = html;
+    const 入れる物 = 組み直す(型.content);
+    // 段落の外に字だけが来たら段落に包む（ProseMirror は欄の直下に字を置かない）
+    for (const n of Array.from(入れる物.childNodes)) {
+      if (n.nodeType === Node.TEXT_NODE || !段落の形.has(n.tagName)) {
+        const p = document.createElement("p");
+        入れる物.replaceChild(p, n);
+        p.appendChild(n);
+      }
+    }
+    if (空か()) {
+      欄.replaceChildren(入れる物);
+    } else {
+      欄.appendChild(入れる物);
+    }
+  }
+
+  function 画像を入れる(ファイル) {
+    const 前 = 選んでいる段落();
+    const 図 = document.createElement("figure");
+    図.setAttribute("contenteditable", "false");
+    const 画像 = document.createElement("img");
+    // 上げる途中の仮の画像。note は貼ったファイルをいったんページの中で見せる
+    画像.setAttribute("src", URL.createObjectURL(ファイル));
+    図.appendChild(画像);
+    図.appendChild(document.createElement("figcaption"));
+    if (前) {
+      前.after(図);
+    } else {
+      欄.appendChild(図);
+    }
+    if (window.見本の設定.上げない) {
+      return;
+    }
+    setTimeout(() => {
+      window.見本の記録.上げた += 1;
+      画像.setAttribute("src", `https://assets.st-note.com/production/uploads/images/${window.見本の記録.上げた}/mihon.png`);
+    }, window.見本の設定.上げる遅れms);
+  }
+
+  欄.addEventListener("paste", (ev) => {
+    const data = ev.clipboardData;
+    if (!data) {
+      return;
+    }
+    if (data.files && data.files.length > 0) {
+      ev.preventDefault();
+      window.見本の記録.画像の貼り付け += 1;
+      画像を入れる(data.files[0]);
+      return;
+    }
+    const html = data.getData("text/html");
+    if (html) {
+      ev.preventDefault();
+      window.見本の記録.文の貼り付け += 1;
+      文を入れる(html);
+    }
+  });
+</script>
+</body>
+</html>
