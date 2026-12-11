@@ -4,8 +4,8 @@
 
 **作者への頼み方**（2026-12-06 作者の決定。全体の決まりは `~/.claude/CLAUDE.md` の「作者への問い」）：
 
-- **訊くときは必ず選択肢（AskUserQuestion）で訊く。** 判断も画面の操作も、文章の「1. … 2. …」や太字の案で訊かない。勧める案を先頭に置く
-- **作者がこの欄に書いて始まった番**は、その場で AskUserQuestion で訊く。その答えが、push・設定・公開などに要る作者の直の一言にもなる
+- **訊くときは必ず選択肢（AskUserQuestion）で訊く。** 判断も画面の操作も、文章の「1. … 2. …」や太字の案で訊かない（例外は、選択肢の窓が2回続けて出なかった・消えたときだけで、そのときは本文に番号つきで訊いてよい。2026-12-09 作者の答え）。勧める案を先頭に置く
+- **作者がこの欄に書いて始まった番**は、出勤中・外出中でも、その場で AskUserQuestion で訊く（作者の答え 2026-12-09「どのセッションも欄に書いたら訊く」）。その答えが、push・設定・公開などに要る作者の直の一言にもなる
 - **作者がいない番**（ほかのセッションの知らせなどで始まった番）は、欄に問いを並べず、進捗パネルの inbox（`%USERPROFILE%\.claude\mods\progress-panel\inbox\`、1件1ファイル）に置く。急ぎ（原稿を壊すおそれ・外への公開・作者の手が今すぐ要るもの）だけ母艦へ SendMessage する
 - **作者の直の一言なしに、セッションの判断で進めてよい操作**（2026-12-06 作者の決定）：作者の決定を CLAUDE.md・スキルへ写す直しと、このリポジトリの main への push（push の前に手元の検査を通す）。GitHub の設定・ストアへの公開・会員に見える告知は入らない
 - 操作を頼むときは、毎回、最初の一押しからメニューの場所を全部書き、チャットの上のほうの手順を指さずにその場で全部書く（作者はスマホでも読む。2026-11-05・11-06 の作者の指摘）
@@ -51,7 +51,7 @@ npm run pack           # ストア・Release 用の zip（dist/novel-ai-helper-<
 npm run store:images   # ストアの画像
 ```
 
-素の `npm test` は `.claude/worktrees/` の下の担当の作業場のテストまで拾う。main だけを測るときは `npx vitest run --exclude ".claude/**"`。
+素の `npm test` は `.claude/worktrees/` の下のワークツリーのテストと E2E を拾わない（`vitest.config.mjs` の exclude）。E2E は `NPH_E2E_CHANNEL=msedge npm run test:e2e`（流す前に母艦へ一言訊く）。
 
 ---
 
@@ -71,7 +71,7 @@ npm run store:images   # ストアの画像
 ## 配布
 
 - **GitHub Release は版ごとに出す。** `npm run pack` が作る `dist/novel-ai-helper-<版>.zip` を添える（zip にはテスト・ストアの材料・README・`docs/` は入らない）
-- Chrome ウェブストアで公開中（2026-11-02 に 0.18.0 が載った。https://chromewebstore.google.com/detail/mbchfkieflpplhgaaefbdgjcbhkocbmc）。2回目以降は `.github/workflows/publish-chrome-web-store.yml`（`store/自動公開の準備.md`）。材料は `store/`。権限や「しないこと」を変えたら `PRIVACY.md`・`store/permissions.md` も同時に直す
+- Chrome ウェブストアで公開中（2026-11-02 に 0.18.0 が載った。https://chromewebstore.google.com/detail/mbchfkieflpplhgaaefbdgjcbhkocbmc）。GitHub Release を出すと `.github/workflows/release-to-chrome-web-store.yml` がストアの審査へ回す（2026-12-06 から）。権限や説明が変わるバージョンは、Release の本文で自動を止めて手で出す。手で動かす道は `publish-chrome-web-store.yml`（`store/自動公開の準備.md`）。材料は `store/`。権限や「しないこと」を変えたら `PRIVACY.md`・`store/permissions.md` も同時に直す
 
 ---
 
