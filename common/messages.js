@@ -90,12 +90,28 @@
       case "bad-chapter":
       case "bad-postRef":
         return "クリップボードに貼り込み用のデータがありません。VS Code の拡張機能「統合小説執筆環境」の投稿キットで、ヘルパーへ渡す形のコピーを実行してから、もう一度押してください。";
+      case "bad-html":
+        if (typeof result.detail === "string" && result.detail.startsWith("too-long")) {
+          return "貼り込もうとしている本文が長すぎます。1話分だけをコピーし直してください。";
+        }
+        return "貼り込みデータの書式つきの本文の形が合っていません。VS Code の拡張機能「統合小説執筆環境」を新しくしてから、もう一度コピーし直してください。";
+      case "bad-images":
+        if (typeof result.detail === "string" && result.detail.startsWith("too-many")) {
+          return `貼り込みデータの画像が多すぎます（${result.detail.split(":")[1]}枚。20枚まで）。画像を減らすか、話を分けてコピーし直してください。`;
+        }
+        if (result.detail === "total-too-large") {
+          return "貼り込みデータの画像が、合わせて 25MB を超えています。画像を小さくするか、話を分けてコピーし直してください。";
+        }
+        if (typeof result.detail === "string" && result.detail.startsWith("too-large")) {
+          return "貼り込みデータに 10MB を超える画像があります（note に載せられる画像は1枚 10MB まで）。画像を小さくしてから、もう一度コピーし直してください。";
+        }
+        return "貼り込みデータの画像の形が合っていません（JPEG・PNG・GIF だけを渡せます）。VS Code の拡張機能「統合小説執筆環境」を新しくしてから、もう一度コピーし直してください。";
       case "bad-version":
         // どちらが古いかはここでは決められない（データが新しすぎても古すぎても
         // 同じ失敗になる）ので、両方を新しくしてもらう
         return `この貼り込みデータの版（${result.detail}）には対応していません。統合小説執筆環境ヘルパーと、VS Code の拡張機能「統合小説執筆環境」の片方が古いようです。両方を新しくしてから、もう一度コピーし直してください。`;
       case "unknown-site":
-        return `知らないサイト（${result.detail}）宛てのデータです。統合小説執筆環境ヘルパーが貼り込めるのはカクヨムとアルファポリスです。`;
+        return `知らないサイト（${result.detail}）宛てのデータです。統合小説執筆環境ヘルパーが貼り込めるのはカクヨム・アルファポリス・note です。`;
       default:
         return "クリップボードに貼り込み用のデータがありません。";
     }
@@ -149,7 +165,30 @@
      */
     workIdUnchecked:
       "【このサイトでは作品の取り違えを機械では確かめられません。開いている画面が目当ての作品かどうか、ご自分で確かめてください】\n",
+    /**
+     * 本文を貼り付けで渡すサイト（note。1.2.0）で、本文に字か画像があったとき。
+     * note は自動で下書きに保存するので、置き換えると元の原稿が消え、読み直しても戻らない
+     */
+    pasteBodyNotEmpty:
+      "この記事の本文には、すでに字か画像が入っています。note は書いた中身を自動で下書きに保存するため、置き換えると元の文が戻らなくなります。安全のため何もしませんでした。新しい記事を開いてから、もう一度押してください。",
   };
+
+  /**
+   * 本文を貼り付けで渡したとき（note。1.2.0）に、知らせの終わりに添える文。
+   * note は保存のボタンを押さなくても中身を自動で下書きに保存する。公開は作者が押す
+   */
+  function pasteFilledNote({ placed = 0, stoppedAtImage, misplaced = false } = {}) {
+    // 画像は note のページが note のサーバーへ上げる（作者の答え 2026-12-06「送られることは、画面の案内にも一言出して」）
+    const 送った数 = placed + (misplaced ? 1 : 0); // 違う所に入った画像も、note のサーバーへは送られている
+    const 送った = 送った数 > 0 ? `画像（${送った数}枚）は、note の画面を通して note のサーバーへ送られました。` : "";
+    const 違う所 = `${stoppedAtImage}枚目の画像が、目印と違う所に入ったので、そこで止めました。文は全部入っています。違う所に入った画像を本文から消し、「〔画像${stoppedAtImage}をここに〕」から後ろの目印の所へ、画像をご自分で入れてください（入れたら目印の字は消してください）。`;
+    const 止めた = misplaced
+      ? 違う所
+      : stoppedAtImage !== undefined
+        ? `${stoppedAtImage}枚目の画像が30秒たっても入らなかったので、そこで止めました。文は全部入っています。本文の「〔画像${stoppedAtImage}をここに〕」から後ろの目印の所へ、画像をご自分で入れてください（入れたら目印の字は消してください）。`
+        : "";
+    return `${送った}${止めた}note は書いた中身を自動で下書きに保存します。見出しや改行を確かめてから、公開はご自分で押してください。`;
+  }
 
   /**
    * 読者の反応の読み取り（設計書6.79.7）の文言。
@@ -584,11 +623,17 @@
     return `${siteName}の${内訳}。入れると保存のときに止まるので、何もしませんでした。短くするか分けてから、もう一度コピーして押してください。`;
   }
 
-  function messageForFilled(filled, skipped, chapter) {
+  /** 入れた欄・入れなかった欄の部分だけ（締めの一文は付けない） */
+  function filledFieldsPart(filled, skipped) {
     const done = filled.length > 0 ? `${filled.join("と")}を入れました。` : "入れた欄はありません。";
     const skip = skipped.length > 0 ? `（${skipped.join("と")}は入れていません）` : "";
+    return `${done}${skip}`;
+  }
+
+  function messageForFilled(filled, skipped, chapter) {
     // 6.79.2-2：送信は必ず作者の手であることを、成功時に毎回伝える。
-    return `${done}${skip}${chapterNote(chapter)}内容を確かめてから、投稿ボタンはご自分で押してください。`;
+    // note は締めを pasteFilledNote の1文にする（作者の答え 2026-12-07「note だけの文1つにする」）
+    return `${filledFieldsPart(filled, skipped)}${chapterNote(chapter)}内容を確かめてから、投稿ボタンはご自分で押してください。`;
   }
 
   /**
@@ -1078,6 +1123,8 @@
     messageForEnvelope,
     messageForMatch,
     messageForFilled,
+    filledFieldsPart,
+    pasteFilledNote,
     messageForOverLimit,
     messageForHanded,
     approveQuestion,

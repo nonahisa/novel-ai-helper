@@ -18,7 +18,20 @@
  */
 (function (global) {
   /** 貼り込み係が知っているサイト。ここに無い site の封筒は読まない。 */
-  const KNOWN_SITES = ["kakuyomu", "narou", "alphapolis"];
+  const KNOWN_SITES = ["kakuyomu", "narou", "alphapolis", "note"];
+
+  /**
+   * 書式つきの本文（1.2.0。note 宛て）の上限（字）。見出しや太字のタグが付く分、本文の上限より長くとる。
+   * これを超えるのは受け手の取り違え（作品まるごと等）とみなして断る。
+   */
+  const MAX_HTML_LENGTH = 2000000;
+
+  /** 画像の上限（1.2.0）。枚数と1枚の大きさ（note の本文の画像の上限 10MB に合わせる。公式ヘルプ 2026-12-06） */
+  const MAX_IMAGES = 20;
+  const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
+  /** 画像の合計の上限（元の大きさ。統合の返事 2026-12-06：base64 で最大約270MB の字がクリップボードに乗らないように） */
+  const MAX_IMAGES_TOTAL_BYTES = 25 * 1024 * 1024;
+  const IMAGE_MIMES = ["image/jpeg", "image/png", "image/gif"];
 
   /** 母艦と揃える封筒の版。将来1以外が来たら、読まずに断る。 */
   const ENVELOPE_VERSION = 1;
@@ -151,6 +164,41 @@
       postRef = raw.postRef;
     }
 
+    /*
+      html・images は任意（1.2.0。いまは note 宛て）。省いてよい欄を足すだけなので版は1のまま（設計書4.4）。
+      html は受け手が記法を変換した書式つきの本文。ヘルパーはこれを素通しにせず、貼る前に決めたタグだけで組み直す
+      （common/richText.js）。images はその中の <img data-ref> が指す画像の中身（base64）。
+      形が崩れていれば、chapter・postRef と同じく封筒ごと断る（受け手の不具合に気づけるように）
+    */
+    let html;
+    if (raw.html !== undefined && raw.html !== null) {
+      if (typeof raw.html !== "string") {
+        return fail("bad-html");
+      }
+      if (raw.html.length > MAX_HTML_LENGTH) {
+        return fail("bad-html", `too-long:${raw.html.length}`);
+      }
+      html = raw.html.trim() === "" ? undefined : raw.html;
+    }
+    let images;
+    if (raw.images !== undefined && raw.images !== null) {
+      const checked = checkImages(raw.images);
+      if (!checked.ok) {
+        return fail("bad-images", checked.detail);
+      }
+      images = checked.images.length === 0 ? undefined : checked.images;
+    }
+    // html の <img data-ref> と images の札は1対1（統合の返事 2026-12-06。受け手の検査 4.10の2 と同じ厳しさ）。
+    // 札の無い画像の位置・使われない画像・同じ画像を2度置くのは、受け手の作りの崩れなので封筒ごと断る
+    const 置いた札 = html === undefined ? [] : imageRefsIn(html);
+    const 持つ札 = images === undefined ? [] : images.map((i) => i.ref);
+    if (置いた札.length !== new Set(置いた札).size) {
+      return fail("bad-images", "ref-twice");
+    }
+    if (置いた札.length !== 持つ札.length || 置いた札.some((r) => !持つ札.includes(r))) {
+      return fail("bad-images", "ref-mismatch");
+    }
+
     // 知っている欄だけを取り出して返す（余分な欄はここで落ちる）。
     const envelope = {
       site: raw.site,
@@ -166,10 +214,78 @@
     if (postRef !== undefined) {
       envelope.postRef = postRef;
     }
+    if (html !== undefined) {
+      envelope.html = html;
+    }
+    if (images !== undefined) {
+      envelope.images = images;
+    }
     return { ok: true, envelope };
   }
 
-  const api = { KNOWN_SITES, ENVELOPE_VERSION, MAX_BODY_LENGTH, MAX_CHAPTER_LENGTH, MAX_TITLE_LENGTH, parseEnvelope };
+  /** html の中の <img data-ref="…"> の札を、出てきた順に拾う（組み直しの richText.js と同じ読み方） */
+  function imageRefsIn(html) {
+    const refs = [];
+    const re = /<\s*img\b[^>]*?\bdata-ref\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/gi;
+    let m;
+    while ((m = re.exec(html)) !== null) {
+      refs.push(m[1] !== undefined ? m[1] : m[2] !== undefined ? m[2] : m[3]);
+    }
+    return refs;
+  }
+
+  /**
+   * 画像の並びを確かめる（1.2.0）。1枚でも崩れていれば全体を断る。
+   * 札（ref）は richText.js の REF_PATTERN と同じ形。中身は base64 の字だけで、大きさは字数から見積もる。
+   */
+  function checkImages(list) {
+    if (!Array.isArray(list)) {
+      return { ok: false, detail: "not-array" };
+    }
+    if (list.length > MAX_IMAGES) {
+      return { ok: false, detail: `too-many:${list.length}` };
+    }
+    const seen = new Set();
+    const images = [];
+    let 合計 = 0;
+    for (const item of list) {
+      if (item === null || typeof item !== "object" || Array.isArray(item)) {
+        return { ok: false, detail: "not-object" };
+      }
+      if (typeof item.ref !== "string" || !/^[A-Za-z0-9_-]{1,32}$/.test(item.ref) || seen.has(item.ref)) {
+        return { ok: false, detail: "bad-ref" };
+      }
+      if (!IMAGE_MIMES.includes(item.mime)) {
+        return { ok: false, detail: "bad-mime" };
+      }
+      if (typeof item.data !== "string" || item.data === "" || !/^[A-Za-z0-9+/]+={0,2}$/.test(item.data)) {
+        return { ok: false, detail: "bad-data" };
+      }
+      if (Math.floor((item.data.length * 3) / 4) > MAX_IMAGE_BYTES) {
+        return { ok: false, detail: `too-large:${item.ref}` };
+      }
+      合計 += Math.floor((item.data.length * 3) / 4);
+      if (合計 > MAX_IMAGES_TOTAL_BYTES) {
+        return { ok: false, detail: "total-too-large" };
+      }
+      seen.add(item.ref);
+      images.push({ ref: item.ref, mime: item.mime, data: item.data });
+    }
+    return { ok: true, images };
+  }
+
+  const api = {
+    KNOWN_SITES,
+    ENVELOPE_VERSION,
+    MAX_BODY_LENGTH,
+    MAX_CHAPTER_LENGTH,
+    MAX_TITLE_LENGTH,
+    MAX_HTML_LENGTH,
+    MAX_IMAGES,
+    MAX_IMAGE_BYTES,
+    MAX_IMAGES_TOTAL_BYTES,
+    parseEnvelope,
+  };
 
   if (typeof module !== "undefined" && typeof module.exports !== "undefined") {
     module.exports = api;

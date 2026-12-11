@@ -42,8 +42,10 @@ function 作り物のChrome({
   渡す = true,
   承認 = 既定の承認,
   吹き出し = false,
+  入れられるか = true,
 } = {}) {
   const 記録 = {
+    入れた: [],
     知らせ: [],
     問い: [],
     向けたURL: [],
@@ -169,6 +171,16 @@ function 作り物のChrome({
       onRemoved: 足す("removed"),
     },
     windows: { WINDOW_ID_NONE: -1, onFocusChanged: 足す("focus") },
+    // 1.2.0：押したときだけページへ係を入れる（activeTab＋scripting。note）
+    scripting: {
+      executeScript: async (o) => {
+        記録.入れた.push(o);
+        if (!入れられるか) {
+          throw new Error("作り物：入れられません");
+        }
+        return [];
+      },
+    },
     action: {
       ...吹き出しの道,
       onClicked: 足す("clicked"),
@@ -2366,5 +2378,44 @@ describe("押したときの診断の記録（0.21.0）", () => {
     受け口.clicked({ id: 7, url: "https://syosetu.com/usernovelmanage/top/ncode/1234567/" });
     await 片付くまで(30);
     expect(診断().entries.at(-1)).toMatchObject({ did: "posted", result: "done" });
+  });
+});
+
+describe("note は押したときだけ係を入れてから貼り込む（1.2.0。作者の答え 2026-12-06「押したときだけ入る形」）", () => {
+  const note = "https://editor.note.com/notes/n1fc4142b07db/edit/";
+  const 封 = JSON.stringify({ "novelai-post": 1, site: "note", title: "題", body: "本文" });
+
+  it("押したタブにだけ、貼り込みの係を入れてから頼む", async () => {
+    const { 記録, 受け口 } = 作り物のChrome({ クリップボード: 封, ページの返事: { fill: { accepted: true } } });
+    受け口.clicked({ id: 7, url: note });
+    await 片付くまで();
+    expect(記録.入れた).toHaveLength(1);
+    expect(記録.入れた[0].target).toEqual({ tabId: 7 });
+    expect(記録.入れた[0].files).toEqual([
+      "common/messages.js",
+      "common/guard.js",
+      "common/match.js",
+      "common/richText.js",
+      "content/sites.js",
+      "content/fill.js",
+    ]);
+    expect(記録.ページへ.map((r) => r.type)).toEqual(["fill"]);
+  });
+
+  it("入れられなければ頼まず、開き直しを言う", async () => {
+    const { 記録, 受け口 } = 作り物のChrome({ クリップボード: 封, ページの返事: { fill: { accepted: true } }, 入れられるか: false });
+    受け口.clicked({ id: 7, url: note });
+    await 片付くまで();
+    expect(記録.ページへ).toHaveLength(0);
+    expect(記録.知らせ.at(-1).message).toContain("開き直し");
+  });
+
+  it("カクヨムでは係を入れない（manifest で入っている）", async () => {
+    const 封k = JSON.stringify({ "novelai-post": 1, site: "kakuyomu", workId: 作品ID, title: "題", body: "本文" });
+    const { 記録, 受け口 } = 作り物のChrome({ クリップボード: 封k, ページの返事: { fill: { accepted: true } } });
+    受け口.clicked({ id: 7, url: 話の作成画面 });
+    await 片付くまで();
+    expect(記録.入れた).toEqual([]);
+    expect(記録.ページへ.map((r) => r.type)).toEqual(["fill"]);
   });
 });

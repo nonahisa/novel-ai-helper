@@ -24,6 +24,12 @@
  *    ——見当違いの欄へ無確認で書き込むのが、いちばん起きてほしくない事故のため。
  */
 (function () {
+  // 1.2.0：note では押すたびに裏方がこのファイルを入れ直す（押したときだけ入る形）。同じページで2度読まれても、
+  // 受け口は1つだけにする（2つあると、1回の押しで2回貼り込む）
+  if (globalThis.NPHFillListening === true) {
+    return;
+  }
+  globalThis.NPHFillListening = true;
   const Sites = globalThis.NPHSites;
   const Guard = globalThis.NPHGuard;
   const Messages = globalThis.NPHMessages;
@@ -169,6 +175,262 @@
   }
 
   /**
+   * 本文を貼り付けで渡すサイト（note。1.2.0）で、本文に字か画像（区切り線・図も）があるか。
+   * 空の ProseMirror は空の段落1つだけを持つ。字を数えるだけで、外へは出さない
+   */
+  function pasteBodyOccupied(el) {
+    if (String(el.textContent || "").trim() !== "") {
+      return true;
+    }
+    try {
+      return el.querySelector("img") !== null || el.querySelector("hr") !== null || el.querySelector("figure") !== null;
+    } catch (_e) {
+      return true; // 確かめられないときは「中身がある」側＝止める側に倒す
+    }
+  }
+
+  /** 書式つきの欄の、いちばん終わりにカーソルを置く（貼り付けがそこへ入るように） */
+  function caretToEnd(el) {
+    try {
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      range.collapse(false);
+      const selection = globalThis.getSelection();
+      selection.removeAllRanges();
+      selection.addRange(range);
+    } catch (_e) {
+      // カーソルを置けなくても、欄の中へ貼り付けを渡せば編集欄がどこかへ入れる（空の欄なので先頭＝終わり）
+    }
+  }
+
+  /**
+   * 書式つきの欄（note の本文。ProseMirror）へ、本文を貼り付けの出来事で渡す（1.2.0）。
+   *
+   * 字をまるごと置き換えると1段落につぶれる（2026-12-06 作者の Chrome で確かめた）。貼り付けなら、
+   * 見出し・段落・太字・引用・区切り線が note の形になる。HTML は受け手の物を素通しにせず、
+   * common/richText.js で決めたタグだけに組み直す。封筒に html が無ければ、文字だけの本文から1行1段落で作る。
+   *
+   * **画像**（作者の答え 2026-12-06「1枚30秒まで待つ」。押した間だけ）。2026-12-06 の作者の Chrome での試しで分かったこと：
+   * - 画像のファイルを貼ると、note のページが自分で note のサーバーへ上げる。貼った直後は上げる途中の仮の画像が置かれ、
+   *   上がり終わるとアドレスが https://assets.st-note.com/… に変わる
+   * - 画像のあとはカーソルが画像の出典の欄に入り、続けて貼った文はそこへ入ってしまう（受けた扱いのまま、黙って違う所へ）
+   * - 段落を選んで画像を貼ると、画像はその段落の**すぐ後ろ**に入る
+   * そこで、文は**全部1回で**貼り、画像の位置には目印の段落（〔画像1をここに〕）を置く。そのあと画像を1枚ずつ、
+   * 目印の段落を選んで貼り、note のサーバーの画像が1枚増えるのを最大30秒待ち、増えたら目印を消して次へ進む。
+   * 待つのはこの押しの間だけで、ページを見張り続ける仕組みは作らない（setTimeout で区切って数えるだけ）。
+   * 30秒で上がらなければそこで止める。残った目印が、どこへ画像を入れればよいかの印になる。
+   * 送信・保存のボタンには触れない（貼り付けの出来事は欄にだけ配る）。ヘルパー自身は通信しない
+   *
+   * @returns {Promise<{ok:boolean, imagesPlaced:number, stoppedAtImage?:number, misplaced?:boolean}>}
+   *          ok は「文を欄が受けた」。受けなければ何も入っていない
+   */
+  async function pasteRichBody(el, envelope) {
+    const RichText = globalThis.NPHRichText;
+    const segments =
+      typeof envelope.html === "string" && envelope.html !== ""
+        ? RichText.sanitizeToSegments(envelope.html).segments
+        : [{ kind: "html", html: RichText.plainToHtml(envelope.body) }];
+    const 画像の中身 = new Map((envelope.images || []).map((i) => [i.ref, i]));
+    // 文の全部と、画像の位置の目印を1つの HTML にする
+    const 画像たち = [];
+    let html = "";
+    for (const seg of segments) {
+      if (seg.kind === "html") {
+        html += seg.html;
+        continue;
+      }
+      const 中身 = 画像の中身.get(seg.ref);
+      if (!中身) {
+        continue; // 封筒の検査で1対1を確かめてあるので、ここには来ない
+      }
+      const 目印 = imageMarker(画像たち.length + 1);
+      画像たち.push({ 中身, 目印 });
+      html += `<p>${目印}</p>`;
+    }
+    if (html === "") {
+      return { ok: false, imagesPlaced: 0 };
+    }
+    try {
+      el.focus();
+    } catch (_e) {
+      // 欄へ合わせられなくても、出来事は欄へ直に配る
+    }
+    const 前の字数 = String(el.textContent || "").length;
+    caretToEnd(el);
+    const data = new DataTransfer();
+    data.setData("text/html", html);
+    data.setData("text/plain", envelope.body);
+    const ev = new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true });
+    el.dispatchEvent(ev);
+    // 編集欄が貼り付けを受けると、既定の動きを止めて自分で入れる。止めなかった・字が増えない＝受けていない
+    if (ev.defaultPrevented !== true || String(el.textContent || "").length <= 前の字数) {
+      return { ok: false, imagesPlaced: 0 };
+    }
+    let imagesPlaced = 0;
+    for (const { 中身, 目印 } of 画像たち) {
+      const 結果 = await placeImageAtMarker(el, 中身, 目印);
+      if (結果 !== "placed") {
+        return { ok: true, imagesPlaced, stoppedAtImage: imagesPlaced + 1, misplaced: 結果 === "misplaced" };
+      }
+      imagesPlaced += 1;
+    }
+    if (imagesPlaced > 0) {
+      // 目印を消したあと、すぐ前の区切り線が選ばれたまま残ることがある（2026-12-12 本物の note で見た）。
+      // そのまま字を打つと区切り線が消えるので、カーソルを終わりへ戻しておく
+      caretToEnd(el);
+    }
+    return { ok: true, imagesPlaced };
+  }
+
+  /** 画像の位置の目印（貼り込みが途中で止まったとき、作者がどこへ画像を入れればよいかの印にもなる） */
+  function imageMarker(n) {
+    return `〔画像${n}をここに〕`;
+  }
+
+  /** 目印の段落を探す（字がちょうど目印のもの） */
+  function findMarker(el, 目印) {
+    try {
+      return Array.from(el.querySelectorAll("p")).find((p) => String(p.textContent || "") === 目印) || null;
+    } catch (_e) {
+      return null;
+    }
+  }
+
+  /** 段落の中身を選ぶ */
+  function selectContents(node) {
+    try {
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      const selection = globalThis.getSelection();
+      selection.removeAllRanges();
+      selection.addRange(range);
+      return true;
+    } catch (_e) {
+      return false;
+    }
+  }
+
+  /** 選び直しを編集欄が覚えるまでの間（ms） */
+  const 選び直しの間ms = 150;
+
+  /**
+   * 段落の中身を選び、編集欄がその選び直しを覚えるまで少し待つ。
+   * note の編集欄は、選び直しを少し遅れて覚える。選んだ直後に画像を貼ると、前に覚えていた場所（文を貼ったあとなら
+   * 記事のいちばん下）へ入ってしまう（2026-12-12 作者の Chrome で起きた。0.15秒待つと目印の所へ入った）
+   */
+  async function selectAndSettle(el, node) {
+    try {
+      el.focus();
+    } catch (_e) {
+      // 欄へ合わせられなくても、選ぶ所までは試す。違う所に入れば、入ったあとの確かめで止まる
+    }
+    if (!selectContents(node)) {
+      return false;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 選び直しの間ms));
+    return true;
+  }
+
+  /** 目印の段落のすぐ後ろに、上がり終えた画像があるか */
+  function imageFollowsMarker(el, 目印) {
+    const 子たち = Array.from(el.children || []);
+    const 次 = 子たち[子たち.indexOf(findMarker(el, 目印)) + 1];
+    return findMarker(el, 目印) !== null && 次 !== undefined && countUploadedImages(次) > 0;
+  }
+
+  /**
+   * 目印の段落を選んで画像を1枚貼り、note のサーバーの画像が1枚増えるのを最大30秒待ち、増えたら目印を消す。
+   * 目印のすぐ後ろに入ったかも見る。違う所に入ったら、目印を残して止める（続けると残りも違う所へ入る）
+   * @returns {Promise<"placed"|"not-placed"|"misplaced">}
+   */
+  async function placeImageAtMarker(el, 中身, 目印) {
+    const 目印の段落 = findMarker(el, 目印);
+    if (!目印の段落 || !(await selectAndSettle(el, 目印の段落))) {
+      return "not-placed";
+    }
+    const 前の数 = countUploadedImages(el);
+    const data = new DataTransfer();
+    data.items.add(imageFile(中身));
+    const ev = new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true });
+    el.dispatchEvent(ev);
+    if (ev.defaultPrevented !== true || !(await waitForUpload(el, 前の数))) {
+      return "not-placed";
+    }
+    if (!imageFollowsMarker(el, 目印)) {
+      return "misplaced";
+    }
+    await removeMarker(el, 目印);
+    return "placed";
+  }
+
+  /** 欄の中の、note のサーバーへ上がり終えた画像の数（アドレスの頭だけを見る。中身は読まない） */
+  function countUploadedImages(el) {
+    try {
+      return Array.from(el.querySelectorAll("img")).filter((img) =>
+        String(img.getAttribute("src") || "").startsWith("https://assets.st-note.com/")
+      ).length;
+    } catch (_e) {
+      return 0;
+    }
+  }
+
+  /** 画像の待ちの上限と、数え直す間隔（作者の答え 2026-12-06「1枚30秒まで待つ」） */
+  const 画像の待ち = { 上限ms: 30000, 間隔ms: 300 };
+
+  /** 上がり終えた画像が増えるまで、押しの間だけ待つ。増えたら true、30秒で増えなければ false */
+  async function waitForUpload(el, 前の数) {
+    for (let 待った = 0; 待った < 画像の待ち.上限ms; 待った += 画像の待ち.間隔ms) {
+      await new Promise((resolve) => setTimeout(resolve, 画像の待ち.間隔ms));
+      if (countUploadedImages(el) > 前の数) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /**
+   * 目印の段落を消す。字を選んで消し、残った空の段落を後ろ向きに消す（前の段落・見出しにくっつく形で消える。
+   * 2026-12-06 の試しで、前が段落でも見出しでも崩れなかった）。いちばん上の目印は空の段落が1つ残る
+   */
+  async function removeMarker(el, 目印) {
+    const 目印の段落 = findMarker(el, 目印);
+    if (!目印の段落) {
+      return;
+    }
+    const 先頭 = Array.from(el.children || []).indexOf(目印の段落) === 0;
+    if (!(await selectAndSettle(el, 目印の段落))) {
+      return;
+    }
+    try {
+      // 待つ間に選びが動いていたら消さない（目印のほかの字を消さないため）
+      if (String(globalThis.getSelection()).trim() !== 目印) {
+        return;
+      }
+      document.execCommand("delete");
+      await new Promise((resolve) => setTimeout(resolve, 選び直しの間ms));
+      // 目印の字が消えたのを確かめてから、残った空の段落を消す
+      const 今の場所 = globalThis.getSelection().anchorNode;
+      const 空の所 = !今の場所 || String(今の場所.textContent || "") === ""; // 待つ間にほかの字の所へ動いていたら消さない
+      if (!先頭 && 空の所 && findMarker(el, 目印) === null) {
+        document.execCommand("delete");
+      }
+    } catch (_e) {
+      // 消せなくても画像は入っている。目印の字が残るだけ
+    }
+  }
+
+  /** 封筒の画像（base64）を、貼り付けに載せるファイルにする。名前は札から作る（作者のファイルの名前は使わない） */
+  function imageFile(中身) {
+    const 字 = atob(中身.data);
+    const bytes = new Uint8Array(字.length);
+    for (let i = 0; i < 字.length; i++) {
+      bytes[i] = 字.charCodeAt(i);
+    }
+    const 拡張子 = 中身.mime === "image/png" ? "png" : 中身.mime === "image/gif" ? "gif" : "jpg";
+    return new File([bytes], `image-${中身.ref}.${拡張子}`, { type: 中身.mime });
+  }
+
+  /**
    * 章を選ぶ（0.15.0。表に chapter の欄を持つサイト＝いまはアルファポリスだけ）。
    *
    * 呼ぶのは、題と本文を入れ終えたあとだけ。ログイン画面・本文欄が無い画面・確認で断られたときは
@@ -287,6 +549,13 @@
       return { ok: false, reason: "fields-not-found", message: Messages.PAGE.fieldsNotFound };
     }
 
+    // 2の2. 本文を貼り付けで渡すサイト（note。1.2.0）は、本文に字か画像があれば入れずに止める。
+    //      自動で下書きに保存されるので、置き換えると元の原稿が消え、読み直しても戻らない。確認の窓も出さない
+    const 貼り付けで渡す = site.bodyMode === "paste";
+    if (貼り付けで渡す && pasteBodyOccupied(body.el)) {
+      return { ok: false, reason: "body-not-empty", message: Messages.PAGE.pasteBodyNotEmpty };
+    }
+
     // 3. 入れる欄を決め、それぞれ「中身があるか」「確かな当たり方か」を見る。
     const willFillTitle = title !== null && envelope.title !== "";
     const targets = [];
@@ -337,6 +606,10 @@
     // 4. 埋める。ここで終わり——送信はしない。
     const filled = [];
     const skipped = [];
+    if (貼り付けで渡す) {
+      // 本文を貼り付けで渡すサイト（note）。画像の上がり待ちがあるので、ここからは非同期で返す
+      return fillByPaste(site, title, body, envelope, willFillTitle);
+    }
     if (willFillTitle) {
       setFieldValue(title.el, envelope.title);
       filled.push(Messages.describeField(site.fields.title.label, elementSignature(title.el)));
@@ -352,6 +625,36 @@
     const chapter = selectChapter(site, scope, scopeFound, envelope.chapter);
 
     const message = Messages.messageForFilled(filled, skipped, chapter);
+    return { ok: true, message };
+  }
+
+  /**
+   * 本文を貼り付けで渡すサイト（note。1.2.0）の埋め方。本文を先に渡し、ページが貼り付けを受けなければ、
+   * 題にも触らずに止める（「何もしませんでした」と知らせるので、題だけ入った状態を残さない）
+   */
+  async function fillByPaste(site, title, body, envelope, willFillTitle) {
+    const filled = [];
+    const skipped = [];
+    const 貼った = await pasteRichBody(body.el, envelope);
+    if (!貼った.ok) {
+      return { ok: false, reason: "paste-not-accepted", message: Messages.PAGE.fieldsNotFound };
+    }
+    if (willFillTitle) {
+      setFieldValue(title.el, envelope.title);
+      filled.push(Messages.describeField(site.fields.title.label, elementSignature(title.el)));
+    } else if (title === null) {
+      skipped.push(site.fields.title.label);
+    } else {
+      skipped.push("タイトル（コピーしたデータの題が空）");
+    }
+    filled.push(Messages.describeField(site.fields.body.label, elementSignature(body.el)));
+    const message =
+      Messages.filledFieldsPart(filled, skipped) +
+      Messages.pasteFilledNote({
+        placed: 貼った.imagesPlaced,
+        stoppedAtImage: 貼った.stoppedAtImage,
+        misplaced: 貼った.misplaced === true,
+      });
     return { ok: true, message };
   }
 
@@ -419,14 +722,12 @@
       （結果の前に「取り違えを機械で確かめられません」の但し書きを付けるかを、裏方が決める）。
     */
     sendResponse({ accepted: true });
-    setTimeout(() => {
-      let result;
-      try {
-        result = fill(request.envelope, request.pageKind === "edit" ? "edit" : "post");
-      } catch (e) {
-        // 何が起きても、原稿の側は壊れない（埋める以外のことをしていないため）。
-        result = { ok: false, reason: "page-exception", message: `貼り込みの途中で問題が起きました：${e && e.message}` };
-      }
+    const 例外の結果 = (e) => ({
+      ok: false,
+      reason: "page-exception",
+      message: `貼り込みの途中で問題が起きました：${e && e.message}`,
+    });
+    const 結果を返す = (result) => {
       try {
         chrome.runtime.sendMessage(
           // 押しの鍵（1.1.0）は、裏方が押しの記録の「結果待ち」を直すためにそのまま返す
@@ -436,6 +737,22 @@
       } catch (_e) {
         // 拡張を入れ直した直後の古いページ。結果の知らせは出ないが、欄は画面で確かめられる
       }
+    };
+    setTimeout(() => {
+      let result;
+      try {
+        result = fill(request.envelope, request.pageKind === "edit" ? "edit" : "post");
+      } catch (e) {
+        // 何が起きても、原稿の側は壊れない（埋める以外のことをしていないため）。
+        結果を返す(例外の結果(e));
+        return;
+      }
+      // 本文を貼り付けで渡すサイト（note）は、画像の上がり待ちがあるので結果が後から届く
+      if (result && typeof result.then === "function") {
+        result.then(結果を返す, (e) => 結果を返す(例外の結果(e)));
+        return;
+      }
+      結果を返す(result);
     }, 0);
     return false;
   });

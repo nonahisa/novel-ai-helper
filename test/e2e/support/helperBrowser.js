@@ -54,6 +54,8 @@ export const PAGES = {
   novelportal: "https://creative-story.net/bungakusyou/",
   // 0.20.0：なろうの作品の管理画面（拡張はページに入らない。押したときの URL の小説番号だけを渡す）
   narouManage: "https://syosetu.com/usernovelmanage/top/ncode/1234567/",
+  // 1.2.0：note の記事の編集画面（拡張は入る範囲に持たず、押したときだけ係を入れる。test/e2e/note.test.js）
+  noteEdit: "https://editor.note.com/notes/n0a1b2c3d4e5f/edit/",
 };
 
 const 見本の表 = new Map([
@@ -65,6 +67,7 @@ const 見本の表 = new Map([
   [PAGES.narouRanking, "narou-ranking.html"],
   [PAGES.novelportal, "novelportal-bungakusyou.html"],
   [PAGES.narouManage, "narou-manage.html"],
+  [PAGES.noteEdit, "note-new.html"],
 ]);
 
 /** 待つ（肯定の確かめは、固定の時間ではなくこれで待つ）。 */

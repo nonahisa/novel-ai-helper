@@ -462,16 +462,38 @@ describe("越えない一線（コードで強制する）", () => {
     expect(VSCODE_IMPORT_URL).not.toMatch(/[?#]/);
   });
 
-  it("ページへコードを注入する仕組みを使っていない", () => {
-    // content_scripts（manifest の matches で範囲が見える形）だけが、ページへ入る道。
-    // chrome.scripting は「どのページへでも後から入れる」道なので、使わない。
+  it("ページへコードを注入する仕組みは、押したタブへ同梱の係を入れる1か所だけ（1.2.0）", () => {
+    // ページへ入る道は2つだけ：
+    // 1. content_scripts（manifest の matches で範囲が見える形）
+    // 2. 1.2.0 から：作者が押したときに Chrome がそのタブにだけくれる一時の許し（activeTab）で、
+    //    裏方が押したタブへ**拡張に同梱したファイル**を入れる（chrome.scripting.executeScript の files）。
+    //    作者の答え 2026-12-06「押したときだけ入る形」（note。入る範囲にサイトを足すと、使っている人の拡張が止まるため）。
+    //    サイトへの許可（host_permissions）を持たないので、押していないタブ・ほかのページへは入れない。
+    // 文字列のコード（code・func）・ページの世界での実行（world）・後から登録する道（registerContentScripts）・
+    // デバッガは使わない。
+    const ソース = 拡張機能のソース();
+    const 使った所 = ソース.filter(({ 中身 }) => /chrome\s*\.\s*scripting/.test(中身)).map(({ 相対 }) => 相対);
+    expect(使った所).toEqual(["background.js"]);
+    const 裏方 = ソース.find(({ 相対 }) => 相対 === "background.js").中身;
+    expect((裏方.match(/chrome\s*\.\s*scripting\s*\.\s*executeScript\s*\(/g) || []).length).toBe(1);
+    const 呼び出し = /chrome\s*\.\s*scripting\s*\.\s*executeScript\s*\(\s*\{([\s\S]*?)\}\s*\)/.exec(裏方)[1];
+    expect(呼び出し).toMatch(/\bfiles\s*:/);
+    expect(呼び出し).not.toMatch(/\b(func|code|args|world|injectImmediately)\s*:/);
+    // 入れるのは拡張の中のファイルだけ（外のアドレスを書かない）
+    for (const f of 呼び出し.match(/"([^"]+)"/g) || []) {
+      expect(f).toMatch(/^"(common|content)\/[\w]+\.js"$/);
+    }
     const 検体 = [
-      [/chrome\s*\.\s*scripting/, "chrome.scripting.executeScript({ target });"],
-      [/executeScript/, "browser.tabs.executeScript({ code });"],
+      [/chrome\s*\.\s*scripting\s*\.\s*(registerContentScripts|updateContentScripts|insertCSS)/, "chrome.scripting.registerContentScripts([]);"],
+      [/tabs\s*\.\s*executeScript/, "browser.tabs.executeScript({ code });"],
       [/chrome\s*\.\s*debugger/, "chrome.debugger.attach(t, v);"],
     ];
-    expect(違反を探す(拡張機能のソース(), 規則だけ(検体))).toEqual([]);
+    expect(違反を探す(ソース, 規則だけ(検体))).toEqual([]);
     検体で自己検査(検体);
+    // サイトへの許可を持たない（持つと、押していないタブへも入れられてしまう）
+    const manifest = manifestを読む();
+    expect(manifest.host_permissions).toBeUndefined();
+    expect(manifest.optional_host_permissions).toBeUndefined();
   });
 
   it("ページと窓越しにやり取りするコードが1つも無い", () => {
@@ -519,6 +541,13 @@ describe("越えない一線（コードで強制する）", () => {
                           アカウントを通って別のパソコンへ届く＝送ることになる）と session は使わない
                           （下の「溜めるのは、拡張の中の保存だけ」が見張る）。インストール時の警告に出ない権限
       unlimitedStorage は足さない——溜める量は common/stash.js の上限で抑える。
+
+      1.2.0 で scripting が増えた（作者の答え 2026-12-06「押したときだけ入る形」。note）。
+        - scripting     … 作者が押したタブにだけ、拡張に同梱した貼り込みの係を入れるため（background.js の1か所。
+                          上の「ページへコードを注入する仕組みは…1か所だけ」が見張る）。入れる先は activeTab が
+                          押したタブにだけくれる一時の許しで決まり、host_permissions を持たないので、ほかのページへは入れない。
+                          入る範囲（content_scripts.matches）に note を足すと、使っている人の拡張が承認し直すまで止まるため、
+                          こちらを選んだ。インストール時の警告に出ない権限
     */
     expect(manifest.permissions).toEqual([
       "clipboardRead",
@@ -528,9 +557,11 @@ describe("越えない一線（コードで強制する）", () => {
       "contextMenus",
       "offscreen",
       "storage",
+      "scripting",
     ]);
-    // 足さないと決めた権限（0.8.0 の見直しで、名指しでも確かめる。0.9.0 で storage を外し unlimitedStorage を足した）
-    for (const 足さない of ["tabs", "scripting", "<all_urls>", "unlimitedStorage", "cookies", "webRequest", "debugger"]) {
+    // 足さないと決めた権限（0.8.0 の見直しで、名指しでも確かめる。0.9.0 で storage を外し unlimitedStorage を足した。
+    // 1.2.0 で scripting を外した——足したのは作者の答えによる）
+    for (const 足さない of ["tabs", "<all_urls>", "unlimitedStorage", "cookies", "webRequest", "debugger"]) {
       expect(manifest.permissions, 足さない).not.toContain(足さない);
     }
     // host_permissions は置かない。ページへ入る範囲は content_scripts の matches が唯一の指定。
@@ -775,10 +806,12 @@ describe("ページから集めない（6.79.7 の枠に言い直した一線）
 describe("サイトの表", () => {
   const { SITES, siteById } = require("../content/sites.js");
 
-  it("対応サイトはカクヨムとアルファポリス、なろうは枠だけ", () => {
-    expect(SITES.map((s) => s.id)).toEqual(["kakuyomu", "alphapolis", "narou"]);
+  it("対応サイトはカクヨム・アルファポリス・note、なろうは枠だけ", () => {
+    // note は 1.2.0（作者の答え 2026-12-06「規約を確かめた上で作ってください」。規約の原文は設計書3章）
+    expect(SITES.map((s) => s.id)).toEqual(["kakuyomu", "alphapolis", "note", "narou"]);
     expect(siteById("kakuyomu").supported).toBe(true);
     expect(siteById("alphapolis").supported).toBe(true);
+    expect(siteById("note").supported).toBe(true);
     // なろうの貼り込みは作ってよいと決まった（作者の決定 2026-11-17）が、作る時期は別。それまでは枠だけ（設計書3章）。
     expect(siteById("narou").supported).toBe(false);
   });

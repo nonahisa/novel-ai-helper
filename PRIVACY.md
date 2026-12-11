@@ -101,6 +101,7 @@
 - カクヨム：`https://kakuyomu.jp/my/works/*`（作品管理・話の作成画面。0.13.0 から、作品管理の画面の章立ての読み取りも）、`https://kakuyomu.jp/works/*/accesses`（アクセス数）
 - アルファポリス：`https://www.alphapolis.co.jp/mypage/novel/save_episode/*`（新しい話の投稿画面での貼り込みのため。読者の反応は読みません）
 - Narou.fun（なろうファンDB）：`https://db.narou.fun/novels/*`（作品のページ）
+- note（1.2.0）：`https://editor.note.com/` の記事の編集画面。**開いただけでは動かず、ツールバーのアイコンを押したときだけ、押したタブにだけ入ります**（貼り込みのため。読者の反応は読みません）
 - ランキングの画面（0.19.0。ご自分の作品が載っているかを見てお祝いするため。誰でも見られるページです）：
   カクヨムの `https://kakuyomu.jp/rankings/*`、アルファポリスの `https://www.alphapolis.co.jp/novel/ranking/*`。
   小説家になろう（syosetu.com）と Narou.fun のランキングでは動きません
@@ -112,6 +113,7 @@
 
 - この拡張には、インターネットへ何かを送るプログラムがありません（`fetch`・`XMLHttpRequest`・`WebSocket` などを使っていません。公開しているソースのテスト `test/redLine.test.js` が毎回確かめています）
 - 外のプログラムや字体を読み込みません
+- note へ貼り込むとき（1.2.0）、原稿の画像は、**note のページが自分で note のサーバーへ送ります**（作者が貼り込みを押したときだけ。この拡張は送る処理を持たず、note の画面へ画像を貼るだけです）。note は、書いた中身を保存のボタンを押さなくても自動で下書きに保存します
 - Google アカウントを通じた同期の保存（`chrome.storage.sync`）は使いません
 - 統合小説執筆環境（VS Code）を呼ぶときは、お手元の VS Code を `vscode://` のリンクで前に出すだけです。リンクにデータは載せません
 - 説明のページには、外へのリンクが4本あります（統合小説執筆環境の Visual Studio Marketplace と Open VSX のページ、Discord のサーバー「小説執筆部屋」の招待、1.1.0 から同じサーバーの #不具合報告 のチャンネル）。どれも押したときだけ新しいタブで開くふつうのリンクで、データは載せません。#不具合報告 のリンクを押したときは、その前に、書き出した記録のファイルの名前だけをクリップボードへ写します
@@ -156,6 +158,7 @@ https://github.com/nonahisa/novel-ai-helper/issues
 - On the public ranking pages of Kakuyomu and AlphaPolis (0.19.0), it only matches the work IDs in the links against the works the user marked as their own, and reads the rank and title of those works only. Other authors' ranks and titles are not read or stored. It does not run on Shosetsuka ni Naro (syosetu.com) or Narou.fun ranking pages.
 - When the user clicks the toolbar icon, it keeps the last 10 clicks in a diagnostic log: the shape of the page address (digits replaced with "#"), what it did, and since 1.1.0 the result and a fixed reason code when it stopped. No page text, notification text, or clipboard content is kept.
 - Since 1.1.0, the options page can build an issue-report file for the community Discord only when the user presses the button, and saves it to the browser's Downloads folder only when the user presses "save". It contains the extension version, browser/OS type, settings, counts of remembered works (no work IDs or titles), and the diagnostic log with user names and tag names in addresses masked. The extension never sends the file anywhere.
+- Since 1.2.0, it can put a manuscript into the note (editor.note.com) article editor. It runs on note only when the user clicks the toolbar icon, and only in that tab (activeTab + scripting; no host permissions). Images in the manuscript are pasted into the note editor, and **note's own page uploads them to note's servers**; the extension itself sends nothing. note saves the editor contents as a draft automatically.
 - Data is never sold or transferred to third parties.
 - Users can delete the data from the extension's options page, or by removing the extension.
 - Contact: https://github.com/nonahisa/novel-ai-helper/issues , or the community Discord server: https://discord.gg/6pcuUaCMax
