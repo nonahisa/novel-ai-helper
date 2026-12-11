@@ -177,11 +177,14 @@
    * 本文を貼り付けで渡したとき（note。1.2.0）に、知らせの終わりに添える文。
    * note は保存のボタンを押さなくても中身を自動で下書きに保存する。公開は作者が押す
    */
-  function pasteFilledNote({ placed = 0, stoppedAtImage } = {}) {
+  function pasteFilledNote({ placed = 0, stoppedAtImage, misplaced = false } = {}) {
     // 画像は note のページが note のサーバーへ上げる（作者の答え 2026-12-06「送られることは、画面の案内にも一言出して」）
-    const 送った = placed > 0 ? `画像（${placed}枚）は、note の画面を通して note のサーバーへ送られました。` : "";
-    const 止めた =
-      stoppedAtImage !== undefined
+    const 送った数 = placed + (misplaced ? 1 : 0); // 違う所に入った画像も、note のサーバーへは送られている
+    const 送った = 送った数 > 0 ? `画像（${送った数}枚）は、note の画面を通して note のサーバーへ送られました。` : "";
+    const 違う所 = `${stoppedAtImage}枚目の画像が、目印と違う所に入ったので、そこで止めました。文は全部入っています。違う所に入った画像を本文から消し、「〔画像${stoppedAtImage}をここに〕」から後ろの目印の所へ、画像をご自分で入れてください（入れたら目印の字は消してください）。`;
+    const 止めた = misplaced
+      ? 違う所
+      : stoppedAtImage !== undefined
         ? `${stoppedAtImage}枚目の画像が30秒たっても入らなかったので、そこで止めました。文は全部入っています。本文の「〔画像${stoppedAtImage}をここに〕」から後ろの目印の所へ、画像をご自分で入れてください（入れたら目印の字は消してください）。`
         : "";
     return `${送った}${止めた}note は書いた中身を自動で下書きに保存します。見出しや改行を確かめてから、公開はご自分で押してください。`;

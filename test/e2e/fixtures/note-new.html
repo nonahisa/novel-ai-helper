@@ -68,10 +68,19 @@
     return 欄.children.length === 1 && 欄.firstElementChild.tagName === "P" && 欄.textContent === "";
   }
 
-  /** 選んでいる所を含む、欄の直下の段落 */
-  function 選んでいる段落() {
+  /**
+   * 編集欄が覚えているカーソルの場所。本物の note（ProseMirror）は selectionchange を受けてから覚え直すので、
+   * 選んだ直後に貼った画像は、前に覚えていた場所へ入る（2026-12-12 作者の Chrome で見た）
+   */
+  let 覚えた場所 = null;
+  document.addEventListener("selectionchange", () => {
     const sel = getSelection();
-    let n = sel && sel.rangeCount > 0 ? sel.getRangeAt(0).startContainer : null;
+    覚えた場所 = sel && sel.rangeCount > 0 ? sel.getRangeAt(0).startContainer : null;
+  });
+
+  /** 覚えている場所を含む、欄の直下の段落 */
+  function 選んでいる段落() {
+    let n = 覚えた場所;
     while (n && n.parentNode !== 欄) {
       n = n.parentNode;
     }
@@ -95,6 +104,7 @@
     } else {
       欄.appendChild(入れる物);
     }
+    覚えた場所 = 欄.lastElementChild; // 文を貼ったあとのカーソルは、いちばん下
   }
 
   function 画像を入れる(ファイル) {

@@ -221,7 +221,7 @@
    * 30秒で上がらなければそこで止める。残った目印が、どこへ画像を入れればよいかの印になる。
    * 送信・保存のボタンには触れない（貼り付けの出来事は欄にだけ配る）。ヘルパー自身は通信しない
    *
-   * @returns {Promise<{ok:boolean, imagesPlaced:number, stoppedAtImage?:number}>}
+   * @returns {Promise<{ok:boolean, imagesPlaced:number, stoppedAtImage?:number, misplaced?:boolean}>}
    *          ok は「文を欄が受けた」。受けなければ何も入っていない
    */
   async function pasteRichBody(el, envelope) {
@@ -268,9 +268,9 @@
     }
     let imagesPlaced = 0;
     for (const { 中身, 目印 } of 画像たち) {
-      const 置けた = await placeImageAtMarker(el, 中身, 目印);
-      if (!置けた) {
-        return { ok: true, imagesPlaced, stoppedAtImage: imagesPlaced + 1 };
+      const 結果 = await placeImageAtMarker(el, 中身, 目印);
+      if (結果 !== "placed") {
+        return { ok: true, imagesPlaced, stoppedAtImage: imagesPlaced + 1, misplaced: 結果 === "misplaced" };
       }
       imagesPlaced += 1;
     }
@@ -305,14 +305,43 @@
     }
   }
 
+  /** 選び直しを編集欄が覚えるまでの間（ms） */
+  const 選び直しの間ms = 150;
+
+  /**
+   * 段落の中身を選び、編集欄がその選び直しを覚えるまで少し待つ。
+   * note の編集欄は、選び直しを少し遅れて覚える。選んだ直後に画像を貼ると、前に覚えていた場所（文を貼ったあとなら
+   * 記事のいちばん下）へ入ってしまう（2026-12-12 作者の Chrome で起きた。0.15秒待つと目印の所へ入った）
+   */
+  async function selectAndSettle(el, node) {
+    try {
+      el.focus();
+    } catch (_e) {
+      // 欄へ合わせられなくても、選ぶ所までは試す。違う所に入れば、入ったあとの確かめで止まる
+    }
+    if (!selectContents(node)) {
+      return false;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 選び直しの間ms));
+    return true;
+  }
+
+  /** 目印の段落のすぐ後ろに、上がり終えた画像があるか */
+  function imageFollowsMarker(el, 目印) {
+    const 子たち = Array.from(el.children || []);
+    const 次 = 子たち[子たち.indexOf(findMarker(el, 目印)) + 1];
+    return findMarker(el, 目印) !== null && 次 !== undefined && countUploadedImages(次) > 0;
+  }
+
   /**
    * 目印の段落を選んで画像を1枚貼り、note のサーバーの画像が1枚増えるのを最大30秒待ち、増えたら目印を消す。
-   * @returns {Promise<boolean>} 置けたか
+   * 目印のすぐ後ろに入ったかも見る。違う所に入ったら、目印を残して止める（続けると残りも違う所へ入る）
+   * @returns {Promise<"placed"|"not-placed"|"misplaced">}
    */
   async function placeImageAtMarker(el, 中身, 目印) {
     const 目印の段落 = findMarker(el, 目印);
-    if (!目印の段落 || !selectContents(目印の段落)) {
-      return false;
+    if (!目印の段落 || !(await selectAndSettle(el, 目印の段落))) {
+      return "not-placed";
     }
     const 前の数 = countUploadedImages(el);
     const data = new DataTransfer();
@@ -320,10 +349,13 @@
     const ev = new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true });
     el.dispatchEvent(ev);
     if (ev.defaultPrevented !== true || !(await waitForUpload(el, 前の数))) {
-      return false;
+      return "not-placed";
     }
-    removeMarker(el, 目印);
-    return true;
+    if (!imageFollowsMarker(el, 目印)) {
+      return "misplaced";
+    }
+    await removeMarker(el, 目印);
+    return "placed";
   }
 
   /** 欄の中の、note のサーバーへ上がり終えた画像の数（アドレスの頭だけを見る。中身は読まない） */
@@ -355,14 +387,26 @@
    * 目印の段落を消す。字を選んで消し、残った空の段落を後ろ向きに消す（前の段落・見出しにくっつく形で消える。
    * 2026-12-06 の試しで、前が段落でも見出しでも崩れなかった）。いちばん上の目印は空の段落が1つ残る
    */
-  function removeMarker(el, 目印) {
+  async function removeMarker(el, 目印) {
     const 目印の段落 = findMarker(el, 目印);
-    if (!目印の段落 || !selectContents(目印の段落)) {
+    if (!目印の段落) {
+      return;
+    }
+    const 先頭 = Array.from(el.children || []).indexOf(目印の段落) === 0;
+    if (!(await selectAndSettle(el, 目印の段落))) {
       return;
     }
     try {
+      // 待つ間に選びが動いていたら消さない（目印のほかの字を消さないため）
+      if (String(globalThis.getSelection()).trim() !== 目印) {
+        return;
+      }
       document.execCommand("delete");
-      if (Array.from(el.children || []).indexOf(目印の段落) > 0) {
+      await new Promise((resolve) => setTimeout(resolve, 選び直しの間ms));
+      // 目印の字が消えたのを確かめてから、残った空の段落を消す
+      const 今の場所 = globalThis.getSelection().anchorNode;
+      const 空の所 = !今の場所 || String(今の場所.textContent || "") === ""; // 待つ間にほかの字の所へ動いていたら消さない
+      if (!先頭 && 空の所 && findMarker(el, 目印) === null) {
         document.execCommand("delete");
       }
     } catch (_e) {
@@ -604,6 +648,7 @@
       Messages.pasteFilledNote({
         placed: 貼った.imagesPlaced,
         stoppedAtImage: 貼った.stoppedAtImage,
+        misplaced: 貼った.misplaced === true,
       });
     return { ok: true, message };
   }
