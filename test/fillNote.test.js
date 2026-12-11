@@ -188,8 +188,10 @@ async function 貼り込む(画面, 封筒, { 確認の答え = true, 確認の�
         node: null,
         selectNodeContents(n) {
           this.node = n;
+          this.端 = null;
         },
-        collapse() {
+        collapse(頭へ) {
+          this.端 = { 中: this.node, 頭へ };
           this.node = null;
         },
       }),
@@ -211,6 +213,7 @@ async function 貼り込む(画面, 封筒, { 確認の答え = true, 確認の�
       removeAllRanges() {},
       addRange(r) {
         画面.本文.選択.node = r.node;
+        画面.本文.選択.端 = r.端 || null;
       },
       toString: () => (画面.本文.選択.node ? 画面.本文.選択.node.textContent : ""),
     }),
@@ -345,6 +348,12 @@ describe("note へ画像も入れる（作者の答え 2026-12-06「1枚30秒ま
       "画像",
       "後",
     ]);
+  });
+
+  it("画像を入れ終えたら、カーソルを本文の終わりへ戻す（区切り線が選ばれたままだと、次に打った字で消えるため）", async () => {
+    const 画面 = 編集画面();
+    await 貼り込む(画面, 封筒に画像());
+    expect(画面.本文.選択.端).toEqual({ 中: 画面.本文, 頭へ: false });
   });
 
   it("画像が note のサーバーへ送られたことを、知らせで言う", async () => {

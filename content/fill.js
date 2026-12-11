@@ -274,6 +274,11 @@
       }
       imagesPlaced += 1;
     }
+    if (imagesPlaced > 0) {
+      // 目印を消したあと、すぐ前の区切り線が選ばれたまま残ることがある（2026-12-12 本物の note で見た）。
+      // そのまま字を打つと区切り線が消えるので、カーソルを終わりへ戻しておく
+      caretToEnd(el);
+    }
     return { ok: true, imagesPlaced };
   }
 
