@@ -190,6 +190,41 @@
     return `${送った}${止めた}note は書いた中身を自動で下書きに保存します。見出しや改行を確かめてから、公開はご自分で押してください。`;
   }
 
+  /** 扉絵を捨てた理由の種類（common/envelope.js の coverRejected）ごとの、短い理由 */
+  const 扉絵の理由 = {
+    "bad-shape": "扉絵のデータの形が違います",
+    "bad-mime": "JPEG・PNG・WebP の画像ではありません",
+    "bad-data": "画像のデータが壊れています",
+    "too-large": "10MB を超えています",
+    "total-too-large": "本文の画像と合わせて 25MB を超えています",
+    mismatch: "画像の中身が種類と合っていません",
+    // ここから下は、貼り込み係が note の画面で落とせなかったとき（content/fill.js の placeCover）
+    exists: "この記事にはもう扉絵があります",
+    "not-found": "扉絵を入れる所が見つかりません。ページの形が変わったようです",
+    "not-accepted": "ページが画像を受けませんでした",
+    "no-crop": "切り抜きの画面が出ませんでした",
+  };
+
+  /**
+   * 扉絵を切り抜きの画面まで出せたときに添える文（1.3.0）。［保存］は作者が押す。
+   * 扉絵の画像は［保存］のあと note のページが note のサーバーへ上げる（本文の画像と同じく一言出す）
+   */
+  const coverPlacedNote =
+    "扉絵は切り抜きの画面まで出しました。位置を決めて［保存］を押してください（［保存］を押すと、扉絵の画像は note の画面を通して note のサーバーへ送られます）。";
+
+  /**
+   * 扉絵を入れられなかったときに添える文（1.3.0）。本文は貼ったうえで出す。
+   * 作者の答え（2026-12-12、母艦経由）：「扉絵は入れませんでした（理由）」と理由を短く添える。
+   * 捨てていなければ空の文字列
+   */
+  function coverRejectedNote(reason) {
+    if (reason === undefined) {
+      return "";
+    }
+    const 理由 = Object.prototype.hasOwnProperty.call(扉絵の理由, reason) ? 扉絵の理由[reason] : undefined;
+    return 理由 === undefined ? "扉絵は入れませんでした。" : `扉絵は入れませんでした（${理由}）。`;
+  }
+
   /**
    * 読者の反応の読み取り（設計書6.79.7）の文言。
    *
@@ -1125,6 +1160,8 @@
     messageForFilled,
     filledFieldsPart,
     pasteFilledNote,
+    coverRejectedNote,
+    coverPlacedNote,
     messageForOverLimit,
     messageForHanded,
     approveQuestion,

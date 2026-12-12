@@ -19,11 +19,26 @@
   - 見本の設定（window.見本の設定）で、差し替えまでの遅れと「いつまでも上げない」を決められる（テストの側から変える）
   assets.st-note.com への読み込みは、テストの土台が全部の通信を止めているので外へ出ない（helperBrowser.js）。
   送信・公開のボタンは置かない（貼り込み係は押さない）。AI に頼む欄は main の外に置く（本物も題の欄と取り違えうる位置にある）。
+
+  1.3.0 で足した見出し画像（扉絵）の真似（2026-12-12 作者の Chrome で確かめた動き）：
+  - 題の欄の上に button[data-id="ButtonIcon"]（名前の無い絵のボタン）。左の AI の欄にも同じ形のボタンがある（題の欄と横の範囲が重ならない）
+  - 絵のボタンは、人の手の押し（isTrusted）のときだけ一覧を開く。プログラムからの押しは何もしない（押された数は数える）
+  - 絵のボタンへ画像のファイルを落とすと、既定の動きを止めて、切り抜きの画面（［キャンセル］［保存］）を出す
+  - 見本の設定の 扉絵がある で、題の上に img[alt="eyecatch"] を置く（もう扉絵がある記事）
 -->
+<style>
+  .ai-assist { position: fixed; left: 0; top: 0; width: 200px; }
+  main { margin-left: 300px; width: 600px; }
+  main textarea { width: 100%; }
+  .eyecatch-button { width: 40px; height: 40px; }
+  .crop { position: fixed; left: 300px; top: 100px; width: 400px; height: 300px; background: #ddd; }
+</style>
 <div class="ai-assist">
+  <button type="button" data-id="ButtonIcon" class="eyecatch-button" aria-hidden="true"></button>
   <textarea placeholder="AIにお願いしたいことをくわしく書いてください"></textarea>
 </div>
 <main>
+  <div class="eyecatch"><button type="button" data-id="ButtonIcon" class="eyecatch-button"></button></div>
   <textarea class="sc-80832eb4-0 heevId" placeholder="記事タイトル"></textarea>
   <div class="ProseMirror note-common-styles__textnote-body" contenteditable="true" role="textbox" translate="no"><p><br class="ProseMirror-trailingBreak" /></p></div>
 </main>
@@ -33,6 +48,44 @@
   window.見本の設定 = { 上げる遅れms: 600, 上げない: false };
   // 貼り付けを受けた記録（テストが見る。中身の字は持たない）
   window.見本の記録 = { 文の貼り付け: 0, 画像の貼り付け: 0, 上げた: 0 };
+  // 扉絵（1.3.0）の記録。本文の記録とは分ける（1.2.0 のテストが見本の記録をまるごと比べているため）
+  window.扉絵の記録 = { 押された: 0, 落とされた: 0, 種類: "" };
+
+  const 絵のボタン = document.querySelector("main .eyecatch button");
+  絵のボタン.addEventListener("click", (ev) => {
+    window.扉絵の記録.押された += 1;
+    // 本物は人の手の押しのときだけ一覧を開く。見本は一覧を出さない（貼り込み係は押さないので要らない）
+  });
+  絵のボタン.addEventListener("dragover", (ev) => ev.preventDefault());
+  絵のボタン.addEventListener("drop", (ev) => {
+    const f = ev.dataTransfer && ev.dataTransfer.files[0];
+    if (!f) {
+      return;
+    }
+    ev.preventDefault();
+    window.扉絵の記録.落とされた += 1;
+    window.扉絵の記録.種類 = f.type;
+    const 窓 = document.createElement("div");
+    窓.className = "crop";
+    窓.setAttribute("role", "dialog");
+    for (const 字 of ["キャンセル", "保存"]) {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.textContent = 字;
+      窓.appendChild(b);
+    }
+    setTimeout(() => document.body.appendChild(窓), 100);
+  });
+
+  /** 見本の設定から呼ぶ：もう扉絵がある記事にする */
+  window.扉絵を置く = () => {
+    const 画像 = document.createElement("img");
+    画像.alt = "eyecatch";
+    画像.src = "https://assets.st-note.com/production/uploads/images/0/eyecatch.png";
+    画像.width = 600;
+    画像.height = 100;
+    document.querySelector("main .eyecatch").replaceChildren(画像, 絵のボタン);
+  };
 
   const 欄 = document.querySelector("div.ProseMirror");
   const 残すタグ = new Set(["H2", "H3", "P", "BR", "STRONG", "BLOCKQUOTE", "HR", "UL", "OL", "LI", "PRE", "CODE", "FIGURE", "FIGCAPTION", "A"]);
