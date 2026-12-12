@@ -114,6 +114,7 @@
 - この拡張には、インターネットへ何かを送るプログラムがありません（`fetch`・`XMLHttpRequest`・`WebSocket` などを使っていません。公開しているソースのテスト `test/redLine.test.js` が毎回確かめています）
 - 外のプログラムや字体を読み込みません
 - note へ貼り込むとき（1.2.0）、原稿の画像は、**note のページが自分で note のサーバーへ送ります**（作者が貼り込みを押したときだけ。この拡張は送る処理を持たず、note の画面へ画像を貼るだけです）。note は、書いた中身を保存のボタンを押さなくても自動で下書きに保存します
+- 見出し画像（扉絵。1.3.0）は、この拡張が note の見出し画像の所へ画像を落として切り抜きの画面まで出し、**作者が［保存］を押したときに、note のページが note のサーバーへ送ります**。この拡張は note のボタンを押しません
 - Google アカウントを通じた同期の保存（`chrome.storage.sync`）は使いません
 - 統合小説執筆環境（VS Code）を呼ぶときは、お手元の VS Code を `vscode://` のリンクで前に出すだけです。リンクにデータは載せません
 - 説明のページには、外へのリンクが4本あります（統合小説執筆環境の Visual Studio Marketplace と Open VSX のページ、Discord のサーバー「小説執筆部屋」の招待、1.1.0 から同じサーバーの #不具合報告 のチャンネル）。どれも押したときだけ新しいタブで開くふつうのリンクで、データは載せません。#不具合報告 のリンクを押したときは、その前に、書き出した記録のファイルの名前だけをクリップボードへ写します
@@ -159,6 +160,7 @@ https://github.com/nonahisa/novel-ai-helper/issues
 - When the user clicks the toolbar icon, it keeps the last 10 clicks in a diagnostic log: the shape of the page address (digits replaced with "#"), what it did, and since 1.1.0 the result and a fixed reason code when it stopped. No page text, notification text, or clipboard content is kept.
 - Since 1.1.0, the options page can build an issue-report file for the community Discord only when the user presses the button, and saves it to the browser's Downloads folder only when the user presses "save". It contains the extension version, browser/OS type, settings, counts of remembered works (no work IDs or titles), and the diagnostic log with user names and tag names in addresses masked. The extension never sends the file anywhere.
 - Since 1.2.0, it can put a manuscript into the note (editor.note.com) article editor. It runs on note only when the user clicks the toolbar icon, and only in that tab (activeTab + scripting; no host permissions). Images in the manuscript are pasted into the note editor, and **note's own page uploads them to note's servers**; the extension itself sends nothing. note saves the editor contents as a draft automatically.
+- Since 1.3.0, if a header image (cover) is provided, the extension drops it onto note's header-image area and stops at note's crop dialog. The user positions it and clicks Save; **note's own page then uploads it to note's servers**. The extension never clicks note's buttons.
 - Data is never sold or transferred to third parties.
 - Users can delete the data from the extension's options page, or by removing the extension.
 - Contact: https://github.com/nonahisa/novel-ai-helper/issues , or the community Discord server: https://discord.gg/6pcuUaCMax
