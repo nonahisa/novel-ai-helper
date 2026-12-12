@@ -21,7 +21,8 @@
  * - 本物の note の本文の欄（ProseMirror）が、拡張から起こした貼り付けを同じに受けるか。見本は真似で、本物の写しではない
  * - 目印の消し方（execCommand("delete")）が本物の ProseMirror で崩れないか。見本は素の contenteditable なので、
  *   ブラウザの既定の消し方になる
- * - 見出し画像（扉絵）は入れない作り（設計書6章の12）なので、ここでも見ない
+ * - 見出し画像（扉絵。1.3.0）は下の「note の扉絵」で見本に落とす。本物の note が落とす形を受けることは
+ *   2026-12-12 に作者の Chrome で確かめた（見本は真似）
  */
 import { describe, expect, it } from "vitest";
 import { Messages, PAGES, waitUntil, withHelper } from "./support/helperBrowser.js";
@@ -255,5 +256,43 @@ describe("note の貼り込み（1.2.0）", () => {
         ["P", "後ろ", undefined],
       ]);
       expect(await 見本の記録(ページ)).toEqual({ 文の貼り付け: 1, 画像の貼り付け: 1, 上げた: 0 });
+    }));
+});
+
+/**
+ * note の扉絵（見出し画像。1.3.0）。作者の答え（2026-12-12「その形で作る」）：題の上の絵のボタンへ画像を落とし、
+ * 切り抜きの画面まで出す。ボタンは押さない。［保存］は作者が押す。見本のボタンも、本物と同じくプログラムの押しでは開かない。
+ * 本物の note で落とす形が効くことは、2026-12-12 に作者の Chrome（アイコンを指で押した流れ）で確かめた
+ */
+describe("note の扉絵（1.3.0）", () => {
+  const 扉絵の記録 = (ページ) => ページ.evaluate(() => ({ ...window.扉絵の記録 }));
+
+  it("扉絵つきの原稿：本文を入れたあと、絵のボタンへ画像を落とし、切り抜きの画面まで出す（押さない）", () =>
+    withHelper(async (h) => {
+      const ページ = await 開く(h);
+      await 置く(h, { "novelai-post": 1, site: "note", title: "扉絵つき", body: "本文", cover: { mime: "image/png", data: 小さな画像 } });
+      await 押す(h, ページ);
+      const 知らせ = await 知らせを待つ(h);
+      expect(知らせ.title).toBe("貼り込みました");
+      expect(知らせ.message).toContain(Messages.coverPlacedNote);
+      expect(await 題の字(ページ)).toBe("扉絵つき");
+      expect(await 扉絵の記録(ページ)).toEqual({ 押された: 0, 落とされた: 1, 種類: "image/png" });
+      // 切り抜きの画面は開いたまま（［保存］は作者が押す）
+      expect(await ページ.locator(".crop button", { hasText: "保存" }).count()).toBe(1);
+      // 左の AI の欄の同じ形のボタンには触れない（見本は数えないが、押した・落とした出来事が来ればここで分かる）
+      expect((await 見本の記録(ページ)).文の貼り付け).toBe(1);
+    }));
+
+  it("もう扉絵がある記事には落とさず、本文は入れて、そう知らせる", () =>
+    withHelper(async (h) => {
+      const ページ = await 開く(h);
+      await ページ.evaluate(() => window.扉絵を置く());
+      await 置く(h, { "novelai-post": 1, site: "note", title: "扉絵あり", body: "本文", cover: { mime: "image/png", data: 小さな画像 } });
+      await 押す(h, ページ);
+      const 知らせ = await 知らせを待つ(h);
+      expect(知らせ.title).toBe("貼り込みました");
+      expect(知らせ.message).toContain(Messages.coverRejectedNote("exists"));
+      expect(await 題の字(ページ)).toBe("扉絵あり");
+      expect(await 扉絵の記録(ページ)).toEqual({ 押された: 0, 落とされた: 0, 種類: "" });
     }));
 });
