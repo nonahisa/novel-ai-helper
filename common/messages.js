@@ -198,7 +198,19 @@
     "too-large": "10MB を超えています",
     "total-too-large": "本文の画像と合わせて 25MB を超えています",
     mismatch: "画像の中身が種類と合っていません",
+    // ここから下は、貼り込み係が note の画面で落とせなかったとき（content/fill.js の placeCover）
+    exists: "この記事にはもう扉絵があります",
+    "not-found": "扉絵を入れる所が見つかりません。ページの形が変わったようです",
+    "not-accepted": "ページが画像を受けませんでした",
+    "no-crop": "切り抜きの画面が出ませんでした",
   };
+
+  /**
+   * 扉絵を切り抜きの画面まで出せたときに添える文（1.3.0）。［保存］は作者が押す。
+   * 扉絵の画像は［保存］のあと note のページが note のサーバーへ上げる（本文の画像と同じく一言出す）
+   */
+  const coverPlacedNote =
+    "扉絵は切り抜きの画面まで出しました。位置を決めて［保存］を押してください（［保存］を押すと、扉絵の画像は note の画面を通して note のサーバーへ送られます）。";
 
   /**
    * 扉絵を入れられなかったときに添える文（1.3.0）。本文は貼ったうえで出す。
@@ -1149,6 +1161,7 @@
     filledFieldsPart,
     pasteFilledNote,
     coverRejectedNote,
+    coverPlacedNote,
     messageForOverLimit,
     messageForHanded,
     approveQuestion,

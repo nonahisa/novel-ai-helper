@@ -430,6 +430,78 @@
     return new File([bytes], `image-${中身.ref}.${拡張子}`, { type: 中身.mime });
   }
 
+  /** 扉絵の切り抜きの画面が出るまでの待ちの上限と、見直す間隔（1.3.0。本物は 0.1 秒で出た） */
+  const 扉絵の待ち = { 上限ms: 5000, 間隔ms: 100 };
+
+  /**
+   * note の扉絵（見出し画像）を、題の上の絵のボタンへ「落とし」、切り抜きの画面まで出す（1.3.0）。
+   * 作者の答え（2026-12-12「その形で作る」）：**ボタンは1つも押さない**。［保存］は作者が押す。
+   *
+   * 2026-12-12 作者の Chrome で確かめた形：
+   * - 絵のボタンは、題の欄より上にある button[data-id="ButtonIcon"] で、題の欄と横の範囲が重なるもの
+   *   （左の AI アシスタントの欄にも同じ形のボタンがあるので、横の範囲で外す）。ちょうど1つでなければ何もしない
+   * - 押しても一覧は開かない（人の手で押したときだけ開く）。画像のファイルを載せた drop を送ると、ページが受けて
+   *   切り抜きの画面（［キャンセル］［保存］）を出す。ファイルを選ぶ窓は開かない
+   * - 扉絵のある記事は、題の上に img[alt="eyecatch"] がある。そのときは入れない（置き換えると元の扉絵が戻らない）
+   *
+   * 画面への差し込みはしない。送るのは drag の出来事3つだけ（一線のテストが、ここだけに許す）。
+   * @returns {Promise<{ok:true}|{ok:false, reason:"exists"|"not-found"|"not-accepted"|"no-crop"}>}
+   */
+  async function placeCover(titleEl, cover) {
+    try {
+      if (document.querySelector('img[alt="eyecatch"]')) {
+        return { ok: false, reason: "exists" };
+      }
+      if (!titleEl) {
+        return { ok: false, reason: "not-found" };
+      }
+      const 題 = titleEl.getBoundingClientRect();
+      const 候補 = Array.from(document.querySelectorAll('button[data-id="ButtonIcon"]')).filter((b) => {
+        const r = b.getBoundingClientRect();
+        return r.width > 0 && r.bottom <= 題.top && r.right > 題.left && r.left < 題.right;
+      });
+      if (候補.length !== 1) {
+        return { ok: false, reason: "not-found" };
+      }
+      const 落とし先 = 候補[0];
+      const 字 = atob(cover.data);
+      const bytes = new Uint8Array(字.length);
+      for (let i = 0; i < 字.length; i++) {
+        bytes[i] = 字.charCodeAt(i);
+      }
+      const 拡張子 = cover.mime === "image/png" ? "png" : cover.mime === "image/webp" ? "webp" : "jpg";
+      const 渡し = new DataTransfer();
+      渡し.items.add(new File([bytes], `cover.${拡張子}`, { type: cover.mime }));
+      const r = 落とし先.getBoundingClientRect();
+      const 形 = {
+        bubbles: true,
+        cancelable: true,
+        composed: true,
+        dataTransfer: 渡し,
+        clientX: r.left + r.width / 2,
+        clientY: r.top + r.height / 2,
+      };
+      落とし先.dispatchEvent(new DragEvent("dragenter", 形));
+      落とし先.dispatchEvent(new DragEvent("dragover", 形));
+      // ページが受けると drop の既定の動き（ファイルを開く）を止める。止めなければ受けなかった
+      if (落とし先.dispatchEvent(new DragEvent("drop", 形))) {
+        return { ok: false, reason: "not-accepted" };
+      }
+      for (let 待った = 0; 待った < 扉絵の待ち.上限ms; 待った += 扉絵の待ち.間隔ms) {
+        await new Promise((resolve) => setTimeout(resolve, 扉絵の待ち.間隔ms));
+        const 保存 = Array.from(document.querySelectorAll("button")).filter(
+          (b) => String(b.textContent || "").trim() === "保存" && b.getBoundingClientRect().width > 0
+        );
+        if (保存.length > 0) {
+          return { ok: true };
+        }
+      }
+      return { ok: false, reason: "no-crop" };
+    } catch (_e) {
+      return { ok: false, reason: "not-found" };
+    }
+  }
+
   /**
    * 章を選ぶ（0.15.0。表に chapter の欄を持つサイト＝いまはアルファポリスだけ）。
    *
@@ -648,13 +720,20 @@
       skipped.push("タイトル（コピーしたデータの題が空）");
     }
     filled.push(Messages.describeField(site.fields.body.label, elementSignature(body.el)));
+    // 扉絵（1.3.0）は本文と画像のあと、最後に入れる（切り抜きの画面が開いたまま残り、作者が［保存］を押すため）
+    let 扉絵の文 = Messages.coverRejectedNote(envelope.coverRejected);
+    if (envelope.cover) {
+      const 扉絵 = await placeCover(title && title.el, envelope.cover);
+      扉絵の文 = 扉絵.ok ? Messages.coverPlacedNote : Messages.coverRejectedNote(扉絵.reason);
+    }
     const message =
       Messages.filledFieldsPart(filled, skipped) +
       Messages.pasteFilledNote({
         placed: 貼った.imagesPlaced,
         stoppedAtImage: 貼った.stoppedAtImage,
         misplaced: 貼った.misplaced === true,
-      });
+      }) +
+      扉絵の文;
     return { ok: true, message };
   }
 

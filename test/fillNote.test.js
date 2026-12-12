@@ -57,6 +57,10 @@ function 要素(tag, attrs = {}, 子たち = [], 字 = "") {
     getClientRects() {
       return [{}];
     },
+    // 画面の上の位置（扉絵の絵のボタンを見分けるのに使う。1.3.0）。決めていなければ見えない物
+    getBoundingClientRect() {
+      return el.矩形 || { top: 0, bottom: 0, left: 0, right: 0, width: 0, height: 0 };
+    },
     focus() {},
     画像を置くまで: -1,
     画像の待ち回数: 2,
@@ -119,9 +123,45 @@ function 要素(tag, attrs = {}, 子たち = [], 字 = "") {
   return el;
 }
 
+const 矩形 = (top, left, width, height) => ({ top, left, width, height, bottom: top + height, right: left + width });
+
+/**
+ * 扉絵の絵のボタン（1.3.0。2026-12-12 作者の Chrome で読んだ形）：題の欄より上にある button[data-id="ButtonIcon"]。
+ * 画像を落とすと、ページが受けて（drop を止める）切り抜きの画面（［キャンセル］［保存］）を出す。押しても何もしない
+ * （本物は人の手で押したときだけ一覧を開く）
+ */
+function 絵のボタン(ページの子, { 受ける = true, 切り抜きを出す = true } = {}) {
+  const ボタン = 要素("button", { type: "button", "data-id": "ButtonIcon" });
+  ボタン.矩形 = 矩形(100, 650, 40, 40);
+  ボタン.落とされた = [];
+  ボタン.dispatchEvent = (ev) => {
+    ボタン.配った.push(ev.type);
+    if (ev.type === "drop" && 受ける) {
+      ボタン.落とされた.push(...ev.dataTransfer.files.map((f) => ({ name: f.name, type: f.type, size: f.size })));
+      ev.defaultPrevented = true;
+      if (切り抜きを出す) {
+        const 保存 = 要素("button", {}, [], "保存");
+        保存.矩形 = 矩形(800, 1200, 60, 30);
+        ページの子.push(要素("div", { role: "dialog" }, [要素("button", {}, [], "キャンセル"), 保存]));
+      }
+    }
+    return !ev.defaultPrevented;
+  };
+  return ボタン;
+}
+
 /** note の記事の編集画面（要素の形だけ。2026-12-06 作者の Chrome で読んだ形） */
-function 編集画面({ 本文の字 = "", 貼り付けを受ける = true, 画像がある = false, 画像の待ち回数 = 2 } = {}) {
+function 編集画面({
+  本文の字 = "",
+  貼り付けを受ける = true,
+  画像がある = false,
+  画像の待ち回数 = 2,
+  扉絵 = "ボタン", // "ボタン"（扉絵が無い）・"あり"（もう扉絵がある）・"無い"（ボタンが見当たらない）・"二つ"
+  落とすのを受ける = true,
+  切り抜きを出す = true,
+} = {}) {
   const 題 = 要素("textarea", { placeholder: "記事タイトル", class: "sc-80832eb4-0 heevId" });
+  題.矩形 = 矩形(200, 600, 700, 40);
   const 本文の子 = 画像がある ? [要素("figure", {}, [要素("img", { src: "https://assets.st-note.com/img/x.png" })])] : [];
   const 本文 = 要素(
     "div",
@@ -133,9 +173,29 @@ function 編集画面({ 本文の字 = "", 貼り付けを受ける = true, 画�
   本文.画像の待ち回数 = 画像の待ち回数;
   本文.選択 = { node: null };
   const AI = 要素("textarea", { placeholder: "AIにお願いしたいことをくわしく書いてください" });
+  // 左の AI アシスタントの欄にも同じ形のボタンがある（題の欄と横の範囲が重ならない）
+  const AIのボタン = 要素("button", { type: "button", "data-id": "ButtonIcon" });
+  AIのボタン.矩形 = 矩形(10, 16, 24, 26);
   const 保存 = 要素("button", {}, [], "下書き保存");
-  const ページ = 要素("html", {}, [要素("div", {}, [AI]), 要素("main", {}, [題, 本文]), 保存]);
-  return { ページ, 題, 本文, 保存 };
+  const ページの子 = [];
+  const 題の上 = [];
+  let ボタン = null;
+  if (扉絵 === "ボタン" || 扉絵 === "二つ") {
+    ボタン = 絵のボタン(ページの子, { 受ける: 落とすのを受ける, 切り抜きを出す });
+    題の上.push(ボタン);
+    if (扉絵 === "二つ") 題の上.push(絵のボタン(ページの子));
+  }
+  if (扉絵 === "あり") {
+    const 扉絵の画像 = 要素("img", { alt: "eyecatch", src: "https://assets.st-note.com/production/uploads/images/1/x.png" });
+    扉絵の画像.矩形 = 矩形(0, 600, 700, 180);
+    const 直すボタン = 絵のボタン(ページの子);
+    直すボタン.矩形 = 矩形(13, 1230, 32, 32);
+    題の上.push(要素("div", { class: "relative" }, [扉絵の画像]), 直すボタン);
+    ボタン = 直すボタン;
+  }
+  ページの子.push(要素("div", {}, [AI, AIのボタン]), 要素("main", {}, [...題の上, 題, 本文]), 保存);
+  const ページ = 要素("html", {}, ページの子);
+  return { ページ, 題, 本文, 保存, 絵のボタン: ボタン };
 }
 
 class 偽のDataTransfer {
@@ -155,6 +215,15 @@ class 偽のClipboardEvent {
   constructor(type, init) {
     this.type = type;
     this.clipboardData = init.clipboardData;
+    this.defaultPrevented = false;
+  }
+}
+class 偽のDragEvent {
+  constructor(type, init) {
+    this.type = type;
+    this.dataTransfer = init.dataTransfer;
+    this.bubbles = init.bubbles;
+    this.cancelable = init.cancelable;
     this.defaultPrevented = false;
   }
 }
@@ -223,6 +292,7 @@ async function 貼り込む(画面, 封筒, { 確認の答え = true, 確認の�
     HTMLSelectElement: class {},
     DataTransfer: 偽のDataTransfer,
     ClipboardEvent: 偽のClipboardEvent,
+    DragEvent: 偽のDragEvent,
     chrome: {
       runtime: {
         onMessage: { addListener: (f) => (受け口 = f) },
@@ -400,6 +470,90 @@ describe("note へ画像も入れる（作者の答え 2026-12-06「1枚30秒ま
     const 時計 = { 待った: 0 };
     await 貼り込む(編集画面(), 封筒(), { 時計 });
     expect(時計.待った).toBe(0);
+  });
+});
+
+/**
+ * note の扉絵（見出し画像。1.3.0）。作者の答え（2026-12-12）「その形で作る」：
+ * 題の上の絵のボタンへ画像を「落とし」、切り抜きの画面まで出す。［保存］は作者が押す。ボタンは1つも押さない
+ * （本物は人の手で押したときだけ一覧を開き、プログラムからの押しは効かない。落とすと切り抜きの画面が出た。2026-12-12 作者の Chrome）
+ */
+describe("note の扉絵を落とす（content/fill.js。1.3.0）", () => {
+  // 1×1 の PNG（頭の印が PNG）
+  const PNG = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
+  const 扉絵つき = (上書き = {}) => 封筒({ cover: { mime: "image/png", data: PNG }, ...上書き });
+
+  it("本文と題を入れたあと、絵のボタンへ画像を落とし、切り抜きの画面まで出す（押さない）", async () => {
+    const 画面 = 編集画面();
+    const 結果 = await 貼り込む(画面, 扉絵つき());
+    expect(結果.ok).toBe(true);
+    expect(画面.題.value).toBe("第1話 港");
+    expect(画面.本文.貼った).toHaveLength(1);
+    expect(画面.絵のボタン.配った).toEqual(["dragenter", "dragover", "drop"]);
+    expect(画面.絵のボタン.落とされた).toEqual([{ name: "cover.png", type: "image/png", size: 70 }]);
+    expect(結果.message).toContain("扉絵は切り抜きの画面まで出しました");
+    expect(結果.message).toContain("［保存］");
+  });
+
+  it("左の AI アシスタントの欄の同じ形のボタンには落とさない", async () => {
+    const 画面 = 編集画面();
+    await 貼り込む(画面, 扉絵つき());
+    const AIのボタン = 画面.ページ.children[0].children[1];
+    expect(AIのボタン.getAttribute("data-id")).toBe("ButtonIcon");
+    expect(AIのボタン.配った).toEqual([]);
+  });
+
+  it("もう扉絵がある記事には落とさず、そう言う（本文は入れる）", async () => {
+    const 画面 = 編集画面({ 扉絵: "あり" });
+    const 結果 = await 貼り込む(画面, 扉絵つき());
+    expect(結果.ok).toBe(true);
+    expect(画面.本文.貼った).toHaveLength(1);
+    expect(画面.絵のボタン.配った).toEqual([]);
+    expect(結果.message).toContain("扉絵は入れませんでした（この記事にはもう扉絵があります）。");
+  });
+
+  it("絵のボタンが見当たらない・1つに決まらないときは、何も落とさず、そう言う", async () => {
+    for (const 扉絵 of ["無い", "二つ"]) {
+      const 画面 = 編集画面({ 扉絵 });
+      const 結果 = await 貼り込む(画面, 扉絵つき());
+      expect(結果.ok).toBe(true);
+      if (画面.絵のボタン) expect(画面.絵のボタン.配った).toEqual([]);
+      expect(結果.message).toContain("扉絵は入れませんでした（扉絵を入れる所が見つかりません。ページの形が変わったようです）。");
+    }
+  });
+
+  it("ページが画像を受けなければ、そう言う", async () => {
+    const 結果 = await 貼り込む(編集画面({ 落とすのを受ける: false }), 扉絵つき());
+    expect(結果.ok).toBe(true);
+    expect(結果.message).toContain("扉絵は入れませんでした（ページが画像を受けませんでした）。");
+  });
+
+  it("切り抜きの画面が5秒で出なければ、そう言う（待ちは5秒まで）", async () => {
+    const 時計 = { 待った: 0 };
+    const 結果 = await 貼り込む(編集画面({ 切り抜きを出す: false }), 扉絵つき(), { 時計 });
+    expect(結果.message).toContain("扉絵は入れませんでした（切り抜きの画面が出ませんでした）。");
+    expect(時計.待った).toBeLessThanOrEqual(5000);
+  });
+
+  it("封筒が扉絵を捨てていたら（形に合わない）、落とさずに理由を添える", async () => {
+    const 画面 = 編集画面();
+    const 結果 = await 貼り込む(画面, 封筒({ coverRejected: "too-large" }));
+    expect(画面.絵のボタン.配った).toEqual([]);
+    expect(結果.message).toContain("扉絵は入れませんでした（10MB を超えています）。");
+  });
+
+  it("扉絵の無い封筒では、絵のボタンに触れず、扉絵のことも言わない", async () => {
+    const 画面 = 編集画面();
+    const 結果 = await 貼り込む(画面, 封筒());
+    expect(画面.絵のボタン.配った).toEqual([]);
+    expect(結果.message).not.toContain("扉絵");
+  });
+
+  it("本文を貼れなかったら、扉絵も落とさない", async () => {
+    const 画面 = 編集画面({ 貼り付けを受ける: false });
+    const 結果 = await 貼り込む(画面, 扉絵つき());
+    expect(結果.ok).toBe(false);
+    expect(画面.絵のボタン.配った).toEqual([]);
   });
 });
 

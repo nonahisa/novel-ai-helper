@@ -257,6 +257,34 @@ describe("越えない一線（コードで強制する）", () => {
     検体で自己検査(検体);
   });
 
+  it("画像を落とす出来事（DragEvent）は、note の扉絵の1か所（content/fill.js の placeCover）だけ（1.3.0）", () => {
+    /*
+      1.3.0 の note の扉絵（作者の答え 2026-12-12「その形で作る」）。題の上の絵のボタンへ画像を「落とし」、
+      切り抜きの画面まで出す。**ボタンは1つも押さない**（押しの規則は上のまま）。［保存］は作者が押す。
+      落とす出来事は投稿・保存を起こさないが、ページの部品に出来事を送ることには変わりないので、場所を1か所に絞る。
+    */
+    const 検体 = [[/new\s+DragEvent\b/, 'el.dispatchEvent(new DragEvent("drop", init));']];
+    const ソース = 拡張機能のソース();
+    // fill.js の placeCover の中を外し、ほかに1つも無いこと
+    const 外した = ソース.map((f) => {
+      if (f.相対 !== "content/fill.js") return f;
+      const 頭 = f.中身.indexOf("async function placeCover(");
+      const 尻 = f.中身.indexOf("\n  }\n", 頭);
+      expect(頭, "placeCover が見つからない").toBeGreaterThan(-1);
+      expect(尻).toBeGreaterThan(頭);
+      const 中 = f.中身.slice(頭, 尻);
+      // placeCover の中では、落とす出来事を3つだけ（dragenter・dragover・drop）。押す・送るは書かない
+      expect(中.match(/new\s+DragEvent\b/g)).toHaveLength(3);
+      for (const 型 of ["dragenter", "dragover", "drop"]) {
+        expect(中).toContain(`new DragEvent("${型}"`);
+      }
+      expect(中).not.toMatch(/\.click\s*\(|\.submit\s*\(|requestSubmit|MouseEvent|PointerEvent|KeyboardEvent/);
+      return { 相対: f.相対, 中身: f.中身.slice(0, 頭) + f.中身.slice(尻) };
+    });
+    expect(違反を探す(外した, 規則だけ(検体))).toEqual([]);
+    検体で自己検査(検体);
+  });
+
   it("読み取り係は、ページの欄を書き換えず、変更の知らせも配らない（0.17.0。アルファポリスの作品の設定の画面は投稿のフォーム）", () => {
     /*
       0.17.0 から、読み取り係（content/read.js）はアルファポリスの作品の設定の画面で、タグの欄の値と
