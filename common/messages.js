@@ -190,6 +190,29 @@
     return `${送った}${止めた}note は書いた中身を自動で下書きに保存します。見出しや改行を確かめてから、公開はご自分で押してください。`;
   }
 
+  /** 扉絵を捨てた理由の種類（common/envelope.js の coverRejected）ごとの、短い理由 */
+  const 扉絵の理由 = {
+    "bad-shape": "扉絵のデータの形が違います",
+    "bad-mime": "JPEG・PNG・WebP の画像ではありません",
+    "bad-data": "画像のデータが壊れています",
+    "too-large": "10MB を超えています",
+    "total-too-large": "本文の画像と合わせて 25MB を超えています",
+    mismatch: "画像の中身が種類と合っていません",
+  };
+
+  /**
+   * 扉絵を入れられなかったときに添える文（1.3.0）。本文は貼ったうえで出す。
+   * 作者の答え（2026-12-12、母艦経由）：「扉絵は入れませんでした（理由）」と理由を短く添える。
+   * 捨てていなければ空の文字列
+   */
+  function coverRejectedNote(reason) {
+    if (reason === undefined) {
+      return "";
+    }
+    const 理由 = Object.prototype.hasOwnProperty.call(扉絵の理由, reason) ? 扉絵の理由[reason] : undefined;
+    return 理由 === undefined ? "扉絵は入れませんでした。" : `扉絵は入れませんでした（${理由}）。`;
+  }
+
   /**
    * 読者の反応の読み取り（設計書6.79.7）の文言。
    *
@@ -1125,6 +1148,7 @@
     messageForFilled,
     filledFieldsPart,
     pasteFilledNote,
+    coverRejectedNote,
     messageForOverLimit,
     messageForHanded,
     approveQuestion,

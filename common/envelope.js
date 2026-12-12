@@ -220,13 +220,15 @@
       cover は任意（1.3.0。note の見出し画像〔扉絵〕。省いてよい欄なので版は1のまま。統合との約束 2026-12-12）。
       **ほかの欄と違い、形が崩れていても封筒ごとは断らず、扉絵だけを捨てて本文は貼る**（約束④）。
       扉絵は飾りで、本文の貼り込みを止めるほどのものではないため。捨てた理由の種類は coverRejected に残し、
-      画面で「扉絵は入れませんでした」と言う材料にする（文言は messages.js 側で作る）
+      画面で「扉絵は入れませんでした」と言う材料にする（文言は messages.js 側で作る）。
+      作者の答え（2026-12-12、母艦経由）：空（null）は無いのと同じに扱い、何も知らせない。
+      note 以外のサイトの封筒に付いていたら、黙って扉絵だけ使わない（同じ原稿をいくつかのサイトへ貼るため）
     */
     let cover;
     let coverRejected;
-    if (Object.prototype.hasOwnProperty.call(raw, "cover") && raw.cover !== undefined) {
+    if (raw.site === "note" && raw.cover !== undefined && raw.cover !== null) {
       const 画像の合計 = images === undefined ? 0 : images.reduce((s, i) => s + base64Bytes(i.data), 0);
-      const checked = checkCover(raw.cover, raw.site, 画像の合計);
+      const checked = checkCover(raw.cover, 画像の合計);
       if (checked.ok) {
         cover = checked.cover;
       } else {
@@ -270,23 +272,17 @@
   }
 
   /**
-   * 扉絵を確かめる（1.3.0）。通れば {ok:true, cover}、通らなければ {ok:false, reason} を返す。
-   * reason は捨てた理由の種類：
-   *   not-note（note 以外の封筒に付いていた）・bad-shape（{mime, data} の形でない。null・文字列・配列も）・
+   * 扉絵を確かめる（1.3.0。note の封筒で、null でない cover だけを渡す）。通れば {ok:true, cover}、
+   * 通らなければ {ok:false, reason} を返す。reason は捨てた理由の種類：
+   *   bad-shape（{mime, data} の形でない。文字列・配列も）・
    *   bad-mime（JPEG・PNG・WebP でない。GIF も）・bad-data（base64 でない。頭に data: が付いたもの・空も）・
    *   too-large（10MB 超え）・total-too-large（images との合計が 25MB 超え）・mismatch（mime と中身の頭の印が食い違う）
    *
    * @param {unknown} value 封筒の cover
-   * @param {string} site 封筒の site
    * @param {number} 画像の合計 images の元の大きさの合計（バイト）。合計 25MB は cover も含めて数える（約束②）
    */
-  function checkCover(value, site, 画像の合計) {
-    // 扉絵は note の見出し画像のためのもの。ほかのサイトには入れる所が無い（1.2.0 の読み口も読み飛ばしていた）
-    if (site !== "note") {
-      return { ok: false, reason: "not-note" };
-    }
-    // null も「形に合わない」に入れる。約束①で扉絵が無ければ受け手は欄ごと省くので、null が来るのは受け手の崩れ
-    if (value === null || typeof value !== "object" || Array.isArray(value)) {
+  function checkCover(value, 画像の合計) {
+    if (typeof value !== "object" || Array.isArray(value)) {
       return { ok: false, reason: "bad-shape" };
     }
     if (!COVER_MIMES.includes(value.mime)) {

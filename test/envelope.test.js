@@ -358,8 +358,8 @@ describe("note の扉絵（cover。1.3.0。省いてよい欄なので版は1の
     expect(parseEnvelope(note封筒(扉絵({ data: 六MB }), { html, images })).envelope.cover).toBeDefined();
   });
 
-  it("形の違う値（文字列・null・配列・数）は扉絵だけを捨てて封筒は受ける", () => {
-    for (const cover of ["/9j/4AAQ", null, [扉絵()], 1]) {
+  it("形の違う値（文字列・配列・数）は扉絵だけを捨てて封筒は受ける", () => {
+    for (const cover of ["/9j/4AAQ", [扉絵()], 1]) {
       const r = parseEnvelope(note封筒(cover));
       expect(r.ok).toBe(true);
       expect(r.envelope).not.toHaveProperty("cover");
@@ -367,13 +367,22 @@ describe("note の扉絵（cover。1.3.0。省いてよい欄なので版は1の
     }
   });
 
-  it("note 以外のサイトの封筒に付いていたら、扉絵だけを捨てて封筒は受ける", () => {
+  it("空（null）は無いのと同じに扱い、何も知らせない（作者の答え 2026-12-12、母艦経由）", () => {
+    const r = parseEnvelope(note封筒(null));
+    expect(r.ok).toBe(true);
+    expect(r.envelope).not.toHaveProperty("cover");
+    expect(r.envelope).not.toHaveProperty("coverRejected");
+  });
+
+  it("note 以外のサイトの封筒に付いていたら、黙って扉絵だけ使わない（作者の答え 2026-12-12、母艦経由）", () => {
     for (const site of ["kakuyomu", "alphapolis"]) {
-      const r = parseEnvelope(正しい封筒({ site, cover: 扉絵() }));
-      expect(r.ok).toBe(true);
-      expect(r.envelope.body).toContain("彼は空を見上げた");
-      expect(r.envelope).not.toHaveProperty("cover");
-      expect(r.envelope.coverRejected).toBe("not-note");
+      for (const cover of [扉絵(), { mime: "image/gif", data: "R0lGODlhAQABAA" }]) {
+        const r = parseEnvelope(正しい封筒({ site, cover }));
+        expect(r.ok).toBe(true);
+        expect(r.envelope.body).toContain("彼は空を見上げた");
+        expect(r.envelope).not.toHaveProperty("cover");
+        expect(r.envelope).not.toHaveProperty("coverRejected");
+      }
     }
   });
 });

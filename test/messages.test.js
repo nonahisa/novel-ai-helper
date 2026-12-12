@@ -72,3 +72,31 @@ describe("説明のページは、見せ方を common/messages.js から引く",
     expect(読む("options.html")).toContain("例：N1234AB");
   });
 });
+
+/**
+ * 扉絵を入れられなかったときの知らせ（1.3.0）。作者の答え（2026-12-12、母艦経由）：
+ * 「扉絵は入れませんでした（理由）」と理由を短く添える
+ */
+describe("扉絵を入れられなかったときの知らせ（1.3.0）", () => {
+  it("理由の種類ごとに、短い理由を括弧で添える", () => {
+    const 期待 = {
+      "bad-shape": "扉絵は入れませんでした（扉絵のデータの形が違います）。",
+      "bad-mime": "扉絵は入れませんでした（JPEG・PNG・WebP の画像ではありません）。",
+      "bad-data": "扉絵は入れませんでした（画像のデータが壊れています）。",
+      "too-large": "扉絵は入れませんでした（10MB を超えています）。",
+      "total-too-large": "扉絵は入れませんでした（本文の画像と合わせて 25MB を超えています）。",
+      mismatch: "扉絵は入れませんでした（画像の中身が種類と合っていません）。",
+    };
+    for (const [理由, 文] of Object.entries(期待)) {
+      expect(Messages.coverRejectedNote(理由)).toBe(文);
+    }
+  });
+
+  it("知らない理由でも、理由なしの文で知らせる（黙らない）", () => {
+    expect(Messages.coverRejectedNote("x")).toBe("扉絵は入れませんでした。");
+  });
+
+  it("捨てていなければ何も添えない", () => {
+    expect(Messages.coverRejectedNote(undefined)).toBe("");
+  });
+});
