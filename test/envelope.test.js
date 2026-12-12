@@ -262,3 +262,118 @@ describe("note の封筒（1.2.0。省いてよい欄 html・images を足すだ
     expect(messageForEnvelope(parseEnvelope(正しい封筒({ site: "note", images: {} })))).toContain("コピー");
   });
 });
+
+describe("note の扉絵（cover。1.3.0。省いてよい欄なので版は1のまま。統合との約束 2026-12-12）", () => {
+  // 中身の頭の印（最初の数バイト）を持った base64。後ろは同じ形の字で埋める
+  const JPEG = "/9j/4AAQSkZJRgABAQ";
+  const PNG = "iVBORw0KGgoAAAANSUhEUg";
+  const WEBP = "UklGRiQAAABXRUJQVlA4IBgAAAAw";
+  const 扉絵 = (上書き = {}) => Object.assign({ mime: "image/jpeg", data: JPEG }, 上書き);
+  const note封筒 = (cover, 上書き = {}) => 正しい封筒(Object.assign({ site: "note", workId: undefined, cover }, 上書き));
+
+  it("無ければ何もしない（cover も coverRejected も作らない）", () => {
+    const r = parseEnvelope(正しい封筒({ site: "note", workId: undefined }));
+    expect(r.ok).toBe(true);
+    expect(r.envelope).not.toHaveProperty("cover");
+    expect(r.envelope).not.toHaveProperty("coverRejected");
+  });
+
+  it("JPEG・PNG・WebP の正しい扉絵を読み、そのまま渡す", () => {
+    for (const [mime, data] of [
+      ["image/jpeg", JPEG],
+      ["image/png", PNG],
+      ["image/webp", WEBP],
+    ]) {
+      const r = parseEnvelope(note封筒({ mime, data }));
+      expect(r.ok).toBe(true);
+      expect(r.envelope.cover).toEqual({ mime, data });
+      expect(r.envelope).not.toHaveProperty("coverRejected");
+    }
+  });
+
+  it("mime と中身の頭の印が食い違えば、扉絵だけを捨てて封筒は受ける", () => {
+    for (const cover of [
+      扉絵({ mime: "image/png" }), // 中身は JPEG
+      扉絵({ mime: "image/webp", data: PNG }),
+      扉絵({ mime: "image/jpeg", data: WEBP }),
+      扉絵({ data: "AAAAAAAAAAAAAAAA" }), // どの印でもない
+    ]) {
+      const r = parseEnvelope(note封筒(cover));
+      expect(r.ok).toBe(true);
+      expect(r.envelope).not.toHaveProperty("cover");
+      expect(r.envelope.coverRejected).toBe("mismatch");
+    }
+  });
+
+  it("中身が短すぎて印を読めなければ、扉絵だけを捨てる", () => {
+    const r = parseEnvelope(note封筒(扉絵({ mime: "image/webp", data: "UklGRg==" })));
+    expect(r.ok).toBe(true);
+    expect(r.envelope.coverRejected).toBe("mismatch");
+  });
+
+  it("GIF・知らない形は扉絵だけを捨てる（note の見出し画像は GIF を受けない）", () => {
+    for (const mime of ["image/gif", "image/svg+xml", undefined, 1]) {
+      const r = parseEnvelope(note封筒(扉絵({ mime, data: "R0lGODlhAQABAA" })));
+      expect(r.ok).toBe(true);
+      expect(r.envelope).not.toHaveProperty("cover");
+      expect(r.envelope.coverRejected).toBe("bad-mime");
+    }
+  });
+
+  it("頭に data: の付いたもの・base64 でないもの・空は扉絵だけを捨てる", () => {
+    for (const data of ["data:image/jpeg;base64," + JPEG, "not base64!", "", 1, undefined]) {
+      const r = parseEnvelope(note封筒(扉絵({ data })));
+      expect(r.ok).toBe(true);
+      expect(r.envelope).not.toHaveProperty("cover");
+      expect(r.envelope.coverRejected).toBe("bad-data");
+    }
+  });
+
+  it("10MB を超える扉絵は扉絵だけを捨てる", () => {
+    const 大きい = JPEG + "A".repeat(Math.ceil((10 * 1024 * 1024 * 4) / 3) + 8 - JPEG.length);
+    const r = parseEnvelope(note封筒(扉絵({ data: 大きい })));
+    expect(r.ok).toBe(true);
+    expect(r.envelope).not.toHaveProperty("cover");
+    expect(r.envelope.coverRejected).toBe("too-large");
+  });
+
+  it("10MB ちょうどまでは受ける", () => {
+    const 十MB = JPEG + "A".repeat(Math.floor((10 * 1024 * 1024 * 4) / 3) - JPEG.length);
+    const r = parseEnvelope(note封筒(扉絵({ data: 十MB })));
+    expect(r.envelope.cover).toBeDefined();
+  });
+
+  it("images と cover の合計が 25MB を超えれば、扉絵だけを捨てて本文と画像は受ける", () => {
+    const 九MB = "A".repeat(Math.floor((9 * 1024 * 1024 * 4) / 3));
+    const images = ["1", "2"].map((ref) => ({ ref, mime: "image/jpeg", data: 九MB }));
+    const html = images.map((i) => `<img data-ref="${i.ref}">`).join("");
+    const 八MB = JPEG + "A".repeat(Math.floor((8 * 1024 * 1024 * 4) / 3) - JPEG.length);
+    const r = parseEnvelope(note封筒(扉絵({ data: 八MB }), { html, images }));
+    expect(r.ok).toBe(true);
+    expect(r.envelope.images).toHaveLength(2);
+    expect(r.envelope).not.toHaveProperty("cover");
+    expect(r.envelope.coverRejected).toBe("total-too-large");
+    // 合計が収まれば受ける（18MB＋6MB）
+    const 六MB = JPEG + "A".repeat(Math.floor((6 * 1024 * 1024 * 4) / 3) - JPEG.length);
+    expect(parseEnvelope(note封筒(扉絵({ data: 六MB }), { html, images })).envelope.cover).toBeDefined();
+  });
+
+  it("形の違う値（文字列・null・配列・数）は扉絵だけを捨てて封筒は受ける", () => {
+    for (const cover of ["/9j/4AAQ", null, [扉絵()], 1]) {
+      const r = parseEnvelope(note封筒(cover));
+      expect(r.ok).toBe(true);
+      expect(r.envelope).not.toHaveProperty("cover");
+      expect(r.envelope.coverRejected).toBe("bad-shape");
+    }
+  });
+
+  it("note 以外のサイトの封筒に付いていたら、扉絵だけを捨てて封筒は受ける", () => {
+    for (const site of ["kakuyomu", "alphapolis"]) {
+      const r = parseEnvelope(正しい封筒({ site, cover: 扉絵() }));
+      expect(r.ok).toBe(true);
+      expect(r.envelope.body).toContain("彼は空を見上げた");
+      expect(r.envelope).not.toHaveProperty("cover");
+      expect(r.envelope.coverRejected).toBe("not-note");
+    }
+  });
+});

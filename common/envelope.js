@@ -8,6 +8,7 @@
  *    "workId"?:string, "title":string, "body":string, "chapter"?:string, "postRef"?:string}
  *   postRef（0.20.0）：受け手がどの話の貼り込みかを後で見分ける札。英数字と - _ で1〜64字。
  *   中身はヘルパーには意味が無い（読まずに持ち、話の番号を送り返す封筒 novelai-posted でそのまま返す）
+ *   html・images（1.2.0）・cover（1.3.0。note の扉絵）は設計書4.5。cover だけは崩れていても封筒ごとは断らない
  *
  * 方針：
  * - **余分な欄は無視して読む**（母艦側が将来 caption などを足しても、古い貼り込み係が壊れない）
@@ -32,6 +33,22 @@
   /** 画像の合計の上限（元の大きさ。統合の返事 2026-12-06：base64 で最大約270MB の字がクリップボードに乗らないように） */
   const MAX_IMAGES_TOTAL_BYTES = 25 * 1024 * 1024;
   const IMAGE_MIMES = ["image/jpeg", "image/png", "image/gif"];
+  /**
+   * 扉絵（cover。1.3.0）の形。note の見出し画像のファイルの欄が受けるのは JPEG・PNG・WebP で、GIF は入らない
+   * （2026-12-12、試しの下書きで確かめた）。1枚の上限は本文の画像と同じ 10MB（統合との約束 2026-12-12）
+   */
+  const COVER_MIMES = ["image/jpeg", "image/png", "image/webp"];
+  const MAX_COVER_BYTES = 10 * 1024 * 1024;
+  /**
+   * 形ごとの中身の頭の印（最初の数バイト）。null は「何でもよい」（WebP の 4〜7 バイト目はファイルの大きさ）。
+   * mime と中身が食い違うものは使わない（統合との約束③）——note へ渡してから「読めない画像」で止まるより、
+   * 貼る前に捨てて「扉絵は入れませんでした」と言うほうが作者に分かりやすいため
+   */
+  const COVER_SIGNATURES = {
+    "image/jpeg": [0xff, 0xd8, 0xff],
+    "image/png": [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a],
+    "image/webp": [0x52, 0x49, 0x46, 0x46, null, null, null, null, 0x57, 0x45, 0x42, 0x50],
+  };
 
   /** 母艦と揃える封筒の版。将来1以外が来たら、読まずに断る。 */
   const ENVELOPE_VERSION = 1;
@@ -199,6 +216,24 @@
       return fail("bad-images", "ref-mismatch");
     }
 
+    /*
+      cover は任意（1.3.0。note の見出し画像〔扉絵〕。省いてよい欄なので版は1のまま。統合との約束 2026-12-12）。
+      **ほかの欄と違い、形が崩れていても封筒ごとは断らず、扉絵だけを捨てて本文は貼る**（約束④）。
+      扉絵は飾りで、本文の貼り込みを止めるほどのものではないため。捨てた理由の種類は coverRejected に残し、
+      画面で「扉絵は入れませんでした」と言う材料にする（文言は messages.js 側で作る）
+    */
+    let cover;
+    let coverRejected;
+    if (Object.prototype.hasOwnProperty.call(raw, "cover") && raw.cover !== undefined) {
+      const 画像の合計 = images === undefined ? 0 : images.reduce((s, i) => s + base64Bytes(i.data), 0);
+      const checked = checkCover(raw.cover, raw.site, 画像の合計);
+      if (checked.ok) {
+        cover = checked.cover;
+      } else {
+        coverRejected = checked.reason;
+      }
+    }
+
     // 知っている欄だけを取り出して返す（余分な欄はここで落ちる）。
     const envelope = {
       site: raw.site,
@@ -220,7 +255,77 @@
     if (images !== undefined) {
       envelope.images = images;
     }
+    if (cover !== undefined) {
+      envelope.cover = cover;
+    }
+    if (coverRejected !== undefined) {
+      envelope.coverRejected = coverRejected;
+    }
     return { ok: true, envelope };
+  }
+
+  /** base64 の字数から元の大きさ（バイト）を見積もる（checkImages と同じ数え方） */
+  function base64Bytes(data) {
+    return Math.floor((data.length * 3) / 4);
+  }
+
+  /**
+   * 扉絵を確かめる（1.3.0）。通れば {ok:true, cover}、通らなければ {ok:false, reason} を返す。
+   * reason は捨てた理由の種類：
+   *   not-note（note 以外の封筒に付いていた）・bad-shape（{mime, data} の形でない。null・文字列・配列も）・
+   *   bad-mime（JPEG・PNG・WebP でない。GIF も）・bad-data（base64 でない。頭に data: が付いたもの・空も）・
+   *   too-large（10MB 超え）・total-too-large（images との合計が 25MB 超え）・mismatch（mime と中身の頭の印が食い違う）
+   *
+   * @param {unknown} value 封筒の cover
+   * @param {string} site 封筒の site
+   * @param {number} 画像の合計 images の元の大きさの合計（バイト）。合計 25MB は cover も含めて数える（約束②）
+   */
+  function checkCover(value, site, 画像の合計) {
+    // 扉絵は note の見出し画像のためのもの。ほかのサイトには入れる所が無い（1.2.0 の読み口も読み飛ばしていた）
+    if (site !== "note") {
+      return { ok: false, reason: "not-note" };
+    }
+    // null も「形に合わない」に入れる。約束①で扉絵が無ければ受け手は欄ごと省くので、null が来るのは受け手の崩れ
+    if (value === null || typeof value !== "object" || Array.isArray(value)) {
+      return { ok: false, reason: "bad-shape" };
+    }
+    if (!COVER_MIMES.includes(value.mime)) {
+      return { ok: false, reason: "bad-mime" };
+    }
+    // 頭に「data:image/…;base64,」の付いたものは、コロンとセミコロンとカンマで base64 の字の形から外れる
+    if (typeof value.data !== "string" || value.data === "" || !/^[A-Za-z0-9+/]+={0,2}$/.test(value.data)) {
+      return { ok: false, reason: "bad-data" };
+    }
+    const 大きさ = base64Bytes(value.data);
+    if (大きさ > MAX_COVER_BYTES) {
+      return { ok: false, reason: "too-large" };
+    }
+    if (画像の合計 + 大きさ > MAX_IMAGES_TOTAL_BYTES) {
+      return { ok: false, reason: "total-too-large" };
+    }
+    if (!signatureMatches(value.mime, value.data)) {
+      return { ok: false, reason: "mismatch" };
+    }
+    return { ok: true, cover: { mime: value.mime, data: value.data } };
+  }
+
+  /**
+   * 中身の頭の印が mime と合うかを見る。頭の 16 字（12 バイト）だけを読み解く。
+   * atob はブラウザにも Node（16 から）にもあるので、Buffer を使わずに済む
+   */
+  function signatureMatches(mime, data) {
+    const 印 = COVER_SIGNATURES[mime];
+    const 頭の字 = data.slice(0, 16);
+    let 頭;
+    try {
+      頭 = atob(頭の字.slice(0, 頭の字.length - (頭の字.length % 4)));
+    } catch (_e) {
+      return false;
+    }
+    if (頭.length < 印.length) {
+      return false;
+    }
+    return 印.every((b, i) => b === null || 頭.charCodeAt(i) === b);
   }
 
   /** html の中の <img data-ref="…"> の札を、出てきた順に拾う（組み直しの richText.js と同じ読み方） */
@@ -284,6 +389,7 @@
     MAX_IMAGES,
     MAX_IMAGE_BYTES,
     MAX_IMAGES_TOTAL_BYTES,
+    MAX_COVER_BYTES,
     parseEnvelope,
   };
 
