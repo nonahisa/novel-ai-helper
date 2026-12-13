@@ -1,0 +1,233 @@
+"use strict";
+
+/**
+ * note の記事のバックアップの封筒 `novelai-note-backup`（1.4.0。ヘルパー → 受け手、クリップボード）。
+ *
+ * 作者の直の一言（2026-12-13）「私が開いた画面で押したときだけ既存の記事とマガジンの一覧を読む」。
+ * 設計書2章の4（ページから集めない）を note についてだけ引き直したもの。**作者が開いた1画面だけ**を、押したときに1回読む。
+ * ヘルパーは自分でページを開いて回らない（note.com の robots.txt はマガジンの一覧と API を機械に断っている。2026-12-13 に読んだ）。
+ * 作者の答え（同じ日）「一覧では公開中だけ渡す」——下書きの記事の番号は一覧の画面に出ていないため。
+ *
+ * 封筒の形は統合と決めた（docs/実装の残り.md。統合の返事 2026-12-13 の6つを含む）：
+ * - 共通：`"novelai-note-backup": 1`・`kind`・`readAt`（読んだ時刻）・`account`（note のアカウント名。読めれば）
+ * - `article`：`id`（n…）・`title`・`html`（貼り込みと同じタグだけに組み直したもの）・`images`（`[{ref, url}]`。アドレスだけ）・`cover`（アドレス）
+ * - `list`：`articles`（`[{id, title, date?}]`。公開中だけ）・`page`
+ * - `magazines`：`magazines`（`[{id, title, count?}]`）
+ * - `magazine`：`id`（m…）・`title`・`total`（画面の「N件」）・`articles`（`[{id, title, own, account?}]`）・`page`
+ * 読めなかった欄は 0 や空にせず欄ごと入れない。上限は `novelai-post` とそろえ、超えたら渡さない（クリップボードに置かない）。
+ * 画像は中身を持たない（ヘルパーは通信しないので取りに行けない。取りに行くかは受け手が決める）。
+ *
+ * このファイルは判定と組み立てだけ（chrome の API にもページにも触らない）。
+ */
+(function (global) {
+  const BACKUP_VERSION = 1;
+  const MAX_HTML_LENGTH = 2000000;
+  const MAX_IMAGES = 20;
+  const MAX_TITLE_LENGTH = 1000;
+  const MAX_ITEMS = 2000;
+  const MAX_DATE_LENGTH = 40;
+
+  const 記事の番号 = /^n[0-9a-z]{6,24}$/;
+  const マガジンの番号 = /^m[0-9a-z]{6,24}$/;
+  const アカウント名 = /^[A-Za-z0-9_]{1,40}$/;
+
+  /**
+   * アドレスだけで、どの画面かを決める。読む画面でなければ null。
+   * - `https://note.com/notes` … 自分の記事の一覧
+   * - `https://note.com/<アカウント名>/magazines` … マガジンの一覧
+   * - `https://note.com/<アカウント名>/m/<m…>` … マガジン
+   * - `https://editor.note.com/notes/<n…>/edit/` … 記事の編集画面
+   */
+  function classifyNotePage(url) {
+    let u;
+    try {
+      u = new URL(url);
+    } catch (_e) {
+      return null;
+    }
+    if (u.protocol !== "https:") {
+      return null;
+    }
+    const path = u.pathname.replace(/\/+$/, "");
+    if (u.hostname === "note.com") {
+      if (path === "/notes") {
+        return { kind: "list" };
+      }
+      let m = /^\/([A-Za-z0-9_]{1,40})\/magazines$/.exec(path);
+      if (m) {
+        return { kind: "magazines", account: m[1] };
+      }
+      m = /^\/([A-Za-z0-9_]{1,40})\/m\/(m[0-9a-z]{6,24})$/.exec(path);
+      if (m) {
+        return { kind: "magazine", account: m[1], id: m[2] };
+      }
+      return null;
+    }
+    if (u.hostname === "editor.note.com") {
+      const m = /^\/notes\/(n[0-9a-z]{6,24})\/edit$/.exec(path);
+      return m ? { kind: "article", id: m[1] } : null;
+    }
+    return null;
+  }
+
+  function 字(value, 上限) {
+    if (typeof value !== "string") {
+      return "";
+    }
+    return value.trim().slice(0, 上限);
+  }
+
+  function httpsだけ(value) {
+    return typeof value === "string" && /^https:\/\/[^\s"<>]+$/.test(value) && value.length <= 2000 ? value : undefined;
+  }
+
+  function 正の整数(value) {
+    return Number.isInteger(value) && value > 0 && value < 1000000 ? value : undefined;
+  }
+
+  /** 記事の並びを整える（番号の形が違うものは外す。題は1000字まで） */
+  function 記事の並び(list, 本人) {
+    if (!Array.isArray(list)) {
+      return [];
+    }
+    const 出す = [];
+    for (const a of list.slice(0, MAX_ITEMS)) {
+      if (!a || typeof a !== "object" || typeof a.id !== "string" || !記事の番号.test(a.id)) {
+        continue;
+      }
+      const 行 = { id: a.id, title: 字(a.title, MAX_TITLE_LENGTH) };
+      if (本人 !== undefined) {
+        // マガジン：本人の記事か。記事のアドレスのアカウント名と、マガジンのアカウント名を比べる
+        const 持ち主 = typeof a.account === "string" && アカウント名.test(a.account) ? a.account : undefined;
+        // マガジンのアカウント名が読めなければ（本人＝null）、本人の記事かは言わず、記事のアカウント名だけ添える
+        if (持ち主 !== undefined && 本人 !== null) {
+          行.own = 持ち主 === 本人;
+          if (!行.own) {
+            行.account = 持ち主;
+          }
+        } else if (持ち主 !== undefined) {
+          行.account = 持ち主;
+        }
+      } else {
+        const 日 = 字(a.date, MAX_DATE_LENGTH);
+        if (日 !== "") {
+          行.date = 日;
+        }
+      }
+      出す.push(行);
+    }
+    return 出す;
+  }
+
+  /**
+   * 封筒を組み立てる。通れば {ok:true, envelope}、通らなければ {ok:false, reason}。
+   * reason：bad-kind・bad-id・empty（渡すものが無い）・too-large（本文が200万字を超える）・too-many-images（画像が20件を超える）
+   */
+  function makeBackupEnvelope(kind, data, readAt) {
+    const d = data && typeof data === "object" ? data : {};
+    if (!["article", "list", "magazines", "magazine"].includes(kind)) {
+      return { ok: false, reason: "bad-kind" };
+    }
+    const envelope = { "novelai-note-backup": BACKUP_VERSION, kind, readAt: String(readAt) };
+    const account = typeof d.account === "string" && アカウント名.test(d.account) ? d.account : undefined;
+    if (account !== undefined) {
+      envelope.account = account;
+    }
+
+    if (kind === "article") {
+      if (typeof d.id !== "string" || !記事の番号.test(d.id)) {
+        return { ok: false, reason: "bad-id" };
+      }
+      if (typeof d.html !== "string" || d.html.trim() === "") {
+        return { ok: false, reason: "empty" };
+      }
+      if (d.html.length > MAX_HTML_LENGTH) {
+        return { ok: false, reason: "too-large" };
+      }
+      const images = Array.isArray(d.images)
+        ? d.images
+            .filter((i) => i && typeof i.ref === "string" && i.ref !== "" && httpsだけ(i.url))
+            .map((i) => ({ ref: i.ref.slice(0, 20), url: i.url }))
+        : [];
+      if (images.length > MAX_IMAGES) {
+        return { ok: false, reason: "too-many-images" };
+      }
+      envelope.id = d.id;
+      envelope.title = 字(d.title, MAX_TITLE_LENGTH);
+      envelope.html = d.html;
+      if (images.length > 0) {
+        envelope.images = images;
+      }
+      const cover = httpsだけ(d.cover);
+      if (cover !== undefined) {
+        envelope.cover = cover;
+      }
+      return { ok: true, envelope };
+    }
+
+    if (kind === "magazines") {
+      const magazines = (Array.isArray(d.magazines) ? d.magazines.slice(0, MAX_ITEMS) : [])
+        .filter((m) => m && typeof m.id === "string" && マガジンの番号.test(m.id))
+        .map((m) => {
+          const 行 = { id: m.id, title: 字(m.title, MAX_TITLE_LENGTH) };
+          const 数 = 正の整数(m.count);
+          if (数 !== undefined) {
+            行.count = 数;
+          }
+          return 行;
+        });
+      if (magazines.length === 0) {
+        return { ok: false, reason: "empty" };
+      }
+      envelope.magazines = magazines;
+      return { ok: true, envelope };
+    }
+
+    if (kind === "magazine") {
+      if (typeof d.id !== "string" || !マガジンの番号.test(d.id)) {
+        return { ok: false, reason: "bad-id" };
+      }
+      const articles = 記事の並び(d.articles, account === undefined ? null : account);
+      if (articles.length === 0) {
+        return { ok: false, reason: "empty" };
+      }
+      envelope.id = d.id;
+      envelope.title = 字(d.title, MAX_TITLE_LENGTH);
+      const 全部 = 正の整数(d.total);
+      if (全部 !== undefined) {
+        envelope.total = 全部;
+      }
+      const page = 正の整数(d.page);
+      if (page !== undefined) {
+        envelope.page = page;
+      }
+      envelope.articles = articles;
+      return { ok: true, envelope };
+    }
+
+    // list
+    const articles = 記事の並び(d.articles);
+    if (articles.length === 0) {
+      return { ok: false, reason: "empty" };
+    }
+    const page = 正の整数(d.page);
+    if (page !== undefined) {
+      envelope.page = page;
+    }
+    envelope.articles = articles;
+    return { ok: true, envelope };
+  }
+
+  const api = {
+    BACKUP_VERSION,
+    MAX_HTML_LENGTH,
+    MAX_IMAGES,
+    classifyNotePage,
+    makeBackupEnvelope,
+  };
+
+  if (typeof module !== "undefined" && typeof module.exports !== "undefined") {
+    module.exports = api;
+  }
+  global.NPHNoteBackup = api;
+})(typeof globalThis !== "undefined" ? globalThis : this);
