@@ -1,0 +1,165 @@
+"use strict";
+
+/**
+ * note の画面から、バックアップの材料を読む係（1.4.0）。
+ *
+ * 作者の直の一言（2026-12-13）「私が開いた画面で押したときだけ既存の記事とマガジンの一覧を読む」。
+ * 設計書2章の4（ページから集めない）を note についてだけ引き直したもの。**作者がアイコンを押したとき、裏方から頼まれて1回だけ**、
+ * 開いている1画面だけを読む。ページを開かない・送らない・書き換えない・押さない・見張らない（下まで送ることもしない）。
+ * 読む画面は4つだけ（common/noteBackup.js の classifyNotePage）：自分の記事の一覧・マガジンの一覧・マガジン・記事の編集画面。
+ * 形は 2026-12-13 に作者の Chrome で読んだもの（docs/実装の残り.md の「本物の画面の形」）。
+ *
+ * 返すのは材料（封筒にするのは裏方が common/noteBackup.js の makeBackupEnvelope で）。読めなければ {ok:false, reason}。
+ */
+(function (global) {
+  const Backup = global.NPHNoteBackup;
+
+  const 記事のアドレス = /^https:\/\/note\.com\/([A-Za-z0-9_]{1,40})\/n\/(n[0-9a-z]{6,24})(?:\?magazine_key=(m[0-9a-z]{6,24}))?$/;
+  const マガジンのアドレス = /^https:\/\/note\.com\/([A-Za-z0-9_]{1,40})\/m\/(m[0-9a-z]{6,24})$/;
+  const 日時 = /\d{4}年\d{1,2}月\d{1,2}日\s*\d{1,2}:\d{2}/;
+
+  function 字(el) {
+    return el ? String(el.textContent || "").replace(/\s+/g, " ").trim() : "";
+  }
+
+  /** a の行き先（絶対の形だけ） */
+  function 行き先(a) {
+    return String(a.getAttribute("href") || "");
+  }
+
+  /** 件数「50件」を数に。読めなければ undefined */
+  function 件数(text) {
+    const m = /(\d{1,6})\s*件/.exec(text);
+    return m ? Number(m[1]) : undefined;
+  }
+
+  /** 自分の記事の一覧：公開中の記事だけ（下書きは画面に番号が無い。作者の答え「一覧では公開中だけ渡す」） */
+  function 記事の一覧() {
+    const articles = [];
+    const 見た = new Set();
+    let account;
+    for (const li of Array.from(document.querySelectorAll("li"))) {
+      const a = Array.from(li.querySelectorAll("a[href]")).find((x) => 記事のアドレス.test(行き先(x)));
+      if (!a || !字(li).includes("公開中")) {
+        continue;
+      }
+      const m = 記事のアドレス.exec(行き先(a));
+      if (見た.has(m[2])) {
+        continue;
+      }
+      見た.add(m[2]);
+      account = account || m[1];
+      const 行 = { id: m[2], title: 字(li.querySelector("h3")) };
+      const 日 = 日時.exec(字(li));
+      if (日) {
+        行.date = 日[0];
+      }
+      articles.push(行);
+    }
+    const data = { articles };
+    if (account) {
+      data.account = account;
+    }
+    return { ok: true, kind: "list", data };
+  }
+
+  /** a から上へ、ほかの記事・マガジンのリンクを含まない範囲で、いちばん大きい入れ物 */
+  function 入れ物(a, 合う) {
+    let c = a.parentElement;
+    while (c && c.parentElement) {
+      const 中 = Array.from(c.parentElement.querySelectorAll("a[href]")).filter((x) => 合う.test(行き先(x)) && 行き先(x) !== 行き先(a));
+      if (中.length > 0) {
+        break;
+      }
+      c = c.parentElement;
+    }
+    return c;
+  }
+
+  function マガジンの一覧(account) {
+    const magazines = [];
+    const 見た = new Set();
+    for (const a of Array.from(document.querySelectorAll("a[href]"))) {
+      const m = マガジンのアドレス.exec(行き先(a));
+      if (!m || m[1] !== account || 見た.has(m[2])) {
+        continue;
+      }
+      見た.add(m[2]);
+      const c = 入れ物(a, マガジンのアドレス);
+      const 行 = { id: m[2], title: 字(c && c.querySelector("h2, h3")) };
+      const 数 = 件数(字(c));
+      if (数 !== undefined) {
+        行.count = 数;
+      }
+      magazines.push(行);
+    }
+    return { ok: true, kind: "magazines", data: { account, magazines } };
+  }
+
+  function マガジン(account, id) {
+    const articles = [];
+    const 見た = new Set();
+    for (const a of Array.from(document.querySelectorAll("a[href]"))) {
+      const m = 記事のアドレス.exec(行き先(a));
+      if (!m || (m[3] !== undefined && m[3] !== id) || 見た.has(m[2])) {
+        continue;
+      }
+      見た.add(m[2]);
+      const c = 入れ物(a, 記事のアドレス);
+      articles.push({ id: m[2], title: 字(c && c.querySelector("h3")), account: m[1] });
+    }
+    const data = { account, id, title: 字(document.querySelector("h1")) };
+    const 全部 = 件数(字(document.querySelector("main") || document));
+    if (全部 !== undefined) {
+      data.total = 全部;
+    }
+    data.articles = articles;
+    // 後から読み込まれる分がまだ並んでいなければ、作者に下まで送ってもらう（自分では送らない）
+    const partial = 全部 !== undefined && articles.length < 全部;
+    return { ok: true, kind: "magazine", data, partial };
+  }
+
+  function 記事(id) {
+    const 本文 = document.querySelector("div.ProseMirror");
+    if (!本文) {
+      return { ok: false, reason: "not-found" };
+    }
+    const 題 = document.querySelector('textarea[placeholder="記事タイトル"]');
+    const { html, images } = Backup.articleHtmlFromEditor(String(本文.innerHTML || ""));
+    const data = { id, title: 題 ? String(題.value || "") : "", html, images };
+    const 扉絵 = document.querySelector('img[alt="eyecatch"]');
+    const src = 扉絵 ? String(扉絵.getAttribute("src") || "") : "";
+    if (/^https:\/\//.test(src)) {
+      data.cover = src;
+    }
+    return { ok: true, kind: "article", data };
+  }
+
+  /** 開いている画面を読む。読む画面でなければ {ok:false, reason:"not-note-page"} */
+  function readNotePage(url) {
+    const 画面 = Backup.classifyNotePage(url);
+    if (!画面) {
+      return { ok: false, reason: "not-note-page" };
+    }
+    try {
+      if (画面.kind === "list") {
+        return 記事の一覧();
+      }
+      if (画面.kind === "magazines") {
+        return マガジンの一覧(画面.account);
+      }
+      if (画面.kind === "magazine") {
+        return マガジン(画面.account, 画面.id);
+      }
+      return 記事(画面.id);
+    } catch (_e) {
+      return { ok: false, reason: "not-found" };
+    }
+  }
+
+  const api = { readNotePage };
+  if (typeof module !== "undefined" && typeof module.exports !== "undefined") {
+    module.exports = api;
+  }
+  global.NPHNoteBackupRead = api;
+})(typeof globalThis !== "undefined" ? globalThis : this);

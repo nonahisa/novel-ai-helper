@@ -1,0 +1,192 @@
+import { describe, it, expect } from "vitest";
+import { readFileSync } from "node:fs";
+import { join, dirname } from "node:path";
+import { fileURLToPath } from "node:url";
+import vm from "node:vm";
+
+/**
+ * note の画面から、バックアップの材料を読む係（content/noteBackupRead.js。1.4.0）。
+ * 作者の直の一言（2026-12-13）「私が開いた画面で押したときだけ既存の記事とマガジンの一覧を読む」。
+ * 偽のページは、2026-12-13 に作者の Chrome で読んだ形だけを真似る（docs/実装の残り.md の「本物の画面の形」）。
+ */
+const ルート = join(dirname(fileURLToPath(import.meta.url)), "..");
+
+function 要素(tag, attrs = {}, 子 = [], 字 = "") {
+  const el = {
+    tagName: tag.toUpperCase(),
+    children: 子,
+    parentElement: null,
+    value: attrs.value || "",
+    innerHTML: attrs.innerHTML || "",
+    getAttribute: (n) => (Object.prototype.hasOwnProperty.call(attrs, n) ? String(attrs[n]) : null),
+    get textContent() {
+      return 字 + 子.map((c) => c.textContent).join(" ");
+    },
+    querySelectorAll(sel) {
+      const 結果 = [];
+      const 合う = (c) =>
+        sel.split(",").some((s) => {
+          s = s.trim();
+          const m = /^([a-z0-9]+)?(?:\[([a-z-]+)(?:="([^"]*)")?\])?(?:\.([\w-]+))?$/.exec(s);
+          if (!m) return false;
+          if (m[1] && c.tagName !== m[1].toUpperCase()) return false;
+          if (m[2] && (c.getAttribute(m[2]) === null || (m[3] !== undefined && c.getAttribute(m[2]) !== m[3]))) return false;
+          if (m[4] && !String(c.getAttribute("class") || "").split(" ").includes(m[4])) return false;
+          return true;
+        });
+      const 潜る = (p) => {
+        for (const c of p.children) {
+          if (合う(c)) 結果.push(c);
+          潜る(c);
+        }
+      };
+      潜る(el);
+      return 結果;
+    },
+    querySelector(sel) {
+      return el.querySelectorAll(sel)[0] || null;
+    },
+  };
+  for (const c of 子) c.parentElement = el;
+  return el;
+}
+
+function 読む(ページ, url) {
+  const 場 = { console, URL, document: ページ, location: new URL(url) };
+  場.globalThis = 場;
+  vm.createContext(場);
+  for (const f of ["common/richText.js", "common/noteBackup.js", "content/noteBackupRead.js"]) {
+    vm.runInContext(readFileSync(join(ルート, f), "utf8"), 場, { filename: f });
+  }
+  return 場.NPHNoteBackupRead.readNotePage(url);
+}
+
+const 記事の行 = (id, 題, 状態, 日, 公開 = true) =>
+  要素("li", {}, [
+    要素("div", {}, [
+      ...(公開 ? [要素("a", { href: `https://note.com/project_hisa/n/${id}` })] : []),
+      要素("div", {}, [要素("h3", {}, [], 題), 要素("div", {}, [要素("span", {}, [], 状態), 要素("span", {}, [], 日)])]),
+    ]),
+  ]);
+
+describe("自分の記事の一覧（https://note.com/notes）", () => {
+  it("公開中の記事だけ、番号・題・日時を読む（下書きは番号が無いので渡さない。作者の答え）", () => {
+    const ページ = 要素("html", {}, [
+      要素("main", {}, [
+        要素("h2", {}, [], "記事一覧"),
+        要素("ul", {}, [
+          記事の行("ncfafbcdfc19e", "【試し】下書き", "下書き", "2026年12月12日 17:17", false),
+          記事の行("n1f45b71f797f", "サポートAI常駐型ディスコード始めました", "公開中", "2026年11月28日 16:16"),
+        ]),
+      ]),
+    ]);
+    const r = 読む(ページ, "https://note.com/notes");
+    expect(r).toEqual({
+      ok: true,
+      kind: "list",
+      data: {
+        account: "project_hisa",
+        articles: [{ id: "n1f45b71f797f", title: "サポートAI常駐型ディスコード始めました", date: "2026年11月28日 16:16" }],
+      },
+    });
+  });
+});
+
+describe("マガジンの一覧（https://note.com/<アカウント>/magazines）", () => {
+  it("そのアカウントのマガジンの番号・名前・件数を読む", () => {
+    const ページ = 要素("html", {}, [
+      要素("main", {}, [
+        要素("div", {}, [要素("a", { href: "https://note.com/project_hisa/m/mff7bf9fbbecd" }), 要素("h3", {}, [], "小説論"), 要素("span", {}, [], "50件")]),
+        要素("div", {}, [要素("a", { href: "https://note.com/project_hisa/m/m0051e22cf421" }), 要素("h3", {}, [], "自作小説連動企画")]),
+        要素("div", {}, [要素("a", { href: "https://note.com/someone/m/m111111111111" }), 要素("h3", {}, [], "他人のマガジン")]),
+      ]),
+    ]);
+    const r = 読む(ページ, "https://note.com/project_hisa/magazines");
+    expect(r.data).toEqual({
+      account: "project_hisa",
+      magazines: [
+        { id: "mff7bf9fbbecd", title: "小説論", count: 50 },
+        { id: "m0051e22cf421", title: "自作小説連動企画" },
+      ],
+    });
+  });
+});
+
+describe("マガジン（https://note.com/<アカウント>/m/<番号>）", () => {
+  const マガジン = (記事たち, 件数 = "12件") =>
+    要素("html", {}, [
+      要素("main", {}, [
+        要素("h1", {}, [], "統合小説執筆環境"),
+        要素("span", {}, [], 件数),
+        ...記事たち.map(([持ち主, id, 題]) =>
+          要素("div", {}, [要素("a", { href: `https://note.com/${持ち主}/n/${id}?magazine_key=m600ca8c513a9` }), 要素("h3", {}, [], 題)])
+        ),
+      ]),
+    ]);
+
+  it("名前・件数・記事の並び（持ち主のアカウントつき）を読む", () => {
+    const r = 読む(
+      マガジン([
+        ["project_hisa", "n1f45b71f797f", "自分の記事"],
+        ["someone_else", "n0000aaaa1111", "他人の記事"],
+      ]),
+      "https://note.com/project_hisa/m/m600ca8c513a9"
+    );
+    expect(r.ok).toBe(true);
+    expect(r.data).toEqual({
+      account: "project_hisa",
+      id: "m600ca8c513a9",
+      title: "統合小説執筆環境",
+      total: 12,
+      articles: [
+        { id: "n1f45b71f797f", title: "自分の記事", account: "project_hisa" },
+        { id: "n0000aaaa1111", title: "他人の記事", account: "someone_else" },
+      ],
+    });
+    expect(r.partial).toBe(true); // 12件のうち2件しか並んでいない
+  });
+
+  it("件数と並んだ数が合えば partial にしない", () => {
+    const r = 読む(マガジン([["project_hisa", "n1f45b71f797f", "一つ"]], "1件"), "https://note.com/project_hisa/m/m600ca8c513a9");
+    expect(r.partial).toBe(false);
+  });
+});
+
+describe("記事の編集画面（https://editor.note.com/notes/<番号>/edit/）", () => {
+  it("題・本文（組み直した HTML と画像のアドレス）・扉絵のアドレスを読む", () => {
+    const ページ = 要素("html", {}, [
+      要素("main", {}, [
+        要素("img", { alt: "eyecatch", src: "https://assets.st-note.com/production/uploads/images/9/c.png" }),
+        要素("textarea", { placeholder: "記事タイトル", value: "サポートAI" }),
+        要素("div", {
+          class: "ProseMirror",
+          contenteditable: "true",
+          innerHTML: '<p>本文</p><figure><img src="https://assets.st-note.com/x/a.png"></figure>',
+        }),
+      ]),
+    ]);
+    const r = 読む(ページ, "https://editor.note.com/notes/n1f45b71f797f/edit/");
+    expect(r).toEqual({
+      ok: true,
+      kind: "article",
+      data: {
+        id: "n1f45b71f797f",
+        title: "サポートAI",
+        html: '<p>本文</p><figure><img data-ref="1"></figure>',
+        images: [{ ref: "1", url: "https://assets.st-note.com/x/a.png" }],
+        cover: "https://assets.st-note.com/production/uploads/images/9/c.png",
+      },
+    });
+  });
+
+  it("本文の欄が見つからなければ、読まずに「ページの形が変わった」", () => {
+    const r = 読む(要素("html", {}, [要素("main", {}, [])]), "https://editor.note.com/notes/n1f45b71f797f/edit/");
+    expect(r).toEqual({ ok: false, reason: "not-found" });
+  });
+});
+
+describe("読まない画面", () => {
+  it("決めた4つの画面のほかでは何も読まない", () => {
+    expect(読む(要素("html", {}, []), "https://note.com/project_hisa")).toEqual({ ok: false, reason: "not-note-page" });
+  });
+});

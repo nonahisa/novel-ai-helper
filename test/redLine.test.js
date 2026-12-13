@@ -721,6 +721,23 @@ describe("ページから集めない（6.79.7 の枠に言い直した一線）
     expect(係.中身).toMatch(/const 題の上限 = 200;/);
   });
 
+  it("note のバックアップの係は、読むだけ（書き換え・押す・送る・見張る・ページを開く を持たない。1.4.0）", () => {
+    const 係 = 拡張機能のソース().filter((f) => f.相対 === "content/noteBackupRead.js");
+    expect(係).toHaveLength(1);
+    const 検体 = [
+      [/\.value\s*=(?!=)/, 'input.value = "x";'],
+      [/dispatchEvent/, 'el.dispatchEvent(new Event("change"));'],
+      [/\.click\s*\(/, "a.click();"],
+      [/setAttribute|removeAttribute|appendChild|insertBefore|\.remove\s*\(/, 'el.setAttribute("x", "y");'],
+      [/scrollTo|scrollBy|scrollIntoView/, "window.scrollTo(0, 9999);"],
+      [/location\s*\.\s*(?:href\s*=|assign|replace)|window\s*\.\s*open/, 'location.href = "x";'],
+      [/MutationObserver|setInterval|setTimeout/, "setInterval(f, 100);"],
+      [/chrome\s*\.\s*(?:storage|runtime\s*\.\s*sendMessage)/, "chrome.storage.local.set({});"],
+    ];
+    expect(違反を探す(係, 規則だけ(検体))).toEqual([]);
+    検体で自己検査(検体);
+  });
+
   it("ページの文字を読むのは、読み取り係と貼り込み係だけ", () => {
     /*
       貼り込み係（fill.js）が読むのは「欄が空か」の判定だけで、外へは出さない。
@@ -746,6 +763,11 @@ describe("ページから集めない（6.79.7 の枠に言い直した一線）
       ——読むのはご自分の作品の管理画面（カクヨムの /my/works/作品ID。ログインした本人しか開けない）の、
       **話の題と大見出しの字だけ**。作者が右クリックの項目を押したときに1回だけ読み、クリップボードへ置くだけ
       （溜めない）。数は読まない（下の「章立ての読み取り係は…」が見張る）。
+
+      1.4.0 で5つ目を足した：note のバックアップの読み取り係（content/noteBackupRead.js）。**一線の引き直しとして足した**
+      ——作者の直の一言（2026-12-13）「私が開いた画面で押したときだけ既存の記事とマガジンの一覧を読む」。読むのは note の4つの画面
+      （自分の記事の一覧・マガジンの一覧・マガジン・記事の編集画面。common/noteBackup.js の classifyNotePage）の1画面だけで、
+      作者が押したときに1回だけ読み、クリップボードへ置くだけ（溜めない）。下の「note のバックアップの係は…」が見張る。
     */
     const 読み取りの形 = /\.(?:textContent|innerText)(?!\s*=[^=])/;
     const 検体 = [[読み取りの形, 'const t = el.textContent;']];
@@ -756,6 +778,7 @@ describe("ページから集めない（6.79.7 の枠に言い直した一線）
           "content/fill.js",
           "content/contestRead.js",
           "content/chapterRead.js",
+          "content/noteBackupRead.js",
         ]),
         規則だけ(検体)
       )
