@@ -190,6 +190,32 @@ describe("記事の公開画面（https://note.com/<アカウント>/n/<番号>�
   });
 });
 
+describe("裏方からの頼みの受け口", () => {
+  it("2度入れても受け口は1つ。read-note-backup の頼みにだけ、いまの画面を読んで返す", () => {
+    let 受け口 = [];
+    const 場 = {
+      console,
+      URL,
+      location: new URL("https://note.com/project_hisa/magazines"),
+      document: 要素("html", {}, [要素("main", {}, [要素("div", {}, [要素("a", { href: "https://note.com/project_hisa/m/mff7bf9fbbecd" }), 要素("h3", {}, [], "小説論")])])]),
+      chrome: { runtime: { onMessage: { addListener: (f) => 受け口.push(f) } } },
+    };
+    場.globalThis = 場;
+    vm.createContext(場);
+    for (let i = 0; i < 2; i++) {
+      for (const f of ["common/richText.js", "common/noteBackup.js", "content/noteBackupRead.js"]) {
+        vm.runInContext(readFileSync(join(ルート, f), "utf8"), 場, { filename: f });
+      }
+    }
+    expect(受け口).toHaveLength(1);
+    const 返事 = [];
+    受け口[0]({ type: "other" }, {}, (r) => 返事.push(r));
+    受け口[0]({ type: "read-note-backup" }, {}, (r) => 返事.push(r));
+    expect(返事).toHaveLength(1);
+    expect(返事[0].data.magazines).toEqual([{ id: "mff7bf9fbbecd", title: "小説論" }]);
+  });
+});
+
 describe("読まない画面", () => {
   it("決めた4つの画面のほかでは何も読まない", () => {
     expect(読む(要素("html", {}, []), "https://note.com/project_hisa")).toEqual({ ok: false, reason: "not-note-page" });

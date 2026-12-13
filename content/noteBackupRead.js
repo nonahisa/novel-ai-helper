@@ -169,5 +169,18 @@
   if (typeof module !== "undefined" && typeof module.exports !== "undefined") {
     module.exports = api;
   }
+  // 押すたびに裏方がこのファイルを入れ直す（押したときだけ入る形）。受け口は1つだけ（fill.js と同じ考え）
+  const すでに = global.NPHNoteBackupRead && global.NPHNoteBackupRead.受け口あり === true;
+  api.受け口あり = true;
   global.NPHNoteBackupRead = api;
+  if (!すでに && typeof chrome !== "undefined" && chrome.runtime && chrome.runtime.onMessage) {
+    // 裏方から頼まれたときだけ、いま開いている1画面を読んで返す（公募の係 contestRead.js と同じ形）
+    chrome.runtime.onMessage.addListener((request, _sender, sendResponse) => {
+      if (!request || request.type !== "read-note-backup") {
+        return false;
+      }
+      sendResponse(readNotePage(location.href));
+      return false;
+    });
+  }
 })(typeof globalThis !== "undefined" ? globalThis : this);
