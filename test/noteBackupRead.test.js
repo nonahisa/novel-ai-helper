@@ -152,35 +152,40 @@ describe("マガジン（https://note.com/<アカウント>/m/<番号>）", () =
   });
 });
 
-describe("記事の編集画面（https://editor.note.com/notes/<番号>/edit/）", () => {
-  it("題・本文（組み直した HTML と画像のアドレス）・扉絵のアドレスを読む", () => {
+describe("記事の公開画面（https://note.com/<アカウント>/n/<番号>）", () => {
+  // 作者の答え（2026-12-13）「公開画面で押したときだけ、登録したアカウントの記事を読む」。形は同じ日に作者の Chrome で読んだ：
+  // 題は h1・本文は div[data-name="body"]・公開日時は time[datetime]・扉絵は img[alt="見出し画像"]（書き手のアイコンも assets の画像なので alt で分ける）
+  it("題・本文（組み直した HTML と画像のアドレス）・扉絵・公開日時を読む", () => {
     const ページ = 要素("html", {}, [
       要素("main", {}, [
-        要素("img", { alt: "eyecatch", src: "https://assets.st-note.com/production/uploads/images/9/c.png" }),
-        要素("textarea", { placeholder: "記事タイトル", value: "サポートAI" }),
+        要素("img", { alt: "hisa", src: "https://assets.st-note.com/production/uploads/images/1/icon.png" }),
+        要素("img", { alt: "見出し画像", src: "https://assets.st-note.com/production/uploads/images/9/c.png" }),
+        要素("h1", {}, [], "サポートAI"),
+        要素("time", { datetime: "2026-11-28T16:16:35.000+09:00" }, [], "2026年11月28日 16:16"),
         要素("div", {
-          class: "ProseMirror",
-          contenteditable: "true",
-          innerHTML: '<p>本文</p><figure><img src="https://assets.st-note.com/x/a.png"></figure>',
+          "data-name": "body",
+          innerHTML: '<p>本文</p><figure><img src="https://assets.st-note.com/x/a.png" loading="lazy"></figure>',
         }),
       ]),
     ]);
-    const r = 読む(ページ, "https://editor.note.com/notes/n1f45b71f797f/edit/");
+    const r = 読む(ページ, "https://note.com/project_hisa/n/n1f45b71f797f");
     expect(r).toEqual({
       ok: true,
       kind: "article",
       data: {
+        account: "project_hisa",
         id: "n1f45b71f797f",
         title: "サポートAI",
         html: '<p>本文</p><figure><img data-ref="1"></figure>',
         images: [{ ref: "1", url: "https://assets.st-note.com/x/a.png" }],
         cover: "https://assets.st-note.com/production/uploads/images/9/c.png",
+        date: "2026-11-28T16:16:35.000+09:00",
       },
     });
   });
 
-  it("本文の欄が見つからなければ、読まずに「ページの形が変わった」", () => {
-    const r = 読む(要素("html", {}, [要素("main", {}, [])]), "https://editor.note.com/notes/n1f45b71f797f/edit/");
+  it("本文が見つからなければ、読まずに「ページの形が変わった」", () => {
+    const r = 読む(要素("html", {}, [要素("main", {}, [要素("h1", {}, [], "題")])]), "https://note.com/project_hisa/n/n1f45b71f797f");
     expect(r).toEqual({ ok: false, reason: "not-found" });
   });
 });

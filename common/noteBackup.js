@@ -61,11 +61,13 @@
       if (m) {
         return { kind: "magazine", account: m[1], id: m[2] };
       }
+      // 記事は公開画面で読む（作者の答え 2026-12-13「公開画面で押したときだけ、登録したアカウントの記事を読む」）。
+      // 編集画面（editor.note.com）は今までどおり貼り込みだけ
+      m = /^\/([A-Za-z0-9_]{1,40})\/n\/(n[0-9a-z]{6,24})$/.exec(path);
+      if (m) {
+        return { kind: "article", account: m[1], id: m[2] };
+      }
       return null;
-    }
-    if (u.hostname === "editor.note.com") {
-      const m = /^\/notes\/(n[0-9a-z]{6,24})\/edit$/.exec(path);
-      return m ? { kind: "article", id: m[1] } : null;
     }
     return null;
   }
@@ -161,6 +163,10 @@
       const cover = httpsだけ(d.cover);
       if (cover !== undefined) {
         envelope.cover = cover;
+      }
+      // 公開日時（公開画面の time の datetime）。形が合うものだけ
+      if (typeof d.date === "string" && /^\d{4}-\d{2}-\d{2}T[0-9:.+\-Z]{5,30}$/.test(d.date)) {
+        envelope.date = d.date;
       }
       return { ok: true, envelope };
     }

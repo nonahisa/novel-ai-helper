@@ -23,7 +23,9 @@ describe("どの画面か（アドレスだけで決める）", () => {
       account: "project_hisa",
       id: "m600ca8c513a9",
     });
-    expect(B.classifyNotePage("https://editor.note.com/notes/n1f45b71f797f/edit/")).toEqual({ kind: "article", id: "n1f45b71f797f" });
+    expect(B.classifyNotePage("https://note.com/project_hisa/n/n1f45b71f797f")).toEqual({ kind: "article", account: "project_hisa", id: "n1f45b71f797f" });
+    // 記事は公開画面で読む（作者の答え 2026-12-13「公開画面で押したときだけ、登録したアカウントの記事を読む」）。編集画面は貼り込みだけ
+    expect(B.classifyNotePage("https://editor.note.com/notes/n1f45b71f797f/edit/")).toBeNull();
   });
 
   it("ほかの画面・ほかのサイト・形の違うアドレスでは何もしない", () => {
@@ -32,7 +34,7 @@ describe("どの画面か（アドレスだけで決める）", () => {
       "https://note.com/notes/new",
       "https://note.com/notes/rated",
       "https://note.com/project_hisa",
-      "https://note.com/project_hisa/n/n1f45b71f797f",
+      "https://note.com/project_hisa/n/n1f45b71f797f/comments",
       "https://editor.note.com/new",
       "http://note.com/notes",
       "https://example.com/notes",
@@ -70,6 +72,12 @@ describe("封筒を組み立てる", () => {
         cover: "https://assets.st-note.com/production/uploads/images/2/b.png",
       },
     });
+  });
+
+  it("記事の公開日時（time の datetime）は形が合えば添える", () => {
+    const 基 = { id: "n1f45b71f797f", title: "題", html: "<p>x</p>" };
+    expect(B.makeBackupEnvelope("article", { ...基, date: "2026-11-28T16:16:35.000+09:00" }, 時刻).envelope.date).toBe("2026-11-28T16:16:35.000+09:00");
+    expect(B.makeBackupEnvelope("article", { ...基, date: "<script>" }, 時刻).envelope).not.toHaveProperty("date");
   });
 
   it("読めなかった欄は 0 や空にせず欄ごと入れない（扉絵・画像・アカウント）", () => {

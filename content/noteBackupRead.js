@@ -119,18 +119,26 @@
     return { ok: true, kind: "magazine", data, partial };
   }
 
-  function 記事(id) {
-    const 本文 = document.querySelector("div.ProseMirror");
+  /**
+   * 記事の公開画面（作者の答え 2026-12-13「公開画面で押したときだけ、登録したアカウントの記事を読む」。登録の照らしは裏方）。
+   * 2026-12-13 作者の Chrome で読んだ形：題は h1・本文は div[data-name="body"]・公開日時は time[datetime]・
+   * 扉絵は img[alt="見出し画像"]（書き手のアイコンも assets の画像なので alt で分ける）
+   */
+  function 記事(account, id) {
+    const 本文 = document.querySelector('div[data-name="body"]');
     if (!本文) {
       return { ok: false, reason: "not-found" };
     }
-    const 題 = document.querySelector('textarea[placeholder="記事タイトル"]');
     const { html, images } = Backup.articleHtmlFromEditor(String(本文.innerHTML || ""));
-    const data = { id, title: 題 ? String(題.value || "") : "", html, images };
-    const 扉絵 = document.querySelector('img[alt="eyecatch"]');
+    const data = { account, id, title: 字(document.querySelector("h1")), html, images };
+    const 扉絵 = document.querySelector('img[alt="見出し画像"]');
     const src = 扉絵 ? String(扉絵.getAttribute("src") || "") : "";
     if (/^https:\/\//.test(src)) {
       data.cover = src;
+    }
+    const 時 = document.querySelector("time[datetime]");
+    if (時) {
+      data.date = String(時.getAttribute("datetime") || "");
     }
     return { ok: true, kind: "article", data };
   }
@@ -151,7 +159,7 @@
       if (画面.kind === "magazine") {
         return マガジン(画面.account, 画面.id);
       }
-      return 記事(画面.id);
+      return 記事(画面.account, 画面.id);
     } catch (_e) {
       return { ok: false, reason: "not-found" };
     }
