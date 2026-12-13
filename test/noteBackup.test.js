@@ -147,6 +147,27 @@ describe("封筒を組み立てる", () => {
   });
 });
 
+describe("記事の編集画面の本文を、貼り込みと同じタグの HTML と画像のアドレスにする", () => {
+  // ProseMirror の中身に近い形（2026-12-13 作者の Chrome で、本文の画像3枚・見出し・段落があるのを見た）
+  const 本文 =
+    '<h2 name="a1" id="a1">見出し</h2><p name="p1" id="p1">前の<b>段落</b></p>' +
+    '<figure name="f1" contenteditable="false"><img src="https://assets.st-note.com/production/uploads/images/1/a.png?width=800" alt="" width="620"><figcaption></figcaption></figure>' +
+    '<p name="p2">間の段落</p><figure><img src="blob:https://editor.note.com/x"></figure>' +
+    '<p>後ろ<script>alert(1)</script></p>';
+
+  it("決めたタグだけに組み直し、画像は札（data-ref）とアドレスの組にする。https でない画像は捨てる", () => {
+    const r = B.articleHtmlFromEditor(本文);
+    expect(r.images).toEqual([{ ref: "1", url: "https://assets.st-note.com/production/uploads/images/1/a.png?width=800" }]);
+    expect(r.html).toBe(
+      '<h2>見出し</h2><p>前の<strong>段落</strong></p><figure><img data-ref="1"><figcaption></figcaption></figure><p>間の段落</p><figure></figure><p>後ろ</p>'
+    );
+  });
+
+  it("字の実体参照は崩さない（& < > はそのまま字として残る）", () => {
+    expect(B.articleHtmlFromEditor("<p>A &amp; B &lt;c&gt;</p>").html).toBe("<p>A &amp; B &lt;c&gt;</p>");
+  });
+});
+
 describe("崩れと上限", () => {
   it("番号の形が違う記事は並びから外し、1つも残らなければ渡さない", () => {
     const r = B.makeBackupEnvelope("list", { articles: [{ id: "x", title: "崩れ" }, { id: "n1f45b71f797f", title: "正" }] }, 時刻);

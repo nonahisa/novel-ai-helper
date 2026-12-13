@@ -218,7 +218,51 @@
     return { ok: true, envelope };
   }
 
+  /** 書式の部品（common/richText.js。貼り込みと同じタグだけに組み直す） */
+  function 書式の部品() {
+    if (global.NPHRichText) {
+      return global.NPHRichText;
+    }
+    if (typeof require === "function") {
+      return require("./richText.js");
+    }
+    return null;
+  }
+
+  /** 画像の位置の目印（私用の字。組み直しで字として素通りし、最後に <img data-ref> に戻す） */
+  const 目印の頭 = "";
+  const 目印の尻 = "";
+
+  /**
+   * 記事の編集画面の本文（ProseMirror の中身の HTML。読むだけ）を、貼り込みと同じタグだけの HTML と、画像のアドレスの組にする。
+   * 画像は `<img data-ref="N">` に置き換え、アドレスは images へ。https でない画像（上げる途中の blob: など）は捨てる。
+   * 文字列だけで組み直す（DOM を使わない。ページへ何も差し込まない）。
+   * @returns {{html:string, images:Array<{ref:string,url:string}>}}
+   */
+  function articleHtmlFromEditor(rawHtml) {
+    const images = [];
+    const 印つき = String(rawHtml).replace(/<img\b[^>]*>/gi, (tag) => {
+      const m = /\ssrc\s*=\s*("([^"]*)"|'([^']*)')/i.exec(tag);
+      const url = m ? (m[2] !== undefined ? m[2] : m[3]).replace(/&amp;/g, "&") : "";
+      if (!httpsだけ(url)) {
+        return "";
+      }
+      const ref = String(images.length + 1);
+      images.push({ ref, url });
+      return `${目印の頭}${ref}${目印の尻}`;
+    });
+    const RichText = 書式の部品();
+    const { segments } = RichText.sanitizeToSegments(印つき);
+    const html = segments
+      .filter((s) => s.kind === "html")
+      .map((s) => s.html)
+      .join("")
+      .replace(new RegExp(`${目印の頭}(\\d+)${目印の尻}`, "g"), '<img data-ref="$1">');
+    return { html, images };
+  }
+
   const api = {
+    articleHtmlFromEditor,
     BACKUP_VERSION,
     MAX_HTML_LENGTH,
     MAX_IMAGES,
