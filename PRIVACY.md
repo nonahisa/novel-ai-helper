@@ -3,12 +3,12 @@
 この文書は、Chrome 拡張機能「統合小説執筆環境ヘルパー」（以下「この拡張」）が扱う情報について説明します。
 
 - 対象の版：0.14.0 以降
-- 最終更新：2026-11-30（1.1.4：「覚えた作品」の呼び方を「登録した作品」にそろえた。中身は変えていない。1.1.1：押したときの診断の記録の、アドレスの中のユーザー名やタグの名前を「〈語〉」に伏せて残す。1.1.0：押したときの診断の記録に、押した結果と止めた理由を足した。障害報告用の記録の書き出し。2026-11-26：お問い合わせに Discord を足した。0.21.0：押したときの診断の記録。0.20.1：登録した作品から外すと、渡す分からも消す）
+- 最終更新：2026-12-17（note の記事のバックアップ：note で押したときだけ、ご自分の記事・マガジンの並びと記事の本文を読んでクリップボードへ置く。登録した note のアカウント名を残す）。その前：2026-11-30（1.1.4：「覚えた作品」の呼び方を「登録した作品」にそろえた。中身は変えていない。1.1.1：押したときの診断の記録の、アドレスの中のユーザー名やタグの名前を「〈語〉」に伏せて残す。1.1.0：押したときの診断の記録に、押した結果と止めた理由を足した。障害報告用の記録の書き出し。2026-11-26：お問い合わせに Discord を足した。0.21.0：押したときの診断の記録。0.20.1：登録した作品から外すと、渡す分からも消す）
 
 ## まとめ
 
 - この拡張は**通信を一切しません**。扱う情報を、開発者を含めどこへも送りません
-- 保存するのは、ご自分の作品の読者の反応の**数**と、その集計に要る最小限の情報だけです。保存場所は、お使いのパソコンの Chrome の中の、この拡張専用の保存場所（`chrome.storage.local`）だけです
+- 保存するのは、ご自分の作品の読者の反応の**数**と、その集計に要る最小限の情報と、note の記事のバックアップのために登録した note のアカウント名（5つまで）だけです。保存場所は、お使いのパソコンの Chrome の中の、この拡張専用の保存場所（`chrome.storage.local`）だけです
 - 第三者に渡すこと・売ること・広告に使うことはありません
 - ページを読むのは、アイコンや右クリックの項目を押したときと、**承認したページの種類だけ、開いたときに読みます（承認は設定で取り消せます）**（0.14.0）。取得できる画面を初めて開いたときに「開いたときに自動で取得しますか？」とお尋ねし、「自動取得」と答えた種類の画面だけを、開いたときに1回読みます。答えは説明のページの「開いたときの自動取得」で変えられます
 
@@ -16,7 +16,7 @@
 
 ### 保存するもの（`chrome.storage.local` だけ）
 
-保存は次の6つの鍵に分かれています。
+保存は次の鍵に分かれています。
 
 **`readerHistory`（集計のための記録）**
 
@@ -62,6 +62,12 @@
 - アドレスの形は、数字を「#」に、なろうの Nコードを「N#」に、ユーザー名やタグの名前のような、この拡張が決めた画面の語でない部分を「〈語〉」に置き換え（1.1.1。前の版で残った分も読み直すときに置き換えます）、「?」と「#」から後ろを捨てたものです（例 `kakuyomu.jp/my/works/#/episodes/#`）。サイトの名前を残すのは、この拡張が入るサイトと、話の番号を読む小説家になろうのときだけで、ほかのサイトでは「ほかのサイト」とだけ残します。**題・本文・欄の字は残しません**
 - 画面の形が変わってうまく動かなくなったときに、どの画面で何が起きたかを確かめるためだけに使い、説明のページの「診断」に出します。統合小説執筆環境へ渡す分にも、集計の記録にも入れず、どこへも送りません。説明のページの［診断の記録削除］で消せます
 
+**`noteAccounts`（note の登録したアカウント）**
+
+- note の記事のバックアップで、ご自分の記事の一覧（`https://note.com/notes`。ご本人しか開けない画面）でアイコンを押して読めたときの、**note のアカウント名**（アドレスの中の英数字の名前。例 `example_user`）と、登録した日時。**5つまで**で、超えると古い方から外れます
+- マガジンの一覧・マガジン・記事の画面で押したとき、その画面がご自分のアカウントのものかを照らすためだけに使います。統合小説執筆環境へ渡す分にも、障害報告用の記録にも入れず、どこへも送りません
+- 説明のページには消すボタンがありません。消すときは、この拡張を削除してください（下の「5. 消し方」）
+
 **障害報告用の記録（1.1.0。保存はしません）**
 
 - 説明のページの［障害報告用の記録書き出し］を**押したときだけ**、不具合の報告に添える記録を作って画面に出します。［ファイル保存］を押したときだけ、ブラウザの「ダウンロード」のフォルダーに `.md` のファイルとして保存されます（拡張の中には残しません）
@@ -78,10 +84,11 @@
 - **本文・話の題・あらすじ・コメントの文章は保存しません**（保存する題は、上の「作品名」だけです）。管理画面・Narou.fun で読者の反応として読むのは、画面に出ている「ラベルと数の組」と、タグ・連載の状態の短い字（0.16.0）だけです（章立てを渡すときに読む話の題と大見出しは、下の「その場で使って、保存しないもの」のとおり、クリップボードへ置くだけです）
 - **公募の一覧は、「自動取得」と答えたときの上の `contestShelf` のほかは保存しません。** 押したときに読んだ公募の文は、クリップボードへ置くだけで、この拡張の中には残しません
 - **章立ては保存しません。** カクヨムの作品管理の画面で読んだ話の題と大見出しは、クリップボードへ置くだけで、この拡張の中には残しません（0.13.0）
+- **note の記事のバックアップで読んだものは保存しません。** 記事・マガジンの並び、記事の題・本文・画像のアドレスは、クリップボードへ置くだけです（残すのは上の `noteAccounts` のアカウント名と日時だけ）
 - **ページのURLは保存しません。** 画面の種類とページ番号だけを取り出して使います（例外は、上の `contestShelf` に置く公募の一覧のページ（誰でも見られる3ページ）のアドレスと、上の `pressLog` に置く、数字を伏せたアドレスの形だけです）
 - **ほかの方の作品の数は保存しません。** どなたの作品でも開ける画面（Narou.fun・カクヨムのアクセス数）では、「覚える」を選んだ作品だけを記録します
 - **ランキングの画面（0.19.0）では、ほかの方の作品の順位も作品名も読みません。** 並んでいる作品へのリンクの行き先（作品ID）だけを見て登録した作品と照合し、一致した作品の順位と作品名だけを読みます。照合に使った作品IDは保存しません
-- お名前・メールアドレス・パスワード・Cookie・ログインの情報には触れません。ログイン画面（パスワード欄のあるページ）では、この拡張は動きません
+- お名前・メールアドレス・パスワード・Cookie・ログインの情報には触れません（note のアカウント名は、上の `noteAccounts` のとおり、記事のアドレスに出ている名前だけを残します）。ログイン画面（パスワード欄のあるページ）では、この拡張は動きません
 - 閲覧履歴は集めません。この拡張が入るのは、下の「動くページ」に挙げた画面だけです
 
 ### その場で使って、保存しないもの
@@ -92,6 +99,7 @@
   - 公募の一覧のページでアイコンを押したとき（0.12.0）、並んでいる公募（名前・締切・賞典・字数・主催・募集作品・応募資格などの、誰でも見られる募集の情報と、公式サイトへのリンク）を読んで、クリップボードへ置きます。開いただけでは読みません（0.14.0 からは、「自動取得」と答えたときだけ、開いたときにも読みます。上の `contestShelf`）
   - カクヨムの作品管理の画面で右クリックの項目「章立て取得」を選んだとき（0.13.0）、その画面に並んでいる**話の題と大見出しの字**と、作品ID（画面のURLの数字）を読んで、クリップボードへ置きます。ご自分の作品の管理画面（ログインした本人しか開けない画面）だけで、数（PV・応援など）はここでは読みません。開いただけでは読みません
   - 投稿したあと、カクヨム・アルファポリスの話の編集画面、なろうの作品・話の管理画面でアイコンを押したとき（0.20.0）、**アドレス欄の URL にある作品ID・話の番号と、その画面の題の欄の字（200字まで）**（なろうは小説番号と部分の番号だけ）を読み、上の札（あれば）と一緒にクリップボードへ置きます。本文は読みません。読んだ題は保存しません。なろうの画面にはこの拡張は入らず、押したときに Chrome が渡すアドレスを見るだけです
+  - **note の記事のバックアップ**：note のご自分の記事の一覧・マガジンの一覧・マガジン・記事の公開画面で、ツールバーのアイコンを押したときだけ、開いているその1画面を1回読み、クリップボードへ置きます。読むのは、一覧では公開中の記事の題・番号・日時、マガジンの一覧ではマガジンの名前・番号・件数、マガジンでは入っている記事の題・番号・アカウント名、記事の公開画面では**題・本文**・公開日時と、本文の画像と見出し画像の**アドレス**（画像そのものは取りに行きません）です。読むのは、ご自分の記事の一覧で押して登録したアカウントの画面だけです。マガジンにほかの方の記事が入っていれば、その記事の題・番号・アカウント名だけを並びとして読みます（本文は読みません）。開いただけでは読まず、この拡張がページを開いて回ることも、ページを送ることもしません
 - **いま開いているタブのURL**：アイコンや右クリックの項目を押したとき、その画面でできることを決めるために見ます。保存しません（公募の一覧をクリップボードへ置くときは、どのページから読んだかを添えます。話の番号を置くときは、URL の数字だけを添えます）
 
 ## 2. 動くページ
@@ -102,6 +110,7 @@
 - アルファポリス：`https://www.alphapolis.co.jp/mypage/novel/save_episode/*`（新しい話の投稿画面での貼り込みのため。読者の反応は読みません）
 - Narou.fun（なろうファンDB）：`https://db.narou.fun/novels/*`（作品のページ）
 - note（1.2.0）：`https://editor.note.com/` の記事の編集画面。**開いただけでは動かず、ツールバーのアイコンを押したときだけ、押したタブにだけ入ります**（貼り込みのため。読者の反応は読みません）
+- note の記事のバックアップ：`https://note.com/notes`（ご自分の記事の一覧）、`https://note.com/アカウント名/magazines`（マガジンの一覧）、`https://note.com/アカウント名/m/…`（マガジン）、`https://note.com/アカウント名/n/…`（記事の公開画面）。**開いただけでは動かず、ツールバーのアイコンを押したときだけ、押したタブにだけ入ります**。マガジンの一覧・マガジン・記事は、登録したアカウントの画面のときだけ入ります
 - ランキングの画面（0.19.0。ご自分の作品が載っているかを見てお祝いするため。誰でも見られるページです）：
   カクヨムの `https://kakuyomu.jp/rankings/*`、アルファポリスの `https://www.alphapolis.co.jp/novel/ranking/*`。
   小説家になろう（syosetu.com）と Narou.fun のランキングでは動きません
@@ -115,6 +124,7 @@
 - 外のプログラムや字体を読み込みません
 - note へ貼り込むとき（1.2.0）、原稿の画像は、**note のページが自分で note のサーバーへ送ります**（作者が貼り込みを押したときだけ。この拡張は送る処理を持たず、note の画面へ画像を貼るだけです）。note は、書いた中身を保存のボタンを押さなくても自動で下書きに保存します
 - 見出し画像（扉絵。1.3.0）は、この拡張が note の見出し画像の所へ画像を落として切り抜きの画面まで出し、**作者が［保存］を押したときに、note のページが note のサーバーへ送ります**。この拡張は note のボタンを押しません
+- note の記事のバックアップで読んだもの（記事・マガジンの並び、記事の本文、画像のアドレス）は、クリップボードへ置くだけで、どこへも送りません。画像のアドレスを読んでも、画像を取りに行くことはしません
 - Google アカウントを通じた同期の保存（`chrome.storage.sync`）は使いません
 - 統合小説執筆環境（VS Code）を呼ぶときは、お手元の VS Code を `vscode://` のリンクで前に出すだけです。リンクにデータは載せません
 - 説明のページには、外へのリンクが4本あります（統合小説執筆環境の Visual Studio Marketplace と Open VSX のページ、Discord のサーバー「小説執筆部屋」の招待、1.1.0 から同じサーバーの #不具合報告 のチャンネル）。どれも押したときだけ新しいタブで開くふつうのリンクで、データは載せません。#不具合報告 のリンクを押したときは、その前に、書き出した記録のファイルの名前だけをクリップボードへ写します
@@ -129,6 +139,7 @@
 - **作品ごと**：説明のページの「ご自分の作品として登録した作品」から行を消して保存すると、その作品は以後記録せず、その作品の記録も、統合小説執筆環境へ渡す分（溜まり・渡した分の控え・溜まった順位）のその作品の分も消えます（0.20.1）
 - **統合小説執筆環境へ渡す分**：説明のページの「溜まりの消去」で消えます（溜まったランキングの順位も一緒に消えます。お祝いの記憶は残ります）
 - **開いたときの自動取得**：説明のページの「開いたときの自動取得」で、種類ごとに「押したときだけ取得」に戻せます（以後、開いただけでは読みません）
+- **note の登録したアカウント**（`noteAccounts`）：説明のページには消すボタンがありません。登録は5つまでで、6つ目を登録すると古い方から外れます。すぐに消すときは、下の「すべて」のとおり拡張を削除してください
 - **すべて**：`chrome://extensions` でこの拡張を削除すると、Chrome が保存していたものをすべて消します
 
 説明のページは、ツールバーのアイコンを右クリックして「集計表示」を選ぶと開きます。
@@ -152,15 +163,17 @@ https://github.com/nonahisa/novel-ai-helper/issues
 ## Summary in English
 
 - This extension makes **no network requests** and sends no data to the developer or anyone else.
-- It stores only **numeric reader statistics** (page views, bookmarks, ratings, etc.) of works the user has marked as their own, plus the settings needed to show a simple summary. Everything is kept in `chrome.storage.local` on the user's device.
+- It stores only **numeric reader statistics** (page views, bookmarks, ratings, etc.) of works the user has marked as their own, plus the settings needed to show a simple summary, and up to 5 note account names registered for the note article backup (see below). Everything is kept in `chrome.storage.local` on the user's device.
 - It reads a page when the user clicks the extension, and — only for the page types the user approved when first asked ("read automatically when opened"; the approval can be revoked on the options page) — once when such a page is opened.
-- It does not store manuscript text, page URLs (except the address of the public contest-listing page kept with an approved contest list), names, email addresses, passwords, cookies, or browsing history. It does not run on login pages.
+- It does not store manuscript text, page URLs (except the address of the public contest-listing page kept with an approved contest list), names (other than the note account names described below), email addresses, passwords, cookies, or browsing history. It does not run on login pages.
 - The clipboard is used only when the user clicks the extension: to read a manuscript copied by the companion VS Code extension and put it into the posting form, (optionally) to hand the stored statistics to that VS Code extension, to hand the list of writing contests shown on three public contest-listing pages to that VS Code extension, and to hand the chapter outline (episode titles and chapter headings) shown on the user's own Kakuyomu work-management page to that VS Code extension. Clipboard contents and chapter outlines are not stored. Contest lists are stored (latest one per page, public information only) only when the user approved automatic reading for contest-listing pages.
 - On the public ranking pages of Kakuyomu and AlphaPolis (0.19.0), it only matches the work IDs in the links against the works the user marked as their own, and reads the rank and title of those works only. Other authors' ranks and titles are not read or stored. It does not run on Shosetsuka ni Naro (syosetu.com) or Narou.fun ranking pages.
 - When the user clicks the toolbar icon, it keeps the last 10 clicks in a diagnostic log: the shape of the page address (digits replaced with "#"), what it did, and since 1.1.0 the result and a fixed reason code when it stopped. No page text, notification text, or clipboard content is kept.
 - Since 1.1.0, the options page can build an issue-report file for the community Discord only when the user presses the button, and saves it to the browser's Downloads folder only when the user presses "save". It contains the extension version, browser/OS type, settings, counts of remembered works (no work IDs or titles), and the diagnostic log with user names and tag names in addresses masked. The extension never sends the file anywhere.
 - Since 1.2.0, it can put a manuscript into the note (editor.note.com) article editor. It runs on note only when the user clicks the toolbar icon, and only in that tab (activeTab + scripting; no host permissions). Images in the manuscript are pasted into the note editor, and **note's own page uploads them to note's servers**; the extension itself sends nothing. note saves the editor contents as a draft automatically.
 - Since 1.3.0, if a header image (cover) is provided, the extension drops it onto note's header-image area and stops at note's crop dialog. The user positions it and clicks Save; **note's own page then uploads it to note's servers**. The extension never clicks note's buttons.
+- note article backup: on note.com, only when the user clicks the toolbar icon on a page they opened themselves (their own article list `note.com/notes`, a magazine list, a magazine, or a public article page), the extension reads that one page once and puts the result on the clipboard: the list of published articles (title, ID, date), magazines (title, ID, count), the articles in a magazine (title, ID, account name — for other authors' articles in the magazine, only these, never their text), or the article's title, **body text**, publication date, and the **addresses** of its images and header image. Images themselves are never fetched. The extension does not open pages, scroll, or crawl. Nothing that is read is stored or sent anywhere.
+- For this backup it stores, in `chrome.storage.local`, up to **5 note account names** (the name shown in the article addresses, e.g. `example_user`) with the time each was registered. An account is registered only when the user clicks the icon on their own article list (`note.com/notes`, visible only to the signed-in owner); magazine and article pages are read only for registered accounts. The names are not included in data handed to the VS Code extension or in issue reports, and are never sent. The options page has no button to delete them; removing the extension deletes them.
 - Data is never sold or transferred to third parties.
 - Users can delete the data from the extension's options page, or by removing the extension.
 - Contact: https://github.com/nonahisa/novel-ai-helper/issues , or the community Discord server: https://discord.gg/6pcuUaCMax
