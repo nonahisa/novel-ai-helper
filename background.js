@@ -1357,7 +1357,7 @@ async function 公募を読んで渡す(tab, url, 渡す) {
  * - マガジンの一覧・マガジン・記事は、アドレスのアカウント名が登録済みのときだけ、係を入れて読む（無ければ係も入れない）
  * 公募と同じく、**読めなければ何も置かない**（前にコピーしたものを消さない）。受け手のアプリを呼ぶ口はまだ無いので、置くだけ。
  */
-async function noteを読んで渡す(tab, 画面) {
+async function noteを読んで渡す(tab, 画面, 渡す) {
   if (画面.kind !== "list") {
     const 登録 = await noteの登録を読む();
     if (!NoteBackup.isNoteAccountRegistered(登録, 画面.account)) {
@@ -1393,11 +1393,6 @@ async function noteを読んで渡す(tab, 画面) {
     知らせる("noteBackup", false, Messages.NOTE_BACKUP.notFound, "note-read");
     return;
   }
-  // 自分の記事の一覧で読めたアカウントを登録する（本人しか開けない画面なので、ここだけで登録する）
-  let 登録した;
-  if (画面.kind === "list" && typeof data.account === "string") {
-    登録した = await noteのアカウントを登録する(data.account);
-  }
   const 封 = NoteBackup.makeBackupEnvelope(画面.kind, data, new Date().toISOString());
   if (!封.ok) {
     if (封.reason === "too-large") {
@@ -1410,6 +1405,11 @@ async function noteを読んで渡す(tab, 画面) {
       知らせる("noteBackup", false, Messages.NOTE_BACKUP.notFound, "note-read");
     }
     return;
+  }
+  // 自分の記事の一覧が封筒になったとき、そのアカウントを登録する（本人しか開けない画面なので、ここだけで登録する）
+  let 登録した;
+  if (画面.kind === "list" && typeof 封.envelope.account === "string") {
+    登録した = await noteのアカウントを登録する(封.envelope.account);
   }
   const 置けた = await クリップボードに頼む({ type: "write", text: JSON.stringify(封.envelope) });
   if (!置けた.ok) {
@@ -1424,7 +1424,11 @@ async function noteを読んで渡す(tab, 画面) {
       registered: 登録した,
     })
   );
-  // 「統合小説執筆環境へ渡す」が入っていても、受け手の取り込み口（vscodeLinkAfter）に note のバックアップは無いので、置くだけ
+  // 「統合小説執筆環境へ渡す」を切っていれば置くだけ。入っていても、いまは受け手の取り込み口（vscodeLinkAfter）に
+  // note のバックアップが無いので、置くだけになる
+  if (!渡す) {
+    return;
+  }
   const リンク = Actions.vscodeLinkAfter({ kind: "noteBackup", copied: true });
   if (リンク) {
     VSCodeを呼ぶ(tab.id, リンク);
@@ -1554,7 +1558,7 @@ async function 実行する(tab, 予備のURL) {
     if (note画面 && tab && typeof tab.id === "number") {
       kind = "noteBackup";
       した = "note-backup";
-      await noteを読んで渡す(tab, note画面);
+      await noteを読んで渡す(tab, note画面, 決まり.渡す);
       return;
     }
     // 1.1.3：このタブで貼り込みの確認の窓が開いたまま。ページへ頼むと窓が閉じるまで返らないので、頼まない

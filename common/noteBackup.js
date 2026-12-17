@@ -271,7 +271,8 @@
    * 登録したアカウント（作者の答え 2026-12-13「公開画面で押したときだけ、登録したアカウントの記事を読む」）。
    * 登録は、本人しか開けない自分の記事の一覧（note.com/notes）で押して読めたときだけ（裏方がする）。
    * 保存の形：`{ accounts: [{ name, at? }] }`（新しい順。name は note のアカウント名、at は登録した時刻）。
-   * 上限は5つ（ご自分の複数のアカウントを見込む。超えたら古い方から落とす）。照らすときは大文字と小文字を分けない。
+   * 上限は5つ（ご自分の複数のアカウントを見込む。超えたら古い方から落とす）。照らすときは字のとおり（大文字と小文字も分ける。
+   * note が大文字と小文字を同じアカウントとして扱うかは確かめていないので、登録していない人の記事を読む側に倒さない）。
    */
   const NOTE_ACCOUNTS_MAX = 5;
 
@@ -283,11 +284,10 @@
       if (!a || typeof a !== "object" || typeof a.name !== "string" || !アカウント名.test(a.name)) {
         continue;
       }
-      const 鍵 = a.name.toLowerCase();
-      if (見た.has(鍵)) {
+      if (見た.has(a.name)) {
         continue;
       }
-      見た.add(鍵);
+      見た.add(a.name);
       const 行 = { name: a.name };
       if (typeof a.at === "string" && a.at.length <= 40) {
         行.at = a.at;
@@ -305,13 +305,12 @@
     if (typeof name !== "string" || !アカウント名.test(name)) {
       return 前;
     }
-    const 鍵 = name.toLowerCase();
     const 行 = { name };
     if (typeof at === "string" && at.length <= 40) {
       行.at = at;
     }
     return {
-      accounts: [行, ...前.accounts.filter((a) => a.name.toLowerCase() !== 鍵)].slice(0, NOTE_ACCOUNTS_MAX),
+      accounts: [行, ...前.accounts.filter((a) => a.name !== name)].slice(0, NOTE_ACCOUNTS_MAX),
     };
   }
 
@@ -319,8 +318,7 @@
     if (typeof name !== "string" || !アカウント名.test(name)) {
       return false;
     }
-    const 鍵 = name.toLowerCase();
-    return normalizeNoteAccounts(raw).accounts.some((a) => a.name.toLowerCase() === 鍵);
+    return normalizeNoteAccounts(raw).accounts.some((a) => a.name === name);
   }
 
   const api = {

@@ -2483,6 +2483,8 @@ describe("note のバックアップ（1.4.0。作者の直の一言 2026-12-13�
     expect(記録.知らせ.at(-1).message).toContain("自分の記事の一覧（note.com/notes）で一度押してください");
     await 片付くまで();
     expect(診断().entries.at(-1)).toMatchObject({ did: "note-backup", result: "stopped", reason: "note-no-account" });
+    // アドレスにアカウント名がある画面でも、診断の記録に名を残さない
+    expect(JSON.stringify(診断())).not.toContain("project_hisa");
   });
 
   it("登録したのと別のアカウントの画面では、係を入れず読まない", async () => {
@@ -2550,6 +2552,32 @@ describe("note のバックアップ（1.4.0。作者の直の一言 2026-12-13�
     expect(記録.知らせ.at(-1).message).toContain("20枚");
     await 片付くまで();
     expect(診断().entries.at(-1)).toMatchObject({ reason: "note-too-many-images" });
+  });
+
+  it("一覧の記事の番号が崩れていて封筒にならなければ、アカウントを登録しない", async () => {
+    let 返事 = { ok: true, kind: "list", data: { account: "project_hisa", articles: [{ id: "崩れ", title: "x" }] } };
+    const { 記録, 受け口, 診断 } = 作り物のChrome({ ページの返事: { "read-note-backup": () => 返事 } });
+    受け口.clicked({ id: 7, url: 一覧 });
+    await 片付くまで();
+    expect(記録.置いた).toBeUndefined();
+    expect(記録.知らせ.at(-1).message).not.toContain("登録しました");
+    返事 = 記事の返事;
+    受け口.clicked({ id: 7, url: 記事 });
+    await 片付くまで();
+    expect(記録.置いた).toBeUndefined();
+    await 片付くまで();
+    expect(診断().entries.at(-1)).toMatchObject({ reason: "note-no-account" });
+  });
+
+  it("登録は字のとおりに照らす（大文字と小文字が違えば読まない）", async () => {
+    const { 記録, 受け口 } = 作り物のChrome({
+      保存: { noteAccounts: { accounts: [{ name: "Project_Hisa" }] } },
+      ページの返事: { "read-note-backup": 記事の返事 },
+    });
+    受け口.clicked({ id: 7, url: 記事 });
+    await 片付くまで();
+    expect(記録.入れた).toEqual([]);
+    expect(記録.置いた).toBeUndefined();
   });
 
   it("一覧に公開中の記事が無ければ、置かず、登録もしない", async () => {

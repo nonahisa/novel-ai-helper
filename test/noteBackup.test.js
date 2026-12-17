@@ -233,16 +233,16 @@ describe("登録したアカウント（作者の答え 2026-12-13「公開画�
         null,
       ],
     });
-    expect(整えた.accounts.map((a) => a.name)).toEqual(["project_hisa", "other"]);
-    expect(整えた.accounts[1]).not.toHaveProperty("at");
+    expect(整えた.accounts.map((a) => a.name)).toEqual(["project_hisa", "Project_Hisa", "other"]);
+    expect(整えた.accounts[2]).not.toHaveProperty("at");
   });
 
   it("足すと先頭に来る。同じ名は1つ。上限を超えたら古い方から落とす", () => {
     let s = B.addNoteAccount(undefined, "project_hisa", 時刻);
     expect(s.accounts).toEqual([{ name: "project_hisa", at: 時刻 }]);
     s = B.addNoteAccount(s, "second", 時刻);
-    s = B.addNoteAccount(s, "PROJECT_HISA", 時刻);
-    expect(s.accounts.map((a) => a.name)).toEqual(["PROJECT_HISA", "second"]);
+    s = B.addNoteAccount(s, "project_hisa", 時刻);
+    expect(s.accounts.map((a) => a.name)).toEqual(["project_hisa", "second"]);
     for (let i = 0; i < B.NOTE_ACCOUNTS_MAX + 2; i += 1) {
       s = B.addNoteAccount(s, `a${i}`, 時刻);
     }
@@ -252,10 +252,10 @@ describe("登録したアカウント（作者の答え 2026-12-13「公開画�
     expect(B.addNoteAccount(s, "../x", 時刻)).toEqual(s);
   });
 
-  it("登録したかは、大文字と小文字を分けずに照らす", () => {
+  it("登録したかは、字のとおりに照らす（大文字と小文字も分ける。読まない側に倒す）", () => {
     const s = B.addNoteAccount(undefined, "project_hisa", 時刻);
     expect(B.isNoteAccountRegistered(s, "project_hisa")).toBe(true);
-    expect(B.isNoteAccountRegistered(s, "Project_Hisa")).toBe(true);
+    expect(B.isNoteAccountRegistered(s, "Project_Hisa")).toBe(false);
     expect(B.isNoteAccountRegistered(s, "other")).toBe(false);
     expect(B.isNoteAccountRegistered(undefined, "project_hisa")).toBe(false);
     expect(B.isNoteAccountRegistered(s, undefined)).toBe(false);
