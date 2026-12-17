@@ -36,7 +36,7 @@
    * - `https://note.com/notes` … 自分の記事の一覧
    * - `https://note.com/<アカウント名>/magazines` … マガジンの一覧
    * - `https://note.com/<アカウント名>/m/<m…>` … マガジン
-   * - `https://editor.note.com/notes/<n…>/edit/` … 記事の編集画面
+   * - `https://note.com/<アカウント名>/n/<n…>` … 記事の公開画面（編集画面 editor.note.com は読まない）
    */
   function classifyNotePage(url) {
     let u;
@@ -240,7 +240,7 @@
   const 目印の尻 = "";
 
   /**
-   * 記事の編集画面の本文（ProseMirror の中身の HTML。読むだけ）を、貼り込みと同じタグだけの HTML と、画像のアドレスの組にする。
+   * 記事の本文の欄の HTML（公開画面の div[data-name="body"] の中身。読むだけ。名前の Editor は作り始めたころの名残）を、貼り込みと同じタグだけの HTML と、画像のアドレスの組にする。
    * 画像は `<img data-ref="N">` に置き換え、アドレスは images へ。https でない画像（上げる途中の blob: など）は捨てる。
    * 文字列だけで組み直す（DOM を使わない。ページへ何も差し込まない）。
    * @returns {{html:string, images:Array<{ref:string,url:string}>}}
