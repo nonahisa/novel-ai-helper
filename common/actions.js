@@ -114,6 +114,7 @@
    *   kind   … fill（貼り込む）／stats（この画面を読み直して、まとめて渡す）／approve（自分の作品か訊く）／
    *            hand（ほかの画面で、溜まった分をまとめて渡す）／report（集計を開く。切っているとき）／
    *            contests（公募の一覧を読む。0.12.0）／rankings（覚えた作品の順位を読む。0.19.0）／
+   *            noteBackup（note の画面を読む。1.4.0。context.notePage が true のとき）／
    *            null（できることが無い）
    *   context.rankingCount（0.19.0）は溜まっているランキングの順位の件数。印の「読3」には数えないが、
    *   順位だけ溜まっていても、ほかの画面で押せば渡せる（hand）
@@ -125,6 +126,10 @@
   function actionForPage(state, context) {
     const 見立て = state || {};
     const 様子 = context || {};
+    // 1.4.0：note の4つの画面。押すとバックアップになるので、溜まりや「渡す」の入・切より先に当てる
+    if (様子.notePage === true) {
+      return noteの行い();
+    }
     if (見立て.kind === "contests") {
       return 公募の行い(様子);
     }
@@ -189,6 +194,24 @@
       badgeColor: BADGES.rankings.color,
       title: 文言().actionTitle("rankings"),
       menuTitle: 文言().menuTitle("rankings"),
+      menuVisible: true,
+    };
+  }
+
+  /**
+   * note の4つの画面（1.4.0。自分の記事の一覧・マガジンの一覧・マガジン・記事の公開画面）。
+   * 押すと、その1画面を読んでクリップボードへ置く（common/noteBackup.js）。
+   * 作者の答え（2026-12-17 夕）「note の4つの画面では、アイコンの説明も『note から読む』にそろえる」。
+   * ページからの印は付けない（この拡張は note.com に入らない）。押す前のタブは URL が分からないので、
+   * この行いが当たるのは、押したあと（activeTab）に URL が見えたときだけ。
+   */
+  function noteの行い() {
+    return {
+      kind: "noteBackup",
+      badgeText: null,
+      badgeColor: null,
+      title: 文言().actionTitle("noteBackup"),
+      menuTitle: 文言().menuTitle("noteBackup"),
       menuVisible: true,
     };
   }

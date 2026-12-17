@@ -255,6 +255,8 @@ async function できることを決める(url) {
     rankingCount: Stash.countRankings(状態),
     needsApproval: 決め.needsApproval,
     handToIde: 渡す,
+    // 1.4.0：note の4つの画面（押すとバックアップ）。見分けは common/noteBackup.js の1か所
+    notePage: NoteBackup.classifyNotePage(url || "") !== null,
   });
   return { 見立て, 状態, 場所, 決め, 行い, 渡す };
 }
@@ -1559,6 +1561,9 @@ async function 実行する(tab, 予備のURL) {
       kind = "noteBackup";
       した = "note-backup";
       await noteを読んで渡す(tab, note画面, 決まり.渡す);
+      // 押す前は URL が分からず既定の説明のまま。押したら、このタブの説明を「note から読む」にそろえる
+      // （作者の答え 2026-12-17 夕）
+      印を付ける(tab.id, url);
       return;
     }
     // 1.1.3：このタブで貼り込みの確認の窓が開いたまま。ページへ頼むと窓が閉じるまで返らないので、頼まない

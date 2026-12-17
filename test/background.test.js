@@ -52,6 +52,7 @@ function 作り物のChrome({
     ページへ: [],
     印: [],
     全体の印: [],
+    説明: [],
     右クリック: [],
     置いた: undefined,
     開いた: 0,
@@ -186,7 +187,7 @@ function 作り物のChrome({
       onClicked: 足す("clicked"),
       setBadgeText: async (o) => ("tabId" in o ? 記録.印.push(o) : 記録.全体の印.push(o.text)),
       setBadgeBackgroundColor: async () => {},
-      setTitle: async () => {},
+      setTitle: async (o) => 記録.説明.push(o),
     },
     contextMenus: {
       onClicked: 足す("menu"),
@@ -2456,6 +2457,45 @@ describe("note のバックアップ（1.4.0。作者の直の一言 2026-12-13�
     expect(診断().entries.at(-1)).toMatchObject({ did: "note-backup", result: "done" });
     // 診断の記録にアカウント名を残さない
     expect(JSON.stringify(診断())).not.toContain("project_hisa");
+  });
+
+  // 作者の答え（2026-12-17 夕）「note の4つの画面では、アイコンの説明も『note から読む』にそろえる」。
+  // 押す前の note のタブは、拡張が URL を知れない（note.com に入らない）ので既定の説明のまま。押したあとから付ける
+  it("押したあとは、そのタブのアイコンの説明を「note から読む」にする（溜まりがあっても、まとめて渡すとは言わない）", async () => {
+    const 溜まり = {
+      helperState: {
+        items: [
+          {
+            key: `kakuyomu|accesses|${作品ID}|2`,
+            siteId: "kakuyomu",
+            pageKind: "accesses",
+            pageLabel: "アクセス数",
+            workId: 作品ID,
+            page: 2,
+            storedAt: "2026-09-23T04:00:00.000Z",
+            size: 10,
+            counts: { work: 0, day: 0, episode: 50 },
+            envelope: { "novelai-stats": 1, site: "kakuyomu", workId: 作品ID, readAt: "x", entries: [{}] },
+          },
+        ],
+        ownWorks: [{ siteId: "kakuyomu", workId: 作品ID, how: "owner-page", addedAt: "x" }],
+      },
+    };
+    const { 記録, 受け口 } = 作り物のChrome({ 保存: 溜まり, ページの返事: { "read-note-backup": 一覧の返事 } });
+    受け口.clicked({ id: 7, url: 一覧 });
+    await 片付くまで();
+    expect(記録.説明.filter((o) => o.tabId === 7).at(-1)).toEqual({
+      tabId: 7,
+      title: "統合小説執筆環境ヘルパー：note から読む",
+    });
+  });
+
+  it("押したあとに note の中で画面を移ったときも、説明は「note から読む」（URL が見えたときだけ付け直る）", async () => {
+    const { 記録, 受け口 } = 作り物のChrome({});
+    受け口.updated(7, { url: マガジン }, { id: 7, active: true });
+    await 片付くまで();
+    expect(記録.説明.at(-1)).toEqual({ tabId: 7, title: "統合小説執筆環境ヘルパー：note から読む" });
+    expect(記録.印.at(-1)).toEqual({ tabId: 7, text: null });
   });
 
   it("一覧で登録したあとは、そのアカウントの記事の公開画面で押すと読める", async () => {

@@ -585,6 +585,37 @@ describe("右クリックの項目の名（0.13.3。作者の裁定 2026-10-11�
 });
 
 /**
+ * 1.4.0：note の4つの画面（自分の記事の一覧・マガジンの一覧・マガジン・記事の公開画面）。
+ * 作者の答え（2026-12-17 夕）「note の4つの画面では、アイコンの説明も『note から読む』にそろえる」。
+ * 押すとバックアップになるので、溜まりがあっても「まとめて渡す」とは言わない。ページからの印は付けない。
+ */
+describe("note の画面（1.4.0）", () => {
+  const note = { notePage: true };
+  const 期待 = {
+    kind: "noteBackup",
+    badgeText: null,
+    badgeColor: null,
+    title: `${Messages.APP_NAME}：note から読む`,
+    menuTitle: "note から読む",
+    menuVisible: true,
+  };
+
+  it("溜まりが無くても、あっても、説明は「note から読む」", () => {
+    expect(actionForPage(null, note)).toEqual(期待);
+    expect(actionForPage(null, { ...note, stashCount: 3, rankingCount: 2 })).toEqual(期待);
+  });
+
+  it("「統合小説執筆環境へ渡す」を切っていても同じ（集計を開くとは言わない）", () => {
+    expect(actionForPage(null, { ...note, handToIde: false, stashCount: 3 })).toEqual(期待);
+  });
+
+  it("note の画面でなければ、今までどおり", () => {
+    expect(actionForPage(null, { stashCount: 3 }).kind).toBe("hand");
+    expect(actionForPage(null, { notePage: false, stashCount: 3 }).kind).toBe("hand");
+  });
+});
+
+/**
  * 1.1.4：メニュー・ボタンの名は、文にせず名詞の形にそろえる（作者の決め表 2026-11-30、母艦経由。
  * 統合 0.79.0 と同じ決まり：助詞と和語の動詞を落として漢語で体言止め）。答えの一語（覚える／覚えない）はそのまま。
  */
@@ -599,6 +630,8 @@ describe("メニュー・ボタンの名は名詞の形（1.1.4）", () => {
       contests: "公募一覧取得",
       contestsCopy: "公募一覧コピー",
       rankings: "順位取得",
+      // 1.4.0：作者の答え（2026-12-17 夕）の言葉のまま。名詞の形（1.1.4）の例外
+      noteBackup: "note から読む",
     });
     const 説明 = (k) => Messages.actionTitle(k).replace(`${Messages.APP_NAME}：`, "");
     expect(["fill", "stats", "approve", "hand", "report", "contests", "contestsCopy", "rankings"].map(説明)).toEqual([
