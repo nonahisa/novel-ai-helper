@@ -219,3 +219,45 @@ describe("崩れと上限", () => {
     expect(r.envelope).not.toHaveProperty("account");
   });
 });
+
+describe("登録したアカウント（作者の答え 2026-12-13「公開画面で押したときだけ、登録したアカウントの記事を読む」）", () => {
+  it("崩れた保存は空にし、形の合う名だけを、重ねずに上限まで残す", () => {
+    expect(B.normalizeNoteAccounts(undefined)).toEqual({ accounts: [] });
+    expect(B.normalizeNoteAccounts({ accounts: "x" })).toEqual({ accounts: [] });
+    const 整えた = B.normalizeNoteAccounts({
+      accounts: [
+        { name: "project_hisa", at: 時刻 },
+        { name: "../x", at: 時刻 },
+        { name: "Project_Hisa", at: 時刻 },
+        { name: "other", at: 1 },
+        null,
+      ],
+    });
+    expect(整えた.accounts.map((a) => a.name)).toEqual(["project_hisa", "other"]);
+    expect(整えた.accounts[1]).not.toHaveProperty("at");
+  });
+
+  it("足すと先頭に来る。同じ名は1つ。上限を超えたら古い方から落とす", () => {
+    let s = B.addNoteAccount(undefined, "project_hisa", 時刻);
+    expect(s.accounts).toEqual([{ name: "project_hisa", at: 時刻 }]);
+    s = B.addNoteAccount(s, "second", 時刻);
+    s = B.addNoteAccount(s, "PROJECT_HISA", 時刻);
+    expect(s.accounts.map((a) => a.name)).toEqual(["PROJECT_HISA", "second"]);
+    for (let i = 0; i < B.NOTE_ACCOUNTS_MAX + 2; i += 1) {
+      s = B.addNoteAccount(s, `a${i}`, 時刻);
+    }
+    expect(s.accounts).toHaveLength(B.NOTE_ACCOUNTS_MAX);
+    expect(s.accounts[0].name).toBe(`a${B.NOTE_ACCOUNTS_MAX + 1}`);
+    // 形の合わない名は足さない（前のまま）
+    expect(B.addNoteAccount(s, "../x", 時刻)).toEqual(s);
+  });
+
+  it("登録したかは、大文字と小文字を分けずに照らす", () => {
+    const s = B.addNoteAccount(undefined, "project_hisa", 時刻);
+    expect(B.isNoteAccountRegistered(s, "project_hisa")).toBe(true);
+    expect(B.isNoteAccountRegistered(s, "Project_Hisa")).toBe(true);
+    expect(B.isNoteAccountRegistered(s, "other")).toBe(false);
+    expect(B.isNoteAccountRegistered(undefined, "project_hisa")).toBe(false);
+    expect(B.isNoteAccountRegistered(s, undefined)).toBe(false);
+  });
+});

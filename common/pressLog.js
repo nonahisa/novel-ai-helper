@@ -122,6 +122,14 @@
     "rankings-no-own-works": "このサイトで登録した作品が無い",
     "rankings-read": "ランキングを読めなかった",
     "fill-waiting": "確認の窓が開いたまま",
+    // 1.4.0：note のバックアップ
+    "note-no-account": "note のアカウントを登録していない",
+    "note-other-account": "登録したのと別の note のアカウント",
+    "note-not-ready": "note の画面が応えなかった",
+    "note-read": "note の画面を読めなかった",
+    "note-empty": "note の画面に渡すものが無い",
+    "note-too-large": "note の記事の本文が長すぎる",
+    "note-too-many-images": "note の記事の画像が多すぎる",
   };
 
   /** 結果待ちの押しの鍵（ページ側の結果を、同じ押しの1件へ戻すため。中身は乱数だけ） */
@@ -339,6 +347,7 @@
     stats: "読者の反応を読む",
     contests: "公募の一覧を読む",
     rankings: "ランキングの順位を読む",
+    "note-backup": "note の記事・マガジンを読む",
     approve: "ご自分の作品か訊く",
     report: "集計を開く",
     hand: "まとめて渡す",

@@ -868,6 +868,72 @@
       `公募の一覧を読みましたが、クリップボードへ置けませんでした（${detail}）。ブラウザの許可を確認してから、もう一度押してください。`,
   };
 
+  /**
+   * note のバックアップ（1.4.0）の文言。作者の直の一言（2026-12-13）「私が開いた画面で押したときだけ既存の記事とマガジンの一覧を読む」。
+   * 読めた数を言う。読めなければ理由を言い、クリップボードには何も置かない（前にコピーしたものを消さない）。
+   * 受け手のアプリはまだ呼ばない（取り込む口が決まっていない）ので、「コピーしました」とだけ言う。
+   */
+  const NOTE_BACKUP = {
+    noAccount:
+      "まだ登録していない note のアカウントの画面なので、読みませんでした。" +
+      "自分の記事の一覧（note.com/notes）で一度押してください。そのあと、このアカウントのマガジンや記事の画面で押すと読めます。",
+    otherAccount:
+      "登録した note のアカウントの画面ではないので、読みませんでした。" +
+      "ご自分の別のアカウントなら、そのアカウントで自分の記事の一覧（note.com/notes）を開いて、一度押してください。",
+    notReady: "この画面を読めませんでした。ページを開き直し（再読み込み）してから、もう一度押してください。",
+    notFound: "この画面から読めませんでした。ページの形が変わったようです。ページが読み込み終わってから、もう一度押してください。",
+    tooLarge: "この記事の本文が長すぎるため（200万字まで）、コピーしませんでした。",
+    tooManyImages: "この記事の画像が多すぎるため（20枚まで）、コピーしませんでした。",
+    partial: "まだ画面に出ていない記事があります。下まで送ってからもう一度押してください。",
+    registered: (name) => `このアカウント（${name}）を登録しました。これからは、このアカウントのマガジンの一覧・マガジン・記事の画面で押しても読めます。`,
+    clipboardFailed: (detail) =>
+      `note の画面を読みましたが、クリップボードへ置けませんでした（${detail}）。ブラウザの許可を確認してから、もう一度押してください。`,
+  };
+
+  /** 渡すものが無かったとき（画面の種類ごと） */
+  function messageForNoteBackupEmpty(kind) {
+    if (kind === "list") {
+      return "この画面に公開中の記事が見つかりませんでした。下書きの記事は読めません（画面に記事の番号が出ていないため）。ページが読み込み終わってから、もう一度押してください。";
+    }
+    if (kind === "magazines") {
+      return "この画面にマガジンが見つかりませんでした。ページが読み込み終わってから、もう一度押してください。";
+    }
+    if (kind === "magazine") {
+      return "このマガジンに記事が見つかりませんでした。ページが読み込み終わってから、もう一度押してください。";
+    }
+    return "この記事の本文が見つかりませんでした。ページが読み込み終わってから、もう一度押してください。";
+  }
+
+  /**
+   * 置けたときの文。何をいくつ置いたかを言う。
+   * @param {object} envelope 置いた封筒（common/noteBackup.js の makeBackupEnvelope）
+   * @param {{partial?:boolean, registered?:string}} extra
+   */
+  function messageForNoteBackupCopied(envelope, extra) {
+    const e = envelope || {};
+    const x = extra || {};
+    const 数 = (list) => (Array.isArray(list) ? list.length : 0);
+    let 何;
+    if (e.kind === "list") {
+      何 = `公開中の記事 ${数(e.articles)}件の一覧`;
+    } else if (e.kind === "magazines") {
+      何 = `マガジン ${数(e.magazines)}件の一覧`;
+    } else if (e.kind === "magazine") {
+      何 = `マガジン「${e.title || ""}」の記事 ${数(e.articles)}件${e.total ? `（全部で ${e.total}件）` : ""}`;
+    } else {
+      const 画像 = 数(e.images);
+      何 = `記事「${e.title || ""}」${画像 > 0 ? `（画像のアドレス ${画像}件）` : ""}`;
+    }
+    let 文 = `${何}をクリップボードへコピーしました。`;
+    if (x.partial === true) {
+      文 += `\n${NOTE_BACKUP.partial}`;
+    }
+    if (typeof x.registered === "string" && x.registered !== "") {
+      文 += `\n${NOTE_BACKUP.registered(x.registered)}`;
+    }
+    return 文;
+  }
+
   /** 公募の一覧を読めなかったときの文（content/contestRead.js の reason）。 */
   function messageForContestsRead(result) {
     const r = result || {};
@@ -989,6 +1055,9 @@
     } else if (kind === "posted") {
       // 0.20.0。切っているときはコピーだけなので、「渡した」と言わない
       title = ok ? "話の番号を読みました" : "話の番号を読めませんでした";
+    } else if (kind === "noteBackup") {
+      // 1.4.0。受け手のアプリはまだ呼ばないので、「渡した」と言わない
+      title = ok ? "note から読みました" : "note から読めませんでした";
     } else if (kind === "rankings") {
       // 0.19.0。ランキングの画面で押したとき（お祝いの吹き出しを出さなかったとき）
       title = ok ? "順位を取得しました" : "順位を取得できませんでした";
@@ -1173,6 +1242,9 @@
     messageForPageState,
     STATS,
     CONTESTS,
+    NOTE_BACKUP,
+    messageForNoteBackupEmpty,
+    messageForNoteBackupCopied,
     messageForContestsRead,
     messageForContestsHanded,
     CHAPTERS_MENU_TITLE,

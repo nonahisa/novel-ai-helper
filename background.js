@@ -63,7 +63,8 @@ importScripts(
   "common/rankings.js",
   "common/posted.js",
   "common/pressLog.js",
-  "common/issueReport.js"
+  "common/issueReport.js",
+  "common/noteBackup.js"
 );
 
 const Envelope = globalThis.NPHEnvelope;
@@ -82,6 +83,7 @@ const Rankings = globalThis.NPHRankings;
 const Posted = globalThis.NPHPosted;
 const PressLog = globalThis.NPHPressLog;
 const IssueReport = globalThis.NPHIssueReport;
+const NoteBackup = globalThis.NPHNoteBackup;
 
 /**
  * 押したときの診断の記録（0.21.0。common/pressLog.js）の保存の鍵。ほかの鍵とは別に置く——
@@ -750,24 +752,38 @@ function 確認の窓を待っているか(tabId) {
 }
 
 /**
- * 押したタブにだけ、貼り込みの係を入れる（1.2.0。note）。
+ * 押したタブへ入れる係の並び（拡張に同梱したファイルだけ）。並びはここ1か所に置く（test/redLine.test.js が中身を見る）。
+ * - 貼り込み：note の記事の編集画面へ原稿を入れる係（1.2.0）
+ * - noteのバックアップ：note の4つの画面から、作者が押したときに1回だけ読む係（1.4.0）
+ */
+const 押したときに入れる係 = {
+  貼り込み: [
+    "common/messages.js",
+    "common/guard.js",
+    "common/match.js",
+    "common/richText.js",
+    "content/sites.js",
+    "content/fill.js",
+  ],
+  noteのバックアップ: ["common/richText.js", "common/noteBackup.js", "content/noteBackupRead.js"],
+};
+
+/**
+ * 押したタブにだけ、係を入れる（1.2.0。note。1.4.0 から、入れる並びを名で選ぶ）。
  *
  * manifest の入る範囲（content_scripts.matches）にサイトを足すと、いま使っている人の拡張が「新しい許可を承認する」まで
  * 止まる（Chrome の決まり）。そこで、作者がツールバーのアイコンを押したときに Chrome がくれる、そのタブだけの一時の許し
- * （activeTab）で、押したタブにだけ係を入れる（scripting）。開いただけでは入らない。2度入れても係は1つしか動かない（fill.js）
+ * （activeTab）で、押したタブにだけ係を入れる（scripting）。開いただけでは入らない。2度入れても係は1つしか動かない
+ * （fill.js・noteBackupRead.js）
  */
-async function 押したタブへ係を入れる(tabId) {
+async function 押したタブへ係を入れる(tabId, 種類) {
+  if (!Object.prototype.hasOwnProperty.call(押したときに入れる係, 種類)) {
+    return false;
+  }
   try {
     await chrome.scripting.executeScript({
       target: { tabId },
-      files: [
-        "common/messages.js",
-        "common/guard.js",
-        "common/match.js",
-        "common/richText.js",
-        "content/sites.js",
-        "content/fill.js",
-      ],
+      files: 押したときに入れる係[種類],
     });
     return true;
   } catch (_e) {
@@ -800,7 +816,7 @@ async function 貼り込む(tab, url, 読んだもの) {
   // 作者の答え 2026-12-06「押したときだけ入る形」）。入れられなければ頼まない
   const サイト = Sites.siteById(envelope.site);
   if (サイト && サイト.injectOnPress === true) {
-    const 入れた = await 押したタブへ係を入れる(tab.id);
+    const 入れた = await 押したタブへ係を入れる(tab.id, "貼り込み");
     if (!入れた) {
       知らせる("fill", false, Messages.PAGE.notReady, "page-not-ready");
       return;
@@ -1333,6 +1349,115 @@ async function 公募を読んで渡す(tab, url, 渡す) {
 }
 
 /**
+ * note の4つの画面で押したとき（1.4.0）：開いている1画面だけを読み、バックアップの封筒にしてクリップボードへ置く。
+ *
+ * 作者の直の一言（2026-12-13）「私が開いた画面で押したときだけ既存の記事とマガジンの一覧を読む」。
+ * 作者の答え（同じ日）「一覧では公開中だけ渡す」「公開画面で押したときだけ、登録したアカウントの記事を読む」。
+ * - 自分の記事の一覧（note.com/notes。本人しか開けない）で読めたら、記事のアドレスから読めたアカウント名を登録する
+ * - マガジンの一覧・マガジン・記事は、アドレスのアカウント名が登録済みのときだけ、係を入れて読む（無ければ係も入れない）
+ * 公募と同じく、**読めなければ何も置かない**（前にコピーしたものを消さない）。受け手のアプリを呼ぶ口はまだ無いので、置くだけ。
+ */
+async function noteを読んで渡す(tab, 画面) {
+  if (画面.kind !== "list") {
+    const 登録 = await noteの登録を読む();
+    if (!NoteBackup.isNoteAccountRegistered(登録, 画面.account)) {
+      const 無い = 登録.accounts.length === 0;
+      知らせる(
+        "noteBackup",
+        false,
+        無い ? Messages.NOTE_BACKUP.noAccount : Messages.NOTE_BACKUP.otherAccount,
+        無い ? "note-no-account" : "note-other-account"
+      );
+      return;
+    }
+  }
+  const 入れた = await 押したタブへ係を入れる(tab.id, "noteのバックアップ");
+  if (!入れた) {
+    知らせる("noteBackup", false, Messages.NOTE_BACKUP.notReady, "note-not-ready");
+    return;
+  }
+  const 読んだ = await ページへ頼む(tab.id, { type: "read-note-backup" });
+  if (!読んだ) {
+    知らせる("noteBackup", false, Messages.NOTE_BACKUP.notReady, "note-not-ready");
+    return;
+  }
+  const data = 読んだ.data && typeof 読んだ.data === "object" ? 読んだ.data : null;
+  // 返事が、押した画面のアドレスと合うか（画面の種類・アカウント名・番号）。合わなければ置かない
+  const 合う =
+    読んだ.ok === true &&
+    data !== null &&
+    読んだ.kind === 画面.kind &&
+    (画面.kind === "list" || data.account === 画面.account) &&
+    (画面.id === undefined || data.id === 画面.id);
+  if (!合う) {
+    知らせる("noteBackup", false, Messages.NOTE_BACKUP.notFound, "note-read");
+    return;
+  }
+  // 自分の記事の一覧で読めたアカウントを登録する（本人しか開けない画面なので、ここだけで登録する）
+  let 登録した;
+  if (画面.kind === "list" && typeof data.account === "string") {
+    登録した = await noteのアカウントを登録する(data.account);
+  }
+  const 封 = NoteBackup.makeBackupEnvelope(画面.kind, data, new Date().toISOString());
+  if (!封.ok) {
+    if (封.reason === "too-large") {
+      知らせる("noteBackup", false, Messages.NOTE_BACKUP.tooLarge, "note-too-large");
+    } else if (封.reason === "too-many-images") {
+      知らせる("noteBackup", false, Messages.NOTE_BACKUP.tooManyImages, "note-too-many-images");
+    } else if (封.reason === "empty") {
+      知らせる("noteBackup", false, Messages.messageForNoteBackupEmpty(画面.kind), "note-empty");
+    } else {
+      知らせる("noteBackup", false, Messages.NOTE_BACKUP.notFound, "note-read");
+    }
+    return;
+  }
+  const 置けた = await クリップボードに頼む({ type: "write", text: JSON.stringify(封.envelope) });
+  if (!置けた.ok) {
+    知らせる("noteBackup", false, Messages.NOTE_BACKUP.clipboardFailed(置けた.detail), "clipboard-write");
+    return;
+  }
+  知らせる(
+    "noteBackup",
+    true,
+    Messages.messageForNoteBackupCopied(封.envelope, {
+      partial: 画面.kind === "magazine" && 読んだ.partial === true,
+      registered: 登録した,
+    })
+  );
+  // 「統合小説執筆環境へ渡す」が入っていても、受け手の取り込み口（vscodeLinkAfter）に note のバックアップは無いので、置くだけ
+  const リンク = Actions.vscodeLinkAfter({ kind: "noteBackup", copied: true });
+  if (リンク) {
+    VSCodeを呼ぶ(tab.id, リンク);
+  }
+}
+
+/**
+ * note の登録したアカウント（1.4.0。common/noteBackup.js）の保存の鍵。ほかの鍵とは別に置く——受け手へ渡す束にも、
+ * 障害報告にも入れない。押したときの照らしにだけ使う。
+ */
+const noteの登録の鍵 = "noteAccounts";
+
+async function noteの登録を読む() {
+  try {
+    const 読めた = await chrome.storage.local.get(noteの登録の鍵);
+    return NoteBackup.normalizeNoteAccounts(読めた && 読めた[noteの登録の鍵]);
+  } catch (_e) {
+    return NoteBackup.normalizeNoteAccounts(undefined);
+  }
+}
+
+/** 登録する。新しく登録したときだけ名を返す（知らせに添えるため）。前からあれば undefined */
+function noteのアカウントを登録する(name) {
+  return 順に(async () => {
+    const 前 = await noteの登録を読む();
+    const 新しい = !NoteBackup.isNoteAccountRegistered(前, name);
+    const 後 = NoteBackup.addNoteAccount(前, name, new Date().toISOString());
+    await chrome.storage.local.set({ [noteの登録の鍵]: 後 });
+    return 新しい && NoteBackup.isNoteAccountRegistered(後, name) ? name : undefined;
+  }).catch(() => undefined);
+}
+
+/**
  * カクヨムの作品管理の画面で「章立てを取得」を選んだとき（0.13.0）：
  * 大見出しと話の並びを読んで、クリップボードへ置く。
  *
@@ -1423,6 +1548,15 @@ async function 実行する(tab, 予備のURL) {
   try {
     const 決まり = await できることを決める(url);
     kind = 決まり.行い.kind;
+    // 1.4.0：note の4つの画面（自分の記事の一覧・マガジンの一覧・マガジン・記事の公開画面）。押したときだけ1画面を読む。
+    // 編集画面（editor.note.com）は当たらない（今までどおり貼り込み）
+    const note画面 = NoteBackup.classifyNotePage(url);
+    if (note画面 && tab && typeof tab.id === "number") {
+      kind = "noteBackup";
+      した = "note-backup";
+      await noteを読んで渡す(tab, note画面);
+      return;
+    }
     // 1.1.3：このタブで貼り込みの確認の窓が開いたまま。ページへ頼むと窓が閉じるまで返らないので、頼まない
     if (kind === "fill" && tab && typeof tab.id === "number" && 確認の窓を待っているか(tab.id)) {
       した = "fill";

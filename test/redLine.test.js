@@ -511,6 +511,16 @@ describe("越えない一線（コードで強制する）", () => {
     for (const f of 呼び出し.match(/"([^"]+)"/g) || []) {
       expect(f).toMatch(/^"(common|content)\/[\w]+\.js"$/);
     }
+    // 1.4.0：入れるファイルの並びは、名前つきの1か所（押したときに入れる係。貼り込み用・note のバックアップ用）に置いた。
+    // 呼び出しの files はその並びを受けるだけなので、並びの中身も拡張の中のファイルだけかを見る
+    const 並び = /const 押したときに入れる係 = \{([\s\S]*?)\n\};/.exec(裏方);
+    expect(並び).not.toBeNull();
+    const 並びの名 = 並び[1].match(/"([^"]+)"/g) || [];
+    expect(並びの名.length).toBeGreaterThan(0);
+    for (const f of 並びの名) {
+      expect(f).toMatch(/^"(common|content)\/[\w]+\.js"$/);
+    }
+    expect(呼び出し).toMatch(/\bfiles\s*:\s*押したときに入れる係\s*\[/);
     const 検体 = [
       [/chrome\s*\.\s*scripting\s*\.\s*(registerContentScripts|updateContentScripts|insertCSS)/, "chrome.scripting.registerContentScripts([]);"],
       [/tabs\s*\.\s*executeScript/, "browser.tabs.executeScript({ code });"],
