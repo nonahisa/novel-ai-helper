@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8" />
+<title>自分の記事｜note</title>
+</head>
+<body>
+<!--
+  note の自分の記事の一覧（https://note.com/notes。本人しか開けない）の見本。画面の自動テスト（test/e2e/noteBackup.test.js）が、
+  本物のサイトの代わりに Playwright の route で返す。**本物のページの写しではない**——読み取り係（content/noteBackupRead.js の
+  記事の一覧）が当てにしている形（2026-12-13 に作者の Chrome で読んだ形。docs/実装の残り.md の「本物の画面の形」）だけを真似た：
+  - 見出し「記事一覧」の下に li が並ぶ。1行に題（h3）・本文の頭・状態（「下書き」「公開中」）・日時（「2026年12月12日 17:17」の形）
+  - **公開中の記事だけ** a[href] に https://note.com/<アカウント名>/n/<記事の番号> がある。下書きには番号が出ていない
+  - 公開中の記事は、絵と題の2か所から同じ記事へリンクしている（同じ記事を2度数えないかを見る）
+  アカウント名（sample_writer）と番号は架空。要素は1つずつ改行する（本物の DOM の textContent は、要素のあいだに空白が無いと字がくっつくため）
+-->
+<header>
+  <nav>
+    <ul>
+      <li><a href="https://note.com/">ホーム</a></li>
+      <li><a href="https://note.com/sample_writer">sample_writer</a></li>
+    </ul>
+  </nav>
+</header>
+<main>
+  <h2>記事一覧</h2>
+  <ul class="articles">
+    <li>
+      <div>
+        <div>
+          <h3>【試し】書きかけの話</h3>
+          <p>まだ途中の本文の頭です。</p>
+          <div>
+            <span>下書き</span>
+            <span>2026年12月12日 17:17</span>
+          </div>
+        </div>
+        <button type="button">編集</button>
+      </div>
+    </li>
+    <li>
+      <div>
+        <a href="https://note.com/sample_writer/n/n1a2b3c4d5e6f"><img alt="" src="https://assets.st-note.com/production/uploads/images/1/thumb_a.png" /></a>
+        <div>
+          <a href="https://note.com/sample_writer/n/n1a2b3c4d5e6f"><h3>第1話 春の雨</h3></a>
+          <p>傘を忘れた朝の話です。</p>
+          <div>
+            <span>公開中</span>
+            <span>2026年11月28日 16:16</span>
+          </div>
+        </div>
+      </div>
+    </li>
+    <li>
+      <div>
+        <div>
+          <h3>次の話の覚え書き</h3>
+          <p>筋だけ書いておく。</p>
+          <div>
+            <span>下書き</span>
+            <span>2026年11月25日 8:30</span>
+          </div>
+        </div>
+        <button type="button">編集</button>
+      </div>
+    </li>
+    <li>
+      <div>
+        <div>
+          <a href="https://note.com/sample_writer/n/n2b3c4d5e6f7a"><h3>第2話 夏の窓</h3></a>
+          <p>窓を開けた午後の話です。</p>
+          <div>
+            <span>公開中</span>
+            <span>2026年11月20日 9:05</span>
+          </div>
+        </div>
+      </div>
+    </li>
+    <li>
+      <div>
+        <div>
+          <a href="https://note.com/sample_writer/n/n3c4d5e6f7a8b"><h3>あとがき</h3></a>
+          <p>読んでくださった方へ。</p>
+          <div>
+            <span>公開中</span>
+            <span>2026年11月1日 21:00</span>
+          </div>
+        </div>
+      </div>
+    </li>
+  </ul>
+</main>
+</body>
+</html>

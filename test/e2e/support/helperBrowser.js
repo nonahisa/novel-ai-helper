@@ -56,6 +56,13 @@ export const PAGES = {
   narouManage: "https://syosetu.com/usernovelmanage/top/ncode/1234567/",
   // 1.2.0：note の記事の編集画面（拡張は入る範囲に持たず、押したときだけ係を入れる。test/e2e/note.test.js）
   noteEdit: "https://editor.note.com/notes/n0a1b2c3d4e5f/edit/",
+  // 1.4.0：note のバックアップの4つの画面（押したときだけ係を入れて、その1画面を読む。test/e2e/noteBackup.test.js）。
+  // アカウント名・番号は架空。other_writer は登録していないアカウント（中身は同じ記事の見本。係を入れないので読まれない）
+  noteNotes: "https://note.com/notes",
+  noteMagazines: "https://note.com/sample_writer/magazines",
+  noteMagazine: "https://note.com/sample_writer/m/m1a2b3c4d5e6f",
+  noteArticle: "https://note.com/sample_writer/n/n1a2b3c4d5e6f",
+  noteArticleOther: "https://note.com/other_writer/n/n9f8e7d6c5b4a",
 };
 
 const 見本の表 = new Map([
@@ -68,6 +75,11 @@ const 見本の表 = new Map([
   [PAGES.novelportal, "novelportal-bungakusyou.html"],
   [PAGES.narouManage, "narou-manage.html"],
   [PAGES.noteEdit, "note-new.html"],
+  [PAGES.noteNotes, "note-notes.html"],
+  [PAGES.noteMagazines, "note-magazines.html"],
+  [PAGES.noteMagazine, "note-magazine.html"],
+  [PAGES.noteArticle, "note-article.html"],
+  [PAGES.noteArticleOther, "note-article.html"],
 ]);
 
 /** 待つ（肯定の確かめは、固定の時間ではなくこれで待つ）。 */

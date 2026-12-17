@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8" />
+<title>連載『春の雨』｜sample_writer｜note</title>
+</head>
+<body>
+<!--
+  note のマガジン（https://note.com/<アカウント名>/m/<マガジンの番号>）の見本。画面の自動テスト（test/e2e/noteBackup.test.js）が返す。
+  **本物のページの写しではない**——読み取り係（content/noteBackupRead.js のマガジン）が当てにしている形
+  （2026-12-13 に作者の Chrome で読んだ形。docs/実装の残り.md の「本物の画面の形」）だけを真似た：
+  - 題は h1。件数「N件」が画面に出る（係は main の字の最初の「N件」を読む。だからそれより前に「数字＋件」を置かない）
+  - 記事は https://note.com/<アカウント名>/n/<記事の番号>?magazine_key=<マガジンの番号>。アカウント名で本人の記事か他人の記事かが分かる
+  - **開いた直後は件数より少なく並び、下まで送ると残りが出る**（本物は 28件→50件）。見本は 5件のうち3件を並べ、
+    window.下まで送る() で残りの2件を足す（本物の後から読み込む動きの代わり。係は自分では送らない）
+  - 脇に、別のマガジンの記事（magazine_key が違う）が1つ。これは読まない
+  アカウント名と番号は架空。要素は1つずつ改行する（textContent で字がくっつかないように）
+-->
+<header>
+  <a href="https://note.com/sample_writer">sample_writer</a>
+</header>
+<main>
+  <h1>連載『春の雨』</h1>
+  <p>季節の連作短編をまとめています。</p>
+  <span>5件</span>
+  <div class="articles" id="記事の並び">
+    <div class="a-card">
+      <a href="https://note.com/sample_writer/n/n1a2b3c4d5e6f?magazine_key=m1a2b3c4d5e6f">
+        <h3>第1話 春の雨</h3>
+      </a>
+      <span>sample_writer</span>
+    </div>
+    <div class="a-card">
+      <a href="https://note.com/sample_writer/n/n2b3c4d5e6f7a?magazine_key=m1a2b3c4d5e6f">
+        <h3>第2話 夏の窓</h3>
+      </a>
+      <span>sample_writer</span>
+    </div>
+    <div class="a-card">
+      <a href="https://note.com/other_writer/n/n9f8e7d6c5b4a?magazine_key=m1a2b3c4d5e6f">
+        <h3>寄稿：雨の日の話</h3>
+      </a>
+      <span>other_writer</span>
+    </div>
+  </div>
+</main>
+<aside>
+  <h2>ほかのマガジンの記事</h2>
+  <div class="a-card">
+    <a href="https://note.com/sample_writer/n/n3c4d5e6f7a8b?magazine_key=m4d5e6f7a8b9c">
+      <h3>あとがき</h3>
+    </a>
+  </div>
+</aside>
+<script>
+  // 下まで送ったときに後から読み込まれる2件（本物の動きの代わり。テストが呼ぶ）
+  window.下まで送る = function () {
+    const 並び = document.getElementById("記事の並び");
+    for (const [番号, 題] of [
+      ["n4d5e6f7a8b9c", "第3話 秋の道"],
+      ["n5e6f7a8b9c0d", "第4話 冬の灯"],
+    ]) {
+      const 札 = document.createElement("div");
+      札.className = "a-card";
+      const a = document.createElement("a");
+      a.setAttribute("href", `https://note.com/sample_writer/n/${番号}?magazine_key=m1a2b3c4d5e6f`);
+      const h3 = document.createElement("h3");
+      h3.textContent = 題;
+      a.appendChild(h3);
+      const 名 = document.createElement("span");
+      名.textContent = "sample_writer";
+      札.append(a, "\n", 名);
+      並び.append("\n", 札);
+    }
+  };
+</script>
+</body>
+</html>

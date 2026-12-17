@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8" />
+<title>第1話 春の雨｜sample_writer｜note</title>
+</head>
+<body>
+<!--
+  note の記事の公開画面（https://note.com/<アカウント名>/n/<記事の番号>）の見本。画面の自動テスト（test/e2e/noteBackup.test.js）が返す。
+  登録していないアカウントのアドレス（other_writer）にも同じ見本を返す（アカウント名はアドレスから決まる。そのときは係を入れないので読まれない）。
+  **本物のページの写しではない**——読み取り係（content/noteBackupRead.js の記事）が当てにしている形
+  （2026-12-13 に作者の Chrome で読んだ形）だけを真似た：
+  - 題は h1（文書に1つだけ）・本文は div[data-name="body"]・公開日時は time[datetime]・扉絵は img[alt="見出し画像"]
+  - 書き手のアイコンも assets の画像なので、扉絵とは alt で分ける
+  - 本文の中は、見出し（属性つき）・段落（b の太字）・画像（figure。https のアドレス）・段落。本文の外にコメントの欄がある
+  本文の欄の中は、本物と同じく要素のあいだに空白を置かない（組み直した HTML をそのまま比べるため）。アカウント名と番号は架空
+-->
+<header>
+  <a href="https://note.com/sample_writer"><img alt="sample_writer" src="https://assets.st-note.com/production/uploads/images/0/icon_sample.png" /></a>
+</header>
+<main>
+  <article>
+    <img alt="見出し画像" src="https://assets.st-note.com/production/uploads/images/9/cover_sample.png" />
+    <h1>第1話 春の雨</h1>
+    <div>
+      <a href="https://note.com/sample_writer">sample_writer</a>
+      <time datetime="2026-11-28T16:16:35.000+09:00">2026年11月28日 16:16</time>
+    </div>
+    <div data-name="body" class="note-common-styles__textnote-body"><h2 name="a1" id="a1">雨の朝</h2><p name="p1" id="p1">傘を<b>忘れた</b>。</p><figure name="f1"><img src="https://assets.st-note.com/production/uploads/images/1/sample_a.png?width=800" alt="" width="620"><figcaption></figcaption></figure><p name="p2" id="p2">駅まで走った。</p></div>
+    <section class="comments">
+      <h2>コメント</h2>
+      <p>続きを楽しみにしています。</p>
+    </section>
+  </article>
+</main>
+</body>
+</html>
