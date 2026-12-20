@@ -321,12 +321,12 @@ async function 貼り込む(画面, 封筒, { 確認の答え = true, 確認の�
 const 封筒 = (上書き = {}) => ({ site: "note", title: "第1話 港", body: "　霧が出ていた。\n\n　鐘が鳴った。", ...上書き });
 
 describe("note の記事の編集画面へ貼り込む（content/fill.js。1.2.0）", () => {
-  it("題は題の欄へ、本文は1行1段落の HTML にして貼り付けの出来事で渡す", async () => {
+  it("題は題の欄へ、本文は note の改行の形の HTML にして貼り付けの出来事で渡す", async () => {
     const 画面 = 編集画面();
     const 結果 = await 貼り込む(画面, 封筒());
     expect(結果.ok).toBe(true);
     expect(画面.題.value).toBe("第1話 港");
-    expect(画面.本文.貼った).toEqual([{ html: "<p>　霧が出ていた。</p><p></p><p>　鐘が鳴った。</p>", files: 0 }]);
+    expect(画面.本文.貼った).toEqual([{ html: "<p>　霧が出ていた。</p><p>　鐘が鳴った。</p>", files: 0 }]);
     // 字をまるごと置き換えない（ProseMirror がつぶれるため）
     expect(画面.本文.配った).toEqual(["paste"]);
   });

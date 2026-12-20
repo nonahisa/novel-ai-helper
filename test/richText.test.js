@@ -9,12 +9,22 @@ const RichText = require("../common/richText.js");
  * 受け手が渡す HTML は**素通しにしない**。決めたタグだけを、属性を付けずに組み直す。
  */
 describe("文字だけの本文から、貼る HTML を作る（plainToHtml）", () => {
-  it("1行を1段落にし、空の行は空の段落にする（note で Enter を押したのと同じ形）", () => {
-    expect(RichText.plainToHtml("一行目\n二行目\n\n四行目")).toBe("<p>一行目</p><p>二行目</p><p></p><p>四行目</p>");
+  // 本物の形（2026-12-20、作者が note の編集欄でコピーした中身。統合経由）：Enter 1回は同じ段落の中の <br>、2回で段落が分かれる
+  it("続く行は同じ段落の中の <br> でつなぎ、空の行1つで段落を分ける（note の編集欄と同じ形）", () => {
+    expect(RichText.plainToHtml("いち\nに\n\nさん\nよん")).toBe("<p>いち<br>に</p><p>さん<br>よん</p>");
+  });
+
+  it("2つ目からの空の行は、空の段落として残す（空白だけの行も空の行）", () => {
+    expect(RichText.plainToHtml("前\n\n\n後")).toBe("<p>前</p><p></p><p>後</p>");
+    expect(RichText.plainToHtml("前\n\n　\n\n後")).toBe("<p>前</p><p></p><p></p><p>後</p>");
+  });
+
+  it("終わりの改行1つでは、空の段落を足さない", () => {
+    expect(RichText.plainToHtml("一\n")).toBe("<p>一</p>");
   });
 
   it("改行が \\r\\n でも同じ", () => {
-    expect(RichText.plainToHtml("一\r\n二")).toBe("<p>一</p><p>二</p>");
+    expect(RichText.plainToHtml("一\r\n二")).toBe("<p>一<br>二</p>");
   });
 
   it("文の中の < > & \" は字として残す（タグにしない）", () => {
@@ -27,6 +37,12 @@ describe("文字だけの本文から、貼る HTML を作る（plainToHtml）",
 });
 
 describe("受け手の HTML を、決めたタグだけで組み直す（sanitizeToSegments）", () => {
+  it("箇条書き・引用・見出し・段落の中の <br> を落とさない（統合の形 2026-12-20）", () => {
+    const html =
+      "<h2>大<br>見出し</h2><p>いち<br>に</p><p></p><ul><li>ご<br>ろく</li></ul><ol><li>一<br>二</li></ol><blockquote>引<br>用</blockquote>";
+    expect(RichText.sanitizeToSegments(html).segments).toEqual([{ kind: "html", html }]);
+  });
+
   it("見出し・段落・太字・引用・区切り線・改行は残す", () => {
     const r = RichText.sanitizeToSegments(
       "<h2>大</h2><h3>小</h3><p>文<strong>太</strong><br>次</p><blockquote><p>引</p></blockquote><hr>"

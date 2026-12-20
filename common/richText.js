@@ -78,15 +78,36 @@
   }
 
   /**
-   * 文字だけの本文から貼る HTML を作る。1行を1段落にし、空の行は空の段落にする
-   * （note の編集欄で Enter を押して改行したのと同じ形。空の段落は1行空けとして残る）。
+   * 文字だけの本文から貼る HTML を作る。続く行は1つの段落の中で <br> でつなぎ、空の行1つで段落を分ける。
+   * 2つ目からの空の行は、空の段落として残す。
+   *
+   * note の編集欄の形（2026-12-20、作者が note でコピーした中身。統合経由）：Enter 1回は段落の中の <br>、2回で段落が分かれる。
+   * それまでは1行を1段落にしていて、行の間が広く空いていた。
    */
   function plainToHtml(body) {
-    return String(body)
-      .replace(/\r\n?/g, "\n")
-      .split("\n")
-      .map((line) => `<p>${escapeText(line)}</p>`)
-      .join("");
+    let html = "";
+    let lines = [];
+    let blanks = 0;
+    const flush = () => {
+      if (lines.length > 0) {
+        html += `<p>${lines.join("<br>")}</p>`;
+        lines = [];
+      }
+    };
+    for (const line of String(body).replace(/\r\n?/g, "\n").split("\n")) {
+      if (line.trim() === "") {
+        flush();
+        blanks += 1;
+        if (blanks > 1) {
+          html += "<p></p>";
+        }
+        continue;
+      }
+      blanks = 0;
+      lines.push(escapeText(line));
+    }
+    flush();
+    return html;
   }
 
   /** タグの文字列から、名前と data-ref を取り出す */

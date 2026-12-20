@@ -171,6 +171,14 @@ describe("記事の編集画面の本文を、貼り込みと同じタグの HTM
     );
   });
 
+  it("本物の note の改行（段落の中の <br>）と箇条書き（li の中の p）は、そのままの形で渡す（2026-12-20）", () => {
+    const 本物 = "<p>いち<br>に</p><p>さん<br>よん<br></p><ul><li><p>ご<br>ろく</p></li><li><p></p></li></ul>";
+    expect(B.articleHtmlFromEditor(本物).html).toBe(本物);
+    expect(B.articleHtmlFromEditor('<p name="a" id="a">いち<br>に</p><ul name="b"><li><p name="c">ご<br/>ろく</p></li></ul>').html).toBe(
+      "<p>いち<br>に</p><ul><li><p>ご<br>ろく</p></li></ul>"
+    );
+  });
+
   it("字の実体参照は崩さない（& < > はそのまま字として残る）", () => {
     expect(B.articleHtmlFromEditor("<p>A &amp; B &lt;c&gt;</p>").html).toBe("<p>A &amp; B &lt;c&gt;</p>");
   });

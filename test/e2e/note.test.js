@@ -131,7 +131,7 @@ describe("note の貼り込み（1.2.0）", () => {
       expect(await 見本の記録(ページ)).toEqual({ 文の貼り付け: 1, 画像の貼り付け: 0, 上げた: 0 });
     }));
 
-  it("html の無い原稿：本文の字から1行1段落で入る", () =>
+  it("html の無い原稿：続く行は段落の中の改行、空の行で段落が分かれて入る", () =>
     withHelper(async (h) => {
       const ページ = await 開く(h);
       await 置く(h, { "novelai-post": 1, site: "note", title: "題", body: "一行目\n二行目\n\n四行目" });
@@ -139,10 +139,10 @@ describe("note の貼り込み（1.2.0）", () => {
       expect((await 知らせを待つ(h)).title).toBe("貼り込みました");
       const 並び = (await 本文の並び(ページ)).map((c) => [c.tag, c.text]);
       expect(並び.filter(([, t]) => t !== "")).toEqual([
-        ["P", "一行目"],
-        ["P", "二行目"],
+        ["P", "一行目二行目"],
         ["P", "四行目"],
       ]);
+      expect(await ページ.evaluate(() => Array.from(document.querySelectorAll("div.ProseMirror p")).find((p) => p.textContent !== "").innerHTML)).toBe("一行目<br>二行目");
     }));
 
   it("画像つきの原稿：目印の位置に画像が1枚ずつ入り、note のサーバーのアドレスに変わってから目印が消える", () =>
