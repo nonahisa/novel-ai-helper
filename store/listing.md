@@ -109,6 +109,6 @@ Issues：https://github.com/nonahisa/novel-ai-helper/issues
 | ランキングの画面のお祝いと順位（カクヨム・アルファポリス。登録した作品の行だけ・なろうは入らない・風船と花火・動きを減らす設定では文だけ） | `manifest.json` の `content_scripts[4]`、`content/statsSites.js` の `RANKING_SITES`、`content/read.js` の `readRankings`、`common/rankings.js`（0.19.0）。実機は未確認 |
 | 公募の一覧（ノベルポータル・ツクリテミライ）／章立て（カクヨムの作品管理の右クリック） | `content/contestSites.js`・`content/contestRead.js`（0.12.0）、`content/chapterRead.js`（0.13.0） |
 | 「渡す」を切っている間は集計が開き、公募と章立てはクリップボードへ置くだけ | README の「その3」「その4」、`background.js` の `渡すか()` |
-| note の記事のバックアップ（押したときだけ・その1画面だけ・一覧は公開中だけ・登録したアカウントだけ・5つまで・画像はアドレスだけ・ページを送らない） | `common/noteBackup.js`（`classifyNotePage`・`makeBackupEnvelope`・`NOTE_ACCOUNTS_MAX`）、`content/noteBackupRead.js`、`background.js` の `noteを読んで渡す`。作者の直の一言 2026-12-13。本物の画面で押す試しはまだ |
+| note の記事のバックアップ（押したときだけ・その1画面だけ・一覧は公開中だけ・登録したアカウントだけ・5つまで・画像はアドレスだけ・ページを送らない） | `common/noteBackup.js`（`classifyNotePage`・`makeBackupEnvelope`・`NOTE_ACCOUNTS_MAX`）、`content/noteBackupRead.js`、`background.js` の `noteを読んで渡す`。作者の直の一言 2026-12-13。本物の画面で作者が押して確かめた（2026-12-20、4つの画面とも） |
 | 通信しない・投稿ボタンを押さない・ページへ差し込まない・新しいタブを開かない | `test/redLine.test.js` がソースを走査して見張る |
 | 拡張を削除すると保存が消える | `chrome.storage.local` は拡張を削除すると Chrome が消す（`common/settings.js` の注記にも同じ前提がある） |
