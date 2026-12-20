@@ -255,7 +255,7 @@ describe("説明のページの外へのリンク（0.10.0・0.14.2・1.0.1）",
         await 新しいタブ.close();
       }
       // Discord のリンクの字
-      expect(await 説明.textContent('a[href="https://discord.gg/6pcuUaCMax"]')).toContain("小説執筆部屋");
+      expect(await 説明.textContent('a[href="https://discord.gg/6pcuUaCMax"]')).toContain("小説と創作ツールの部屋");
     }));
 });
 
