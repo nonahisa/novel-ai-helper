@@ -93,5 +93,7 @@ describe("ランキング", () => {
     expect(読む([行("No.3", 作品ID), 行("4", "1177354054000000002")])).toMatchObject({ ok: false, reason: "no-data" });
     expect(読む([行("3", 作品ID)]).rankings[0].rank).toBe(3);
     expect(読む([行("4", "1177354054000000002")])).toMatchObject({ ok: true, rankings: [] });
+    // 順位の付かない差し込みの枠に自分の作品が出ただけなら、形は変わっていない（本物の画面にある）
+    expect(読む([行("", 作品ID), 行("4", "1177354054000000002")])).toMatchObject({ ok: true, rankings: [] });
   });
 });

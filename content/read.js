@@ -1294,9 +1294,11 @@
       if (!覚えた.has(照合.workId)) {
         continue;
       }
-      const rank = Stats.parseRank(短いテキスト(要素たち(枠, rows.rank)[0], 20));
+      const 順位の枠 = 要素たち(枠, rows.rank)[0];
+      const rank = Stats.parseRank(短いテキスト(順位の枠, 20));
       if (rank === undefined) {
-        順位を読めない = true;
+        // 順位の枠が無い・空なのは、サイトの差し込みの枠（カクヨムの日間総合に10枠ある。2026-11-14 の写し）。字があるのに読めないときだけ数える
+        順位を読めない = 順位を読めない || String((順位の枠 && 順位の枠.textContent) || "").trim() !== "";
         continue;
       }
       const 前 = 見つけた.get(照合.workId);
