@@ -29,6 +29,19 @@
     if (版) versionSlot.textContent = "v" + 版;
   }
 
+  /** アイコンを押す代わりのキー。ほかの画面で変えて戻ってきたときも、いまの割り当てを出す。 */
+  async function キーを映す() {
+    let 割り当て = null;
+    try {
+      割り当て = await chrome.commands.getAll();
+    } catch (e) {
+      return; // 読めないときは何も言わない（割り当てが無いとは言えない）
+    }
+    欄("press-key").textContent = 文言.describePressKey(割り当て);
+  }
+  キーを映す();
+  window.addEventListener("focus", キーを映す);
+
   /** 裏方へ頼む。返事が無いときも、ページが止まらないよう形を揃える。 */
   async function 頼む(依頼) {
     try {

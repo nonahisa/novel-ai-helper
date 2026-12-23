@@ -124,6 +124,18 @@ describe("入れた直後（0.8.0・0.11.0）", () => {
     }));
 });
 
+describe("キーで押す（1.4.0）", () => {
+  it("「アイコンを押す」にキーが割り当たり、説明のページにそのキーが出る", () =>
+    withHelper(async (h) => {
+      const 割り当て = await h.inWorker(async () => (await chrome.commands.getAll()).map((c) => [c.name, c.shortcut]));
+      // Mac では「⌥P」の形で返る
+      expect(割り当て).toEqual([["_execute_action", expect.stringMatching(/^(Alt\+|⌥)P$/)]]);
+      const 説明 = await h.openOptions();
+      await 説明.waitForFunction(() => /で押せます/.test(document.getElementById("press-key").textContent || ""));
+      expect(await 説明.textContent("#press-key")).toContain(割り当て[0][1]);
+    }));
+});
+
 describe("説明のページの溜まりの欄（0.9.0）", () => {
   it("［もう一度渡す］で、前に渡した分がもう一度クリップボードへ入り、受け手の合図へ向かう", () =>
     withHelper(async (h) => {

@@ -1229,7 +1229,22 @@
     },
   };
 
+  /**
+   * 説明のページに出す、キーの割り当ての一文（1.4.0）。
+   * ほかの拡張が先に同じキーを使っていると Chrome は割り当てないので、無いときは入れ方を言う。
+   * @param {Array<{name?: string, shortcut?: string}>|null|undefined} 割り当て chrome.commands.getAll() の返事
+   */
+  function describePressKey(割り当て) {
+    const 押す = (Array.isArray(割り当て) ? 割り当て : []).find((c) => c && c.name === "_execute_action");
+    const キー = 押す && 押す.shortcut;
+    const 場所 = "Chrome のアドレス欄に chrome://extensions/shortcuts と入れると開く画面";
+    return キー
+      ? `キーボードの ${キー} でも押せます（アイコンを押すのと同じです）。キーは、${場所}で変えられます。`
+      : `いま、アイコンを押す代わりのキーは割り当たっていません。${場所}で、この拡張の欄にキーを入れると使えます。`;
+  }
+
   const api = {
+    describePressKey,
     RANKINGS,
     AUTO_READ,
     APP_NAME,

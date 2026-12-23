@@ -27,6 +27,11 @@
       "32": "icons/toolbar32.png"
     }
   },
+  "commands": {
+    "_execute_action": {
+      "suggested_key": { "default": "Alt+P" }
+    }
+  },
   "background": {
     "service_worker": "background.js"
   },
