@@ -19,7 +19,7 @@ Chrome ウェブストアのデベロッパー ダッシュボード「ストア
 ご自分の作品の読者の反応（PV・ブックマーク・評価）を管理画面を開いたときに記録し、作品ごとに推移や離脱率を簡単に集計します。VS Code の「統合小説執筆環境」と一緒に使えば、原稿を投稿画面の欄へ入れることもできます。通信はしません。
 ```
 
-0.20.0〜1.1.4 でもこの文のまま正しい（1.1.4 で、下の詳しい説明の中のメニューの名を名詞の形にそろえ、「覚えた作品」を「登録した作品」と書き替えた）（アルファポリス・タグ・公募・ランキングのお祝い・話の番号・note の記事のバックアップは、下の詳しい説明に書いた）。
+0.20.0〜1.4.0 でもこの文のまま正しい（1.1.4 で、下の詳しい説明の中のメニューの名を名詞の形にそろえ、「覚えた作品」を「登録した作品」と書き替えた）（アルファポリス・タグ・公募・ランキングのお祝い・話の番号・note の記事のバックアップは、下の詳しい説明に書いた）。
 直すなら manifest.json を変えることになり、ZIP の中身が変わるので版を上げる（0.17.2）。2026-11-01 の提出の準備では直していない。
 
 ## カテゴリの候補
@@ -104,9 +104,9 @@ Issues：https://github.com/nonahisa/novel-ai-helper/issues
 | 入れた直後に説明のページが1回だけ開く | `background.js` の `onInstalled`（`details.reason === "install"`） |
 | 新しく入れたときは「渡す」が切ってある／切っていても貼り込める | `common/settings.js`、`background.js` の `実行する`（0.11.1） |
 | アルファポリスの話の作成画面へ貼り込み、章も選ぶ（「試験中」の字は外した） | `content/sites.js`・`content/fill.js`・`common/guard.js` の `pickChapterOption`。2026-11-01 に作者の Chrome で、0.14.2 の貼り込みと 0.15.0 の章を確かめた（引継ぎ書4章） |
-| アルファポリスのマイページ3つの画面を読み、ご本人しか開けないので自動で登録する／設定の画面は読むだけ | `manifest.json` の `content_scripts[1]`、`content/statsSites.js` の `ownerOnly`（0.17.0）。実機は未確認 |
+| アルファポリスのマイページ3つの画面を読み、ご本人しか開けないので自動で登録する／設定の画面は読むだけ | `manifest.json` の `content_scripts[1]`、`content/statsSites.js` の `ownerOnly`（0.17.0）。2026-11-01 に作者の Chrome で確かめた（引継ぎ書4章） |
 | タグ・連載中か完結かを読み、集計の見出しの下に出す・渡すデータに入る | `content/read.js`、`common/history.js` の `rememberFacts`（0.16.0） |
-| ランキングの画面のお祝いと順位（カクヨム・アルファポリス。登録した作品の行だけ・なろうは入らない・風船と花火・動きを減らす設定では文だけ） | `manifest.json` の `content_scripts[4]`、`content/statsSites.js` の `RANKING_SITES`、`content/read.js` の `readRankings`、`common/rankings.js`（0.19.0）。実機は未確認 |
+| ランキングの画面のお祝いと順位（カクヨム・アルファポリス。登録した作品の行だけ・なろうは入らない・風船と花火・動きを減らす設定では文だけ） | `manifest.json` の `content_scripts[4]`、`content/statsSites.js` の `RANKING_SITES`、`content/read.js` の `readRankings`、`common/rankings.js`（0.19.0）。読み取りは本物の画面の写し（`test/e2e/realRankings.test.js`）、流れは見本の画面で確かめた。作者の作品が載った本物の画面では見ていない（2026-12-06 に確かめの項目から外した） |
 | 公募の一覧（ノベルポータル・ツクリテミライ）／章立て（カクヨムの作品管理の右クリック） | `content/contestSites.js`・`content/contestRead.js`（0.12.0）、`content/chapterRead.js`（0.13.0） |
 | 「渡す」を切っている間は集計が開き、公募と章立てはクリップボードへ置くだけ | README の「その3」「その4」、`background.js` の `渡すか()` |
 | note の記事のバックアップ（押したときだけ・その1画面だけ・一覧は公開中だけ・登録したアカウントだけ・5つまで・画像はアドレスだけ・ページを送らない） | `common/noteBackup.js`（`classifyNotePage`・`makeBackupEnvelope`・`NOTE_ACCOUNTS_MAX`）、`content/noteBackupRead.js`、`background.js` の `noteを読んで渡す`。作者の直の一言 2026-12-13。本物の画面で作者が押して確かめた（2026-12-20、4つの画面とも） |

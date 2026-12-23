@@ -599,7 +599,10 @@ describe("note のバックアップの合図（1.4.0。統合と決めた形 20
     const 封 = { kind: "list", articles: [{}, {}] };
     const 渡した = Messages.messageForNoteBackupCopied(封, { handed: true });
     expect(渡した).toContain("公開中の記事 2件の一覧を統合小説執筆環境へ渡しました");
-    expect(渡した).toContain(`${Messages.NOTE_BACKUP.importVersion} 以上`);
+    // 要るバージョンが決まるまで（null）は番号を言わない。決めた日に「null 以上」と出さない
+    const 版 = Messages.NOTE_BACKUP.importVersion;
+    expect(版 === null || /^\d+\.\d+\.\d+$/.test(版)).toBe(true);
+    expect(渡した).toContain(版 === null ? "最新のバージョンに更新" : `${版} 以上に更新`);
     expect(渡した).toContain("クリップボードに入っています");
     expect(Messages.messageForNoteBackupCopied(封, { dropped: 2 })).toContain("写せなかった画像や埋め込みが 2件");
     expect(Messages.messageForNoteBackupCopied(封, { unknownTotal: true })).toContain(Messages.NOTE_BACKUP.unknownTotal);

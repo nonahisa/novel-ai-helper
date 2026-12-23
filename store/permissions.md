@@ -1,7 +1,7 @@
 # 審査欄に貼る文（プライバシーへの取り組み）
 
 Chrome ウェブストアのデベロッパー ダッシュボード「プライバシーへの取り組み（Privacy practices）」の各欄へ貼る文です。
-manifest.json（1.1.4）の権限・入るページの範囲を**1つ残らず**挙げてあります。権限を足した・減らした日は、ここも直してください
+manifest.json（1.4.0）の権限・入るページの範囲を**1つ残らず**挙げてあります。権限を足した・減らした日は、ここも直してください
 （`test/redLine.test.js` の「権限は最小のまま」が、manifest の権限の並びを見張っています）。
 
 ---
@@ -108,7 +108,7 @@ note の記事の編集画面（editor.note.com）で、作者がツールバー
 ・https://kakuyomu.jp/works/*/accesses?*
 　カクヨムのアクセス数の画面から、話ごとのPVを読むため。2ページ目以降（?page=2 など）もあるので2つ書いています。どなたの作品でも開ける画面なので、作者が「覚える」を選んだ作品だけを記録します。
 ・https://www.alphapolis.co.jp/mypage/novel/save_episode/*
-　アルファポリスの新しい話の投稿画面で、原稿を題と本文の欄へ入れるため。この範囲は話の編集画面（作品IDのあとに話の番号が続く URL）も含みますが、欄を埋めるのは新しい話の投稿画面と判定できたページだけで、それ以外のページでは何も読まず何も書きません。
+　アルファポリスの新しい話の投稿画面と話の編集画面（作品IDのあとに話の番号が続く URL）で、原稿を題と本文の欄へ入れ、章を選ぶため。編集画面では、置き換える前に毎回確認の窓を出します。また、編集画面で作者がアイコンを押したときは、投稿した話の番号と一緒に渡すため、画面の題の欄の字を読みます（本文は読みません）。どれも作者が押したときだけで、それ以外のページでは何も読まず何も書きません。
 ・https://www.alphapolis.co.jp/mypage/content
 ・https://www.alphapolis.co.jp/mypage/content?*
 ・https://www.alphapolis.co.jp/mypage/content/detail/*
@@ -138,14 +138,14 @@ note（`editor.note.com` の貼り込み、`note.com` の記事のバックア�
 
 ### 字数の上限に当たったときの短い版
 
-上の文は約1700字ある。ダッシュボードの欄に字数の上限があり、貼って入りきらないときは、次の短い版を貼る
+上の文は約2300字ある（2026-12-23 に数えた）。ダッシュボードの欄に字数の上限があり、貼って入りきらないときは、次の短い版を貼る
 （上限の字数は 2026-11-01 の時点で確かめていない。1000字前後と見て、短い版は1000字未満にしてある）。
 
 ```
 この拡張がページの中で動くのは次の画面だけです。
 ・kakuyomu.jp/my/works/*：カクヨムの作品管理（ご本人しか開けない）で読者の反応の数を読むためと、話の作成画面で原稿を題と本文の欄へ入れるため。
 ・kakuyomu.jp/works/*/accesses（と ?*）：アクセス数の画面で話ごとのPVを読むため。どなたの作品でも開けるので、作者が「覚える」を選んだ作品だけを記録します。
-・www.alphapolis.co.jp/mypage/novel/save_episode/*：アルファポリスの新しい話の投稿画面で、原稿を題と本文の欄へ入れ、章を選ぶため。
+・www.alphapolis.co.jp/mypage/novel/save_episode/*：アルファポリスの新しい話の投稿画面と話の編集画面で、原稿を題と本文の欄へ入れ、章を選ぶため。
 ・www.alphapolis.co.jp/mypage/content（と ?*）・/mypage/content/detail/*・/mypage/novel/save/*：アルファポリスのマイページ（ご本人しか開けない）で、ご自分の作品の読者の反応の数・タグ・連載の状態を読むため。設定の画面は読むだけで書き換えません。
 ・db.narou.fun/novels/*：なろうファンDB の作品のページで、ご自分の作品の読者の反応の数を読むため。「覚える」を選んだ作品だけを記録します。
 ・kakuyomu.jp/rankings/*、www.alphapolis.co.jp/novel/ranking/*：ランキングの画面。ご自分の作品として登録した作品の順位と作品名だけを読み、お祝いして記録します。ほかの方の作品は読みません。なろうのランキングには入りません。
@@ -165,9 +165,9 @@ note は押したタブにだけ入ります（貼り込みと記事のバック
 ```
 
 根拠：
-- `options.html` は `options.css` と `options.js`、`offscreen.html` は `offscreen.js`、`bubble.html`（0.14.0。アイコンの吹き出し）は `bubble.css` と `common/messages.js` と `common/rankings.js`（0.19.0）と `bubble.js` だけを読み込む（お祝いの風船・花火は CSS の図形だけで、画像も読み込まない）（外を指すのは Marketplace へのふつうのリンク1本で、スクリプトではない）
+- `options.html` は `options.css` と `options.js`、`offscreen.html` は `offscreen.js`、`bubble.html`（0.14.0。アイコンの吹き出し）は `bubble.css` と `common/messages.js` と `common/rankings.js`（0.19.0）と `bubble.js` だけを読み込む（お祝いの風船・花火は CSS の図形だけで、画像も読み込まない）（外を指すのは `options.html` のふつうのリンク4本〔Marketplace・Open VSX・Discord の招待・#不具合報告〕で、スクリプトではない）
 - `background.js` の `importScripts` はパッケージ内の `common/`・`content/` のファイルだけ
-- `test/redLine.test.js` の「HTTPを発する呼び出しが1つも無い」「文字列からコードを作って実行するコードが1つも無い」「ページへコードを注入する仕組みを使っていない」
+- `test/redLine.test.js` の「HTTPを発する呼び出しが1つも無い」「文字列からコードを作って実行するコードが1つも無い」「ページへコードを注入する仕組みは、押したタブへ同梱の係を入れる1か所だけ」
 
 ---
 
@@ -179,10 +179,10 @@ Chrome ウェブストアの決まりでは、**送らずにパソコンの中�
 
 | 種類 | 案 | 理由（コードの根拠） |
 |---|---|---|
-| 個人を特定できる情報（Personally identifiable information） | **チェックしない** | 名前・住所・メールアドレス・電話番号・ID番号を読まない。保存するのはサイトの種類と作品ID（作品を指す番号で、人を指すものではない）と作品名（登録した作品の題。0.13.1）と数だけ（`common/stash.js` の `rememberOwnWork`、`common/history.js` の記録の形） |
+| 個人を特定できる情報（Personally identifiable information） | **チェックしない** | 名前・住所・メールアドレス・電話番号・ID番号を読まない。保存するのはサイトの種類と作品ID（作品を指す番号で、人を指すものではない）と作品名（登録した作品の題。0.13.1）と数と、note の登録したアカウント名（1.4.0。5つまで。下の「迷うところ」）だけ（`common/stash.js` の `rememberOwnWork`、`common/history.js` の記録の形） |
 | 健康に関する情報（Health information） | チェックしない | 扱わない |
 | 財務情報と支払い情報（Financial and payment information） | チェックしない | 扱わない |
-| 認証情報（Authentication information） | チェックしない | パスワード欄のあるページでは降りる（`common/guard.js` の `isLoginLikePage`）。入力欄の値は読まない（`content/fill.js` の `collectInputDescriptors`・`content/read.js` の `入力欄の素性` が写すのは type と autocomplete と見えているかだけ）。Cookie に触れない（`test/redLine.test.js`） |
+| 認証情報（Authentication information） | チェックしない | パスワード欄のあるページでは降りる（`common/guard.js` の `isLoginLikePage`）。その見分けで入力欄の値は読まない（`content/fill.js` の `collectInputDescriptors`・`content/read.js` の `入力欄の素性` が写すのは type と autocomplete と見えているかだけ）。Cookie に触れない（`test/redLine.test.js`） |
 | 個人的なコミュニケーション（Personal communications） | チェックしない | コメント・レビューの文章は読まない。数だけ（`content/statsSites.js` の `metric`、長い文字は `MAX_LABEL_TEXT` で落とす） |
 | 位置情報（Location） | チェックしない | 扱わない |
 | ウェブ履歴（Web history） | **チェックする**（作者の裁定 2026-10-11「申告する」。下の「迷うところ」） | ページのURL・題・訪れた日時の一覧は保存しない。保存するのは登録した作品の作品IDと作品名（作品ごとにいちばん新しい1つだけ。0.13.1）と、数を読んだ日時だけ（`common/stash.js` の `makeItem` は URL を入れず、ページ番号だけ。作品名は `common/history.js` の `rememberTitle` が登録した作品の記録に添え、0.13.3 からは統合小説執筆環境へ渡す読者の反応のデータ（`content/read.js` の `封筒`）にも任意の欄 `title` として添える） |
