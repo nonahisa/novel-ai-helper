@@ -143,6 +143,8 @@
       欄("pending-text").textContent = `${文言.workLabel(訊きかけ.siteId, 訊きかけ.workId)}を、ご自分の作品として登録しますか？（${日時(訊きかけ.askedAt)}にお尋ねしました）`;
     }
 
+    // 一覧を読めてから保存を許す（読めないまま空の欄を保存すると、登録も集計の記録も消えるため）
+    欄("save-own").disabled = false;
     const 覚えた = 様子.ownWorks || [];
     // 保存は小文字に揃えてあるが、見せるのは大文字（Narou.fun は大文字の Nコードでしか作品のページを開かないため）
     欄("own-narou").value = 覚えた
