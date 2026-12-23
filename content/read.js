@@ -634,21 +634,34 @@
     return text === null ? undefined : 指定.parse(text);
   }
 
+  /** ページ送りの1枚目か（アクセス数の `?page=2` など）。印が無ければ1枚目 */
+  function 一ページ目か(url) {
+    const m = /[?&]page=(\d+)/.exec(String(url || ""));
+    return !m || Number(m[1]) <= 1;
+  }
+
   /**
    * 話ごとの表を読む（作品管理／アクセス数。表の指定は呼ぶ側が種類ごとに引いて渡す）。
    *
-   * 話数は**見出しの「第N話」「N話」から読む**。読めない行は「その表の何行目か」で代える
-   * ——順番も読めなければ、どの話の数字か分からないまま台帳へ入ることになる。
+   * 話数は**見出しの「第N話」「N話」から読む**。読めない行を「上から何番目か」で代えるのは、
+   * **1ページ目で、どの行も話数を持たないときだけ**（作者の答え 2026-12-23「混ざらないようにする」）。
+   * それまではいつも代えていて、「プロローグ・第1話」で1話が2件になり、アクセス数の2ページ目では51話が1話になっていた。
+   * 代えられない行は渡さない（どの話の数か分からないものを、別の話の数に混ぜない）。
+   *
+   * @returns {{entries:object[], unnumbered:number}} unnumbered＝話数が分からず渡さなかった行の数
    *
    * **rowFilter に当たらない行は読まない。** 作品管理ページには題も数字も入っていない
    * 控えの表がもう1つあり、拾うと全話が二重に母艦の台帳へ入る——台帳は追記なので、
    * **入ってしまえば作者には見分けが付かない**（0.4.0）。
    */
-  function 話ごとを読む(doc, 表の指定, Stats) {
+  function 話ごとを読む(doc, 表の指定, Stats, 一ページ目) {
     if (!表の指定) {
-      return [];
+      return { entries: [], unnumbered: 0 };
     }
     const entries = [];
+    // 話の行のあとに、数を1つも読めない行があったか（あれば、その後ろの行の順番は当てにならない）
+    let 数の無い行 = false;
+    let 順番がずれる = false;
     for (const 行 of 表の行たち(doc, 表の指定)) {
       if (Array.isArray(表の指定.rowFilter) && !最初の要素(行, 表の指定.rowFilter)) {
         continue;
@@ -676,8 +689,10 @@
       }
       if (Object.keys(metrics).length === 0) {
         // 見出しの行（「話」「応援」…）はここで落ちる
+        数の無い行 = entries.length > 0;
         continue;
       }
+      順番がずれる = 順番がずれる || 数の無い行;
       const 見出し = 最初の要素(行, 表の指定.heading);
       const 読めた話数 = 見出し
         ? Stats.parseEpisodeNumber(短いテキスト(見出し, 見出しの上限) || "")
@@ -687,7 +702,7 @@
         Object.assign(
           {
             scope: "episode",
-            episode: 読めた話数 === undefined ? entries.length + 1 : 読めた話数,
+            episode: 読めた話数,
             metrics,
           },
           // 読めなければ**欄ごと入れない**（約束：空文字や null にしない）
@@ -695,7 +710,14 @@
         )
       );
     }
-    return entries;
+    const 話数あり = entries.filter((e) => e.episode !== undefined);
+    if (話数あり.length === 0 && 一ページ目 && !順番がずれる) {
+      entries.forEach((e, i) => {
+        e.episode = i + 1;
+      });
+      return { entries, unnumbered: 0 };
+    }
+    return { entries: 話数あり, unnumbered: entries.length - 話数あり.length };
   }
 
   /**
@@ -1164,10 +1186,15 @@
     const 表の指定 = Stats.episodeTableFor(site, 場所.page.kind);
     // 作品全体を読むかは**表のページの印**（readsWork）で決める（0.6.0）。種類の名前
     // （"work"）で分けていると、Narou.fun のように別の名前のページを足した日に黙って読まなくなる
+    const 話ごと = 話ごとを読む(doc, 表の指定, Stats, 一ページ目か(url));
     const entries = 共通の名前のある行だけ(
-      (場所.page.readsWork === true ? 作品管理を読む(doc, site, 日時, Stats) : []).concat(話ごとを読む(doc, 表の指定, Stats)),
+      (場所.page.readsWork === true ? 作品管理を読む(doc, site, 日時, Stats) : []).concat(話ごと.entries),
       site
     );
+    if (entries.length === 0 && 話ごと.unnumbered > 0) {
+      // 数は読めたが、どの話の数か分からない（題に話数が無い）。ページの形が変わったのではない
+      return { ok: false, reason: "no-episode-numbers", siteId: site.id };
+    }
     if (entries.length === 0) {
       // 読めた数が1つも無い＝ページの形が変わった。嘘の0を返すより、何も返さない
       return { ok: false, reason: "no-data", siteId: site.id };

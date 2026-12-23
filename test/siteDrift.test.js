@@ -5,6 +5,7 @@ const require = createRequire(import.meta.url);
 require("../common/match.js");
 require("../common/guard.js");
 require("../common/rankings.js");
+const Messages = require("../common/messages.js");
 const Stats = require("../content/statsSites.js");
 const { readStats, readRankings } = require("../content/read.js");
 const { 要素, 偽ページ } = require("./fakeDom.js");
@@ -67,6 +68,39 @@ describe("アクセス数の表", () => {
     ]);
     const r = readStats(偽ページ([要素("table", { class: "EpisodeStatsList_episodeStatsList__K" }, [行])]), アクセス数, 日);
     expect(JSON.parse(r.json).entries[0].metrics).toEqual({ likes: 50, pv: 102 });
+  });
+});
+
+/** 作者の答え（2026-12-23 昼）「混ざらないようにする」 */
+describe("題に話数の無い話を、別の話の数に混ぜない", () => {
+  const 行 = (題, pv, 応援 = "1") =>
+    要素("tr", { class: "EpisodeStatsListItem_episodeStatsListItem__a" }, [
+      要素("th", {}, 題),
+      要素("td", { class: "EpisodeStatsListItem_cheer__b" }, 応援),
+      要素("td", { class: "EpisodeStatsListItem_pv__d" }, pv),
+    ]);
+  const 読む = (行たち, 後ろ = "") => readStats(偽ページ([要素("table", { class: "EpisodeStatsList_episodeStatsList__K" }, 行たち)]), アクセス数 + 後ろ, 日);
+  const 話と数 = (r) => JSON.parse(r.json).entries.map((e) => [e.episode, e.metrics.pv]);
+
+  it("ほかの話に話数があれば、無い話（プロローグ・あとがき）は渡さない。1話が2件にならない", () => {
+    expect(話と数(読む([行("プロローグ", "9PV"), 行("第1話　港", "102PV"), 行("あとがき", "12PV")]))).toEqual([[1, 102]]);
+  });
+
+  it("1ページ目で、どの話にも話数が無ければ、上からの順番を話数にする", () => {
+    expect(話と数(読む([行("港", "9PV"), 行("霧", "8PV")]))).toEqual([[1, 9], [2, 8]]);
+    expect(話と数(読む([行("港", "9PV")], "?page=1"))).toEqual([[1, 9]]);
+  });
+
+  it("2ページ目からは順番で代えない（51話が1話にならない）。形が変わったとは言わず、話数が無いからと言う", () => {
+    const r = 読む([行("港", "9PV"), 行("霧", "8PV")], "?page=2");
+    expect(r).toMatchObject({ ok: false, reason: "no-episode-numbers" });
+    const 文 = Messages.messageForStatsRead(r);
+    expect(文).toContain("話数");
+    expect(文).not.toContain("ページの形が変わった");
+  });
+
+  it("途中に数を読めない話があれば、後ろの話がずれるので順番で代えない", () => {
+    expect(読む([行("港", "9PV"), 行("霧", "–", "–"), 行("雨", "7PV")])).toMatchObject({ ok: false, reason: "no-episode-numbers" });
   });
 });
 

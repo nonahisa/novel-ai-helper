@@ -125,7 +125,7 @@ describe("話番号の読み方", () => {
     expect(parseEpisodeNumber("1,2話")).toBeUndefined();
   });
 
-  it("読めない見出しは undefined（呼ぶ側が行の順番で代える）", () => {
+  it("読めない見出しは undefined（呼ぶ側が、代えるか渡さないかを決める）", () => {
     expect(parseEpisodeNumber("プロローグ")).toBeUndefined();
     expect(parseEpisodeNumber("")).toBeUndefined();
     expect(parseEpisodeNumber(undefined)).toBeUndefined();

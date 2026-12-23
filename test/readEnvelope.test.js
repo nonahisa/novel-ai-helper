@@ -165,7 +165,7 @@ function アクセス数のページ() {
       ]),
       行("第1話　気がついたら幽霊に", "4", "102PV"),
       行("第2話　夜の校舎", "0", "87PV"),
-      // 「第N話」と書かれていない話。順番で代える
+      // 「第N話」と書かれていない話。ほかの話に話数があるので渡さない（作者の答え 2026-12-23）
       行("あとがき", "1", "12PV"),
     ]),
   ]);
@@ -676,14 +676,13 @@ describe("アクセス数の画面から封筒を組む", () => {
     expect(封筒.entries).toEqual([
       { scope: "episode", episode: 1, metrics: { likes: 4, pv: 102 } },
       { scope: "episode", episode: 2, metrics: { likes: 0, pv: 87 } },
-      // 「第N話」と読めない見出しは、その表の何番目かで代える
-      { scope: "episode", episode: 3, metrics: { likes: 1, pv: 12 } },
+      // 「第N話」と読めない「あとがき」は渡さない（作者の答え 2026-12-23「混ざらないようにする」）
     ]);
-    expect(結果.counts).toEqual({ work: 0, day: 0, episode: 3 });
+    expect(結果.counts).toEqual({ work: 0, day: 0, episode: 2 });
   });
 
   it("見出しの行（数が無い行）は入らない", () => {
-    expect(封筒.entries.length).toBe(3);
+    expect(封筒.entries.length).toBe(2);
   });
 
   it("ページ送りの無い画面では、次のページは無い", () => {
