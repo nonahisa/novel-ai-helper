@@ -99,10 +99,9 @@
       postPagePatterns: [
         /*
           **2026-11-01 作者の Chrome で読んだ**：新しい話の投稿画面は /mypage/novel/save_episode/{作品ID}
-          （作品IDは数字9桁）。話の編集は /mypage/novel/save_episode/{作品ID}/{話ID} で、**こちらは対象外**
-          （カクヨムと同じく新規作成だけ。書いた話へ上から入れると、保存済みの本文を作者が見ずに消しかねない）。
-          manifest の matches（save_episode/*）は Chrome の書き方の都合で編集の画面も覆うが、
-          ここの末尾を固定しているので、編集の画面では「話の作成画面ではない」と言って何もしない。
+          （作品IDは数字9桁）。話の編集は /mypage/novel/save_episode/{作品ID}/{話ID} で、こちらは下の
+          editPagePatterns（0.20.0。置き換えの確認を毎回出す）。ここには入れない——新規作成と同じ扱いにすると、
+          保存済みの本文を作者が見ずに消しかねない。
           0.14.1 まで並べていた /manage/・/author/・/novel/ の3つの見当は、どれも実在しなかったので外した。
         */
         /^\/mypage\/novel\/save_episode\/\d+\/?$/,

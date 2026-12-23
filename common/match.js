@@ -72,6 +72,13 @@
       return fail("bad-url");
     }
 
+    // 貼り込めないサイト宛ての原稿は、どの画面で押しても先にそう言う（2026-12-24。「そのサイトの話の作成画面を
+    // 開いてください」と案内すると、開いても何も起きない）
+    const 宛先 = sites.find((s) => s.id === envelope.site);
+    if (宛先 && !宛先.supported) {
+      return fail("unsupported-site", { expectedSite: envelope.site });
+    }
+
     const site = siteForHost(parsed.hostname, sites);
     if (!site || site.id !== envelope.site) {
       return fail("site-mismatch", { expectedSite: envelope.site, actualHost: parsed.hostname });
