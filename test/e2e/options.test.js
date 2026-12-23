@@ -131,7 +131,7 @@ describe("キーで押す（1.4.0）", () => {
       // Mac では「⌥P」の形で返る
       expect(割り当て).toEqual([["_execute_action", expect.stringMatching(/^(Alt\+|⌥)P$/)]]);
       const 説明 = await h.openOptions();
-      await 説明.waitForFunction(() => /で押せます/.test(document.getElementById("press-key").textContent || ""));
+      await 説明.waitForFunction(() => /でも押せます/.test(document.getElementById("press-key").textContent || ""));
       expect(await 説明.textContent("#press-key")).toContain(割り当て[0][1]);
     }));
 });
