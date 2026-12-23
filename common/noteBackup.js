@@ -249,9 +249,19 @@
    */
   function articleHtmlFromEditor(rawHtml) {
     const images = [];
-    let dropped = (String(rawHtml).match(/<iframe\b/gi) || []).length;
+    // noscript の中身は画面に出ていない（中の画像を数えると、本文に位置の無い画像が残る）
+    const 元 = String(rawHtml).replace(/<noscript\b[\s\S]*?<\/noscript\s*>/gi, "");
+    // 写せない物は、黙って落とさずに数える（知らせで言う）：埋め込み・音声・動画・式・表と、中身の無い枠
+    let dropped = (元.match(/<(?:iframe|audio|video|object|embed|math|table)\b/gi) || []).length;
+    for (const m of 元.matchAll(/<figure\b[^>]*>([\s\S]*?)<\/figure\s*>/gi)) {
+      const 物がある = /<(?:img|iframe|audio|video|object|embed|math|table)\b/i.test(m[1]);
+      if (!物がある && m[1].replace(/<[^>]*>|&nbsp;/g, "").trim() === "") {
+        dropped += 1;
+      }
+    }
     const ルビを字に = (r) => (/<rp\b/i.test(r) ? r : r.replace(/<rt\b[^>]*>/gi, "（").replace(/<\/rt\s*>/gi, "）"));
-    const 印つき = String(rawHtml).replace(/<ruby\b[\s\S]*?<\/ruby\s*>/gi, ルビを字に).replace(/<img\b[^>]*>/gi, (tag) => {
+    // 表は形を写せないので、升の字がくっつかないように空白と改行で分ける
+    const 印つき = 元.replace(/<\/t[dh]\s*>/gi, " ").replace(/<\/tr\s*>/gi, "<br>").replace(/<ruby\b[\s\S]*?<\/ruby\s*>/gi, ルビを字に).replace(/<img\b[^>]*>/gi, (tag) => {
       const m = /\ssrc\s*=\s*("([^"]*)"|'([^']*)')/i.exec(tag);
       const url = m ? (m[2] !== undefined ? m[2] : m[3]).replace(/&amp;/g, "&") : "";
       if (!httpsだけ(url)) {
@@ -269,7 +279,9 @@
       .map((s) => s.html)
       .join("")
       .replace(new RegExp(`${目印の頭}(\\d+)${目印の尻}`, "g"), '<img data-ref="$1">');
-    return { html, images, dropped };
+    // 本文に位置の残った画像だけを渡す（札と images は1対1の約束）
+    const 残った = images.filter((i) => html.includes(`<img data-ref="${i.ref}">`));
+    return { html, images: 残った, dropped: dropped + images.length - 残った.length };
   }
 
   /**

@@ -20,6 +20,9 @@
   const 欄 = (id) => document.getElementById(id);
   const 文言 = globalThis.NPHMessages;
 
+  /** 欄に出していた作品（保存のとき一緒に送る。開いている間に別のタブで登録された分を、外したとみなさないため）。 */
+  let 出していた = null;
+
   /** 覚えた作品の欄を、作者が書きかけているか（書きかけを、読み直しで消さないため）。 */
   let 書きかけ = false;
 
@@ -152,6 +155,7 @@
       .map((w) => 文言.displayWorkId(w.siteId, w.workId))
       .join("\n");
     欄("own-kakuyomu").value = 覚えた.filter((w) => w.siteId === "kakuyomu").map((w) => w.workId).join("\n");
+    出していた = { narouFun: 欄("own-narou").value, kakuyomu: 欄("own-kakuyomu").value };
   }
 
   async function 押した(ボタン, 依頼, 結果の欄) {
@@ -273,6 +277,7 @@
     const 返事 = await 頼む({
       type: "options-save-own-works",
       texts: { narouFun: 欄("own-narou").value, kakuyomu: 欄("own-kakuyomu").value },
+      shown: 出していた,
     });
     欄("save-own").disabled = false;
     if (返事.ok) {

@@ -131,3 +131,31 @@ describe("ランキング", () => {
     expect(読む([行("", 作品ID), 行("4", "1177354054000000002")])).toMatchObject({ ok: true, rankings: [] });
   });
 });
+
+describe("画面が古い・先頭の話を読めないとき（2026-12-24 の見直し）", () => {
+  const { readStats } = require("../content/read.js");
+  const { 要素, 偽ページ } = require("./fakeDom.js");
+  const 作品管理 = "https://kakuyomu.jp/my/works/1177354054934574437";
+  const 数の画面 = () =>
+    偽ページ([要素("ul", {}, [要素("li", { "aria-label": "PV" }, "PV 1,269")]), 要素("div", {}, [要素("span", {}, "今日 120 PV"), 要素("span", {}, "今月 900 PV")])]);
+  const 期間 = (r) => JSON.parse(r.json).entries.filter((e) => e.period).map((e) => e.periodKey);
+
+  it("日付をまたいで開いたままの画面では、「今日」を翌日の数にしない。月もまたいでいれば「今月」も入れない", () => {
+    const 前の晩 = new Date(2026, 8, 30, 23, 50);
+    expect(期間(readStats(数の画面(), 作品管理, new Date(2026, 8, 30, 23, 55), 前の晩)).sort()).toEqual(["2026-09", "2026-09-30"]);
+    expect(期間(readStats(数の画面(), 作品管理, new Date(2026, 9, 1, 0, 20), 前の晩))).toEqual([]);
+    expect(期間(readStats(数の画面(), 作品管理, new Date(2026, 8, 30, 0, 20), new Date(2026, 8, 29, 23, 50)))).toEqual(["2026-09"]);
+    // 累計は、いつの画面でもその時点の値なので入れる
+    expect(JSON.parse(readStats(数の画面(), 作品管理, new Date(2026, 9, 1, 0, 20), 前の晩).json).entries[0].metrics.pv).toBe(1269);
+  });
+
+  it("話数の無い作品で、いちばん上の話の数だけ読めなければ、2話目を1話にしない", () => {
+    const 行 = (題, pv) =>
+      要素("tr", { class: "episode" }, [要素("td", { class: "episode-title" }, 題), 要素("td", { class: "episode-feedback-cheerCount" }, pv === null ? "" : "3"), 要素("td", { class: "episode-feedback-pv" }, pv === null ? "–" : pv)]);
+    const 画面 = (行たち) => 偽ページ([要素("ul", {}, [要素("li", { "aria-label": "PV" }, "PV 50")]), 要素("table", { class: "episodes" }, 行たち)]);
+    const 話 = (r) => JSON.parse(r.json).entries.filter((e) => e.scope === "episode").map((e) => e.episode);
+    const 時 = new Date(2026, 9, 1, 9);
+    expect(話(readStats(画面([行("港", null), 行("霧", "20 PV"), 行("鐘", "10 PV")]), 作品管理, 時))).toEqual([]);
+    expect(話(readStats(画面([行("港", "30 PV"), 行("霧", "20 PV")]), 作品管理, 時))).toEqual([1, 2]);
+  });
+});

@@ -266,9 +266,9 @@
     return { ok: true, envelope };
   }
 
-  /** base64 の字数から元の大きさ（バイト）を見積もる（checkImages と同じ数え方） */
+  /** base64 の字数から元の大きさ（バイト）を出す（詰めの = は数えない） */
   function base64Bytes(data) {
-    return Math.floor((data.length * 3) / 4);
+    return Math.floor((data.replace(/=+$/, "").length * 3) / 4);
   }
 
   /**
@@ -281,6 +281,17 @@
    * @param {unknown} value 封筒の cover
    * @param {number} 画像の合計 images の元の大きさの合計（バイト）。合計 25MB は cover も含めて数える（約束②）
    */
+  /**
+   * base64 として読める形か。字の種類だけでなく**字数も見る**（2026-12-24）。4で割って1余る字数や、
+   * 詰めの = の数が合わないものは atob が投げ、文を貼ったあとの画像の所で貼り込みが止まるため。
+   */
+  function base64の形か(data) {
+    if (typeof data !== "string" || !/^[A-Za-z0-9+/]+={0,2}$/.test(data)) {
+      return false;
+    }
+    return data.endsWith("=") ? data.length % 4 === 0 : data.length % 4 !== 1;
+  }
+
   function checkCover(value, 画像の合計) {
     if (typeof value !== "object" || Array.isArray(value)) {
       return { ok: false, reason: "bad-shape" };
@@ -289,7 +300,7 @@
       return { ok: false, reason: "bad-mime" };
     }
     // 頭に「data:image/…;base64,」の付いたものは、コロンとセミコロンとカンマで base64 の字の形から外れる
-    if (typeof value.data !== "string" || value.data === "" || !/^[A-Za-z0-9+/]+={0,2}$/.test(value.data)) {
+    if (!base64の形か(value.data)) {
       return { ok: false, reason: "bad-data" };
     }
     const 大きさ = base64Bytes(value.data);
@@ -359,13 +370,13 @@
       if (!IMAGE_MIMES.includes(item.mime)) {
         return { ok: false, detail: "bad-mime" };
       }
-      if (typeof item.data !== "string" || item.data === "" || !/^[A-Za-z0-9+/]+={0,2}$/.test(item.data)) {
+      if (!base64の形か(item.data)) {
         return { ok: false, detail: "bad-data" };
       }
-      if (Math.floor((item.data.length * 3) / 4) > MAX_IMAGE_BYTES) {
+      if (base64Bytes(item.data) > MAX_IMAGE_BYTES) {
         return { ok: false, detail: `too-large:${item.ref}` };
       }
-      合計 += Math.floor((item.data.length * 3) / 4);
+      合計 += base64Bytes(item.data);
       if (合計 > MAX_IMAGES_TOTAL_BYTES) {
         return { ok: false, detail: "total-too-large" };
       }

@@ -184,10 +184,10 @@ it("投稿フォームと確かめられない form（起点の最後の「form�
 });
 
 /** 話の編集画面の題を読む口（0.20.0）に頼み、返事を受け取る */
-function 題を読む(画面, pathname, site = "alphapolis") {
+function 題を読む(画面, pathname, site = "alphapolis", episodeId) {
   const { 受け口 } = 係を読み込む(画面, { location: { pathname } });
   let 返事 = null;
-  受け口({ type: "read-episode-title", site }, {}, (r) => (返事 = r));
+  受け口({ type: "read-episode-title", site, episodeId }, {}, (r) => (返事 = r));
   return 返事;
 }
 
@@ -402,6 +402,14 @@ describe("話の編集画面の題を読む（0.20.0。作者の答え「題も�
     expect(題を読む(画面, 編集)).toEqual({ title: "第5話 雨の日" });
     画面.題.value = "長".repeat(300);
     expect(題を読む(画面, 編集).title).toHaveLength(200);
+  });
+
+  it("頼まれた話の番号と、いまの画面の話が違えば読まない（押したあとに別の話へ移ったとき。2026-12-24）", () => {
+    const 画面 = 投稿画面();
+    画面.題.value = "第5話";
+    const いまの話 = 編集.split("/").at(-1);
+    expect(題を読む(画面, 編集, "alphapolis", いまの話)).toEqual({ title: "第5話" });
+    expect(題を読む(画面, 編集, "alphapolis", "999")).toEqual({ title: null });
   });
 
   it("新規作成の画面・空の題・ログイン画面・よそのサイトの指定では読まない", () => {

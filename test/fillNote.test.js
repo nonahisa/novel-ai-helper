@@ -228,7 +228,7 @@ class 偽のDragEvent {
   }
 }
 
-async function 貼り込む(画面, 封筒, { 確認の答え = true, 確認の文 = [], 時計 = { 待った: 0 } } = {}) {
+async function 貼り込む(画面, 封筒, { 確認の答え = true, 確認の文 = [], 時計 = { 待った: 0 }, 場所 = new URL("https://editor.note.com/notes/n1fc4142b07db/edit/") } = {}) {
   let 受け口 = null;
   const 返事 = [];
   let 届いた;
@@ -237,13 +237,13 @@ async function 貼り込む(画面, 封筒, { 確認の答え = true, 確認の�
     console,
     Event,
     URL,
-    location: new URL("https://editor.note.com/notes/n1fc4142b07db/edit/"),
+    location: 場所,
     setTimeout: (f, ms) => {
       時計.待った += Number(ms) || 0;
       画面.本文.待つ();
       f();
     },
-    atob: (b) => Buffer.from(b, "base64").toString("binary"),
+    atob, // Node のもの。ブラウザと同じく、壊れた base64 では投げる
     Uint8Array,
     File: class {
       constructor(parts, name, opts) {
@@ -572,5 +572,70 @@ describe("押すたびに係を入れても、受け口は1つだけ（1.2.0。�
       }
     }
     expect(登録).toBe(1);
+  });
+});
+
+describe("画像を待つ間に、作者が書いた・移ったとき（2026-12-24 の見直し）", () => {
+  const 画像 = (ref) => ({ ref, mime: "image/png", data: "iVBORw0KGgo=" });
+  const 二枚 = (上書き = {}) =>
+    封筒({ html: '<p>前</p><img data-ref="1"><p>間</p><img data-ref="2"><p>後</p>', images: [画像("1"), 画像("2")], ...上書き });
+  /** 裏の時計が n 回進んだところで、作者が何かをする */
+  const 途中で = (画面, n, する) => {
+    let 回 = 0;
+    const 元 = 画面.本文.待つ;
+    画面.本文.待つ = () => {
+      元.call(画面.本文);
+      if (++回 === n) する();
+    };
+  };
+
+  it("待つ間に作者が書いた題を、コピーした題で消さない（そう知らせる）", async () => {
+    const 画面 = 編集画面();
+    途中で(画面, 2, () => (画面.題.value = "作者が書いた題"));
+    const r = await 貼り込む(画面, 二枚());
+    expect(画面.題.value).toBe("作者が書いた題");
+    expect(r.ok).toBe(true);
+    expect(r.message).toContain("貼り込む間に題が変わった");
+  });
+
+  it("待つ間に別の記事へ移ったら、そこで止める。題・残りの画像・扉絵を、移った先へ入れない", async () => {
+    const 画面 = 編集画面();
+    const 場所 = new URL("https://editor.note.com/notes/n1fc4142b07db/edit/");
+    途中で(画面, 2, () => (場所.pathname = "/notes/n999999999999/edit/"));
+    const r = await 貼り込む(画面, 二枚({ cover: { mime: "image/png", data: "iVBORw0KGgo=" } }), { 場所 });
+    expect(画面.題.value).toBe("");
+    expect(画面.本文.貼った.filter((x) => x.file).length).toBeLessThanOrEqual(1);
+    expect(画面.絵のボタン.落とされた).toEqual([]);
+    expect(r.message).toContain("別の画面へ移った");
+    expect(r.message).not.toContain("30秒");
+  });
+
+  it("［記事を書く］の /new が、記事の番号の付いたアドレスに変わるのは、移ったとみなさない", async () => {
+    const 画面 = 編集画面();
+    const 場所 = new URL("https://editor.note.com/new");
+    途中で(画面, 2, () => (場所.pathname = "/notes/n1fc4142b07db/edit/"));
+    const r = await 貼り込む(画面, 二枚(), { 場所 });
+    expect(画面.題.value).toBe("第1話 港");
+    expect(画面.本文.貼った.filter((x) => x.file)).toHaveLength(2);
+    expect(r.message).not.toContain("別の画面");
+  });
+
+  it("待つ間に作者が目印を消したら、「30秒たっても」とは言わず、目印が無くなったと言う", async () => {
+    const 画面 = 編集画面();
+    途中で(画面, 2, () => {
+      for (const c of 画面.本文.children) if (c.textContent.includes("画像2")) c.textContent = "消した";
+    });
+    const r = await 貼り込む(画面, 二枚());
+    expect(r.message).toContain("2枚目の画像の目印が");
+    expect(r.message).not.toContain("30秒");
+  });
+
+  it("画像のデータが壊れていても、本文が入ったことを言い、題も入れる", async () => {
+    const 画面 = 編集画面();
+    const r = await 貼り込む(画面, 二枚({ images: [{ ...画像("1"), data: "AAAAA" }, 画像("2")] }));
+    expect(r.ok).toBe(true);
+    expect(画面.題.value).toBe("第1話 港");
+    expect(r.message).toContain("文は全部入っています");
+    expect(r.message).not.toContain("30秒");
   });
 });

@@ -257,6 +257,16 @@ describe("note の封筒（1.2.0。省いてよい欄 html・images を足すだ
     expect(parseEnvelope(正しい封筒({ site: "note", html: '<p>a</p><img data-ref="1">', images: [画像()] })).ok).toBe(true);
   });
 
+  it("base64 として読めない字数の画像は断る（貼る途中で止まらないように。2026-12-24）", () => {
+    const html = '<p>a</p><img data-ref="1">';
+    for (const data of ["AAAAA", "AAA==", "AAAA="]) {
+      expect(parseEnvelope(正しい封筒({ site: "note", html, images: [画像({ data })] })).reason, data).toBe("bad-images");
+    }
+    for (const data of ["AAAA", "AAA=", "AA==", "AAA", "AA"]) {
+      expect(parseEnvelope(正しい封筒({ site: "note", html, images: [画像({ data })] })).ok, data).toBe(true);
+    }
+  });
+
   it("断った html・images には、作者へ次の一手を言う文がある", () => {
     expect(messageForEnvelope(parseEnvelope(正しい封筒({ site: "note", html: 1 })))).toContain("コピー");
     expect(messageForEnvelope(parseEnvelope(正しい封筒({ site: "note", images: {} })))).toContain("コピー");
@@ -338,7 +348,9 @@ describe("note の扉絵（cover。1.3.0。省いてよい欄なので版は1の
   });
 
   it("10MB ちょうどまでは受ける", () => {
-    const 十MB = JPEG + "A".repeat(Math.floor((10 * 1024 * 1024 * 4) / 3) - JPEG.length);
+    // 10MB を base64 にした本物の形（字数は4の倍数で、= が2つ）
+    const 十MB = JPEG + "A".repeat(Math.ceil((10 * 1024 * 1024 * 4) / 3) - JPEG.length) + "==";
+    expect(atob(十MB).length).toBe(10 * 1024 * 1024);
     const r = parseEnvelope(note封筒(扉絵({ data: 十MB })));
     expect(r.envelope.cover).toBeDefined();
   });

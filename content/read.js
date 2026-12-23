@@ -258,7 +258,7 @@
    * 作品全体の数が1つも読めなければ**何も返さない**——ページの形が変わったときに、
    * 期間の行だけを渡すと、作者には「取り込めた」としか見えない。
    */
-  function 作品管理を読む(doc, site, 日時, Stats) {
+  function 作品管理を読む(doc, site, 日時, Stats, 開いた時刻) {
     const 全体 = {};
     for (const 拾い方 of site.workMetrics) {
       const 値 = 拾う(doc, 拾い方, Stats);
@@ -283,7 +283,8 @@
         continue;
       }
       const periodKey = Stats.periodKeyFor(拾い方.period, 日時);
-      if (!periodKey) {
+      // 日付（月）をまたいで開いたままの画面の「今日」（今月）は、前の日の数である。今日の数として入れない
+      if (!periodKey || (開いた時刻 && Stats.periodKeyFor(拾い方.period, 開いた時刻) !== periodKey)) {
         continue;
       }
       期間の行たち.push({
@@ -672,11 +673,13 @@
         continue;
       }
       const metrics = {};
+      let 枡がある = false;
       for (const 列 of 表の指定.columns) {
         const 枡 = 最初の要素(行, 列.selectors);
         if (!枡) {
           continue;
         }
+        枡がある = true;
         /*
           **省略形（1.05M）は数として採らない**（parseExactCount）。丸めた数を台帳へ
           書くと、あとから本当の数と見分けが付かない。枡が空の話（実機では応援コメントの
@@ -688,8 +691,10 @@
         }
       }
       if (Object.keys(metrics).length === 0) {
-        // 見出しの行（「話」「応援」…）はここで落ちる
-        数の無い行 = entries.length > 0;
+        // 見出しの行（「話」「応援」…）はここで落ちる。数の枡と題のある行は、先頭でも話の行
+        // （2026-12-24。見出しの行とみなすと、2話目が1話になる）
+        const 題 = 枡がある ? 最初の要素(行, 表の指定.heading) : null;
+        数の無い行 = 数の無い行 || entries.length > 0 || Boolean(題 && 短いテキスト(題, 見出しの上限));
         continue;
       }
       順番がずれる = 順番がずれる || 数の無い行;
@@ -1131,7 +1136,7 @@
    * `hasNextPage` は**封筒に入れない**。これはポップアップに出す文の材料でしかなく、
    * 統合小説執筆環境に渡す意味が無い（作品名の title は、0.13.3 から封筒にも入れる）。
    */
-  function readStats(doc, url, now) {
+  function readStats(doc, url, now, opened) {
     const { Stats, Guard } = 部品();
     const 場所 = Stats.matchReadPage(url, Stats.STATS_SITES);
     if (!場所.ok) {
@@ -1144,6 +1149,8 @@
 
     const site = Stats.statsSiteById(場所.siteId);
     const 日時 = now instanceof Date && !Number.isNaN(now.getTime()) ? now : new Date();
+    // ページを開いた時刻（分からなければ null）
+    const 開いた時刻 = opened instanceof Date && !Number.isNaN(opened.getTime()) ? opened : null;
 
     /*
       数の無い画面（factsOnly。アルファポリスの作品の設定の画面。0.17.0）：タグと連載の状態だけを返し、封筒は作らない。
@@ -1188,7 +1195,7 @@
     // （"work"）で分けていると、Narou.fun のように別の名前のページを足した日に黙って読まなくなる
     const 話ごと = 話ごとを読む(doc, 表の指定, Stats, 一ページ目か(url));
     const entries = 共通の名前のある行だけ(
-      (場所.page.readsWork === true ? 作品管理を読む(doc, site, 日時, Stats) : []).concat(話ごと.entries),
+      (場所.page.readsWork === true ? 作品管理を読む(doc, site, 日時, Stats, 開いた時刻) : []).concat(話ごと.entries),
       site
     );
     if (entries.length === 0 && 話ごと.unnumbered > 0) {
@@ -1383,7 +1390,9 @@
       let result;
       const 読んだURL = location.href;
       try {
-        result = readStats(document, 読んだURL);
+        // 開いた時刻：日付をまたいで開いたままの画面の「今日」を、翌日の数にしないため
+        const 開いた = typeof performance !== "undefined" && performance.timeOrigin > 0 ? new Date(performance.timeOrigin) : null;
+        result = readStats(document, 読んだURL, new Date(), 開いた);
       } catch (e) {
         result = { ok: false, reason: "failed", detail: e && e.message };
       }

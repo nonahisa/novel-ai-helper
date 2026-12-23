@@ -1031,7 +1031,7 @@ async function 話の番号を渡す(tab, 投稿後, 渡す) {
   let 題 = null;
   if (投稿後.site !== "narou") {
     try {
-      const 返事 = await ページへ頼む(tab.id, { type: "read-episode-title", site: 投稿後.site });
+      const 返事 = await ページへ頼む(tab.id, { type: "read-episode-title", site: 投稿後.site, episodeId: 投稿後.episodeId });
       題 = 返事 && typeof 返事.title === "string" ? 返事.title : null;
     } catch (_e) {
       題 = null;
@@ -2365,7 +2365,7 @@ async function 説明のページの頼み(request, sender) {
       return { ok: true };
     case "options-save-own-works": {
       const 結果 = await 状態を変える((前) => {
-        const 直した = Stash.replaceOwnWorksFromText(前, request.texts, new Date());
+        const 直した = Stash.replaceOwnWorksFromText(前, request.texts, new Date(), request.shown);
         return 直した.ok ? { ok: true, state: 直した.state } : { ok: false, bad: 直した.bad };
       });
       if (結果.ok === true) {

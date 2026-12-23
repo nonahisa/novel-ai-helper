@@ -145,7 +145,7 @@
     const segments = [];
     let droppedImages = 0;
     let out = "";
-    /** 開いている残すタグ（そろえたあとの名前） */
+    /** 開いている残すタグ（name はそろえたあとの名前、tag は開くときの字。画像の後ろで開き直すときに、リンク先を落とさない） */
     const open = [];
     /** 中身ごと捨てている間の、捨てるタグの名前 */
     let dropping = null;
@@ -158,7 +158,7 @@
     };
     const closeAll = () => {
       for (let i = open.length - 1; i >= 0; i--) {
-        out += `</${open[i]}>`;
+        out += `</${open[i].name}>`;
       }
     };
 
@@ -201,8 +201,8 @@
         closeAll();
         flush();
         segments.push({ kind: "image", ref: t.ref });
-        for (const name of reopen) {
-          out += `<${name}>`;
+        for (const { tag } of reopen) {
+          out += tag;
         }
         // 開き直しただけで中身が無いまま終わる切れ端は、最後に落とす
         continue;
@@ -221,22 +221,23 @@
         // リンクは https の href だけを残す。それ以外（javascript:・http:・相対）は a を外して字だけ残す
         const href = typeof t.href === "string" ? decodeEntities(t.href).trim() : "";
         if (/^https:\/\/[^\s"<>]+$/i.test(href)) {
-          open.push("a");
-          out += `<a href="${escapeText(href)}">`;
+          const tag = `<a href="${escapeText(href)}">`;
+          open.push({ name: "a", tag });
+          out += tag;
         }
         continue;
       }
       if (!t.closing) {
-        open.push(name);
+        open.push({ name, tag: `<${name}>` });
         out += `<${name}>`;
         continue;
       }
-      const at = open.lastIndexOf(name);
+      const at = open.map((o) => o.name).lastIndexOf(name);
       if (at === -1) {
         continue; // 閉じすぎ
       }
       for (let i = open.length - 1; i >= at; i--) {
-        out += `</${open[i]}>`;
+        out += `</${open[i].name}>`;
       }
       open.length = at;
     }
@@ -248,7 +249,7 @@
       if (seg.kind !== "html" || i === 0 || segments[i - 1].kind !== "image") {
         return true;
       }
-      return seg.html.replace(/<\/?(p|blockquote|strong|s|h2|h3)>/g, "") !== "";
+      return seg.html.replace(/<\/?(p|blockquote|strong|s|h2|h3|a)(\s[^>]*)?>/g, "") !== "";
     });
     return { segments: cleaned, droppedImages };
   }

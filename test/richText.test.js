@@ -37,6 +37,15 @@ describe("文字だけの本文から、貼る HTML を作る（plainToHtml）",
 });
 
 describe("受け手の HTML を、決めたタグだけで組み直す（sanitizeToSegments）", () => {
+  it("リンクの途中に画像があっても、画像の後ろの字のリンク先を落とさない（2026-12-24）", () => {
+    const { segments } = RichText.sanitizeToSegments('<p><a href="https://example.com/a">前<img data-ref="1">後</a></p>');
+    expect(segments).toEqual([
+      { kind: "html", html: '<p><a href="https://example.com/a">前</a></p>' },
+      { kind: "image", ref: "1" },
+      { kind: "html", html: '<p><a href="https://example.com/a">後</a></p>' },
+    ]);
+  });
+
   it("箇条書き・引用・見出し・段落の中の <br> を落とさない（統合の形 2026-12-20）", () => {
     const html =
       "<h2>大<br>見出し</h2><p>いち<br>に</p><p></p><ul><li>ご<br>ろく</li></ul><ol><li>一<br>二</li></ol><blockquote>引<br>用</blockquote>";

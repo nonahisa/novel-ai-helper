@@ -183,6 +183,25 @@ describe("記事の編集画面の本文を、貼り込みと同じタグの HTM
     expect(B.articleHtmlFromEditor("<p>前<s>一</s><del>二</del><strike>三</strike>後</p>").html).toBe("<p>前<s>一</s><s>二</s><s>三</s>後</p>");
   });
 
+  it("写せない物（音声・動画・式・表・中身の無い埋め込みの枠）を数え、黙って落とさない（2026-12-24）", () => {
+    const 数 = (html) => B.articleHtmlFromEditor(html).dropped;
+    expect(数('<p>a</p><audio src="https://x.example/a.mp3"></audio>')).toBe(1);
+    expect(数("<p>a</p><video></video>")).toBe(1);
+    expect(数("<p>a<math><mi>x</mi></math></p>")).toBe(1);
+    expect(数('<p>a</p><figure data-src="https://example.com/x" embedded-service="x"></figure>')).toBe(1);
+    expect(数('<p>a</p><figure><iframe src="https://example.com"></iframe></figure>')).toBe(1);
+    expect(数('<p>a</p><figure><img src="https://assets.st-note.com/a.png"></figure><figure><blockquote><p>引用</p></blockquote></figure>')).toBe(0);
+    const 表 = B.articleHtmlFromEditor("<table><tr><td>甲</td><td>乙</td></tr><tr><td>丙</td><td>丁</td></tr></table>");
+    expect(表.dropped).toBe(1);
+    expect(表.html).toBe("甲 乙 <br>丙 丁 <br>");
+  });
+
+  it("本文に位置の残らない画像は images に入れない（札と1対1。2026-12-24）", () => {
+    const r = B.articleHtmlFromEditor('<p>a</p><noscript><img src="https://assets.st-note.com/n.png"></noscript><p><img src="https://assets.st-note.com/b.png"></p>');
+    expect([...r.html.matchAll(/data-ref="(\d+)"/g)].map((m) => m[1])).toEqual(r.images.map((i) => i.ref));
+    expect(r.images.map((i) => i.url)).toEqual(["https://assets.st-note.com/b.png"]);
+  });
+
   it("ルビの読みに括弧が無ければ足す（本文の字とくっつけない）。rp があればそのまま", () => {
     expect(B.articleHtmlFromEditor("<p><ruby>漢字<rt>かんじ</rt></ruby>だ</p>").html).toBe("<p>漢字（かんじ）だ</p>");
     expect(B.articleHtmlFromEditor("<p><ruby>潮<rp>（</rp><rt>しお</rt><rp>）</rp></ruby></p>").html).toBe("<p>潮（しお）</p>");
