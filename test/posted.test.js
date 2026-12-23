@@ -15,6 +15,8 @@ const Posted = require("../common/posted.js");
 const Envelope = require("../common/envelope.js");
 const Messages = require("../common/messages.js");
 const Actions = require("../common/actions.js");
+const Match = require("../common/match.js");
+const Sites = require("../content/sites.js");
 const { readChapters } = require("../content/chapterRead.js");
 
 const ルート = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -291,6 +293,31 @@ describe.skipIf(!受け手がある)("受け手の本物の読み口を通るか
     const 読んだ = Envelope.parseEnvelope(typeof 封 === "string" ? 封 : JSON.stringify(封));
     expect(読んだ.ok).toBe(true);
     expect(読んだ.envelope.postRef).toBe(札);
+  });
+
+  it("受け手が作る出し直しの封筒は、話の編集画面に合い、前に貼った原稿とは別の原稿として扱う", async () => {
+    const { buildPostingEnvelope, newPostRef } = await import(/* @vite-ignore */ 読み口("postingEnvelope.ts"));
+    const 作る = (欄) => {
+      const 封 = buildPostingEnvelope({ ...欄, postRef: newPostRef() });
+      const r = Envelope.parseEnvelope(typeof 封 === "string" ? 封 : JSON.stringify(封));
+      expect(r.ok, r.reason).toBe(true);
+      return r.envelope;
+    };
+    for (const [site, workId, url] of [
+      ["kakuyomu", カクヨム作品, `https://kakuyomu.jp/my/works/${カクヨム作品}/episodes/${カクヨム話}`],
+      ["alphapolis", "123456789", "https://www.alphapolis.co.jp/mypage/novel/save_episode/123456789/7654321"],
+    ]) {
+      // 出し直しで題が読めない話は、題が空で届く（ヘルパーは空の題の欄に触らない）
+      for (const title of ["第13話 星の落ちる夜", ""]) {
+        const 前 = 作る({ site, workId, title, body: "前の本文です" });
+        const 次 = 作る({ site, workId, title, body: "直した本文です" });
+        expect(Match.checkTarget(次, url, Sites.SITES)).toMatchObject({ ok: true, pageKind: "edit", workIdChecked: true });
+        const 控え = Posted.lastPasteFor(Posted.rememberPaste({}, 前, new Date()), site, workId);
+        expect(控え, site).not.toBeNull();
+        expect(Posted.isSameAsLastPaste(前, 控え)).toBe(true);
+        expect(Posted.isSameAsLastPaste(次, 控え)).toBe(false);
+      }
+    }
   });
 
   it("章立ての episodeId を受け手がそのまま受け取る", async () => {
