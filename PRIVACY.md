@@ -3,12 +3,12 @@
 この文書は、Chrome 拡張機能「統合小説執筆環境ヘルパー」（以下「この拡張」）が扱う情報について説明します。
 
 - 対象の版：0.14.0 以降
-- 最終更新：2026-12-23（「動くページ」にアルファポリスのマイページと話の編集画面を書き足し、「保存しないもの」の話の題の書き方を、貼り込みの控えに合わせて直した。拡張の動きは変えていない）。その前：2026-12-21（Discord のサーバー名の変更に合わせた。中身は変えていない）。その前：2026-12-17（note の記事のバックアップ：note で押したときだけ、ご自分の記事・マガジンの並びと記事の本文を読んでクリップボードへ置く。登録した note のアカウント名を残す）。その前：2026-11-30（1.1.4：「覚えた作品」の呼び方を「登録した作品」にそろえた。中身は変えていない。1.1.1：押したときの診断の記録の、アドレスの中のユーザー名やタグの名前を「〈語〉」に伏せて残す。1.1.0：押したときの診断の記録に、押した結果と止めた理由を足した。障害報告用の記録の書き出し。2026-11-26：お問い合わせに Discord を足した。0.21.0：押したときの診断の記録。0.20.1：登録した作品から外すと、渡す分からも消す）
+- 最終更新：2026-12-23（「まとめ」と英語の要約に、前から保存している貼り込みの控え・診断の記録・公募の一覧などを書き足した。「動くページ」にアルファポリスのマイページと話の編集画面を書き足し、「保存しないもの」の話の題の書き方を、貼り込みの控えに合わせて直した。拡張の動きは変えていない）。その前：2026-12-21（Discord のサーバー名の変更に合わせた。中身は変えていない）。その前：2026-12-17（note の記事のバックアップ：note で押したときだけ、ご自分の記事・マガジンの並びと記事の本文を読んでクリップボードへ置く。登録した note のアカウント名を残す）。その前：2026-11-30（1.1.4：「覚えた作品」の呼び方を「登録した作品」にそろえた。中身は変えていない。1.1.1：押したときの診断の記録の、アドレスの中のユーザー名やタグの名前を「〈語〉」に伏せて残す。1.1.0：押したときの診断の記録に、押した結果と止めた理由を足した。障害報告用の記録の書き出し。2026-11-26：お問い合わせに Discord を足した。0.21.0：押したときの診断の記録。0.20.1：登録した作品から外すと、渡す分からも消す）
 
 ## まとめ
 
 - この拡張は**通信を一切しません**。扱う情報を、開発者を含めどこへも送りません
-- 保存するのは、ご自分の作品の読者の反応の**数**と、その集計に要る最小限の情報と、note の記事のバックアップのために登録した note のアカウント名（5つまで）だけです。保存場所は、お使いのパソコンの Chrome の中の、この拡張専用の保存場所（`chrome.storage.local`）だけです
+- 保存するのは、次のものだけです（くわしくは「1. 扱う情報」）。ご自分の作品の読者の反応の**数**（ランキングの順位を含む）と、その集計に要る最小限の情報／貼り込みの控え（話の題と字数など。**本文は入りません**。7日まで）／押したときの診断の記録（10件まで）／「自動取得」と答えたときの公募の一覧（誰でも見られる募集の情報）／note の記事のバックアップのために登録した note のアカウント名（5つまで）／この拡張の設定と、お尋ねへの答え。保存場所は、お使いのパソコンの Chrome の中の、この拡張専用の保存場所（`chrome.storage.local`）だけです
 - 第三者に渡すこと・売ること・広告に使うことはありません
 - ページを読むのは、アイコンや右クリックの項目を押したときと、**承認したページの種類だけ、開いたときに読みます（承認は設定で取り消せます）**（0.14.0）。取得できる画面を初めて開いたときに「開いたときに自動で取得しますか？」とお尋ねし、「自動取得」と答えた種類の画面だけを、開いたときに1回読みます。答えは説明のページの「開いたときの自動取得」で変えられます
 
@@ -164,7 +164,7 @@ https://github.com/nonahisa/novel-ai-helper/issues
 ## Summary in English
 
 - This extension makes **no network requests** and sends no data to the developer or anyone else.
-- It stores only **numeric reader statistics** (page views, bookmarks, ratings, etc.) of works the user has marked as their own, plus the settings needed to show a simple summary, and up to 5 note account names registered for the note article backup (see below). Everything is kept in `chrome.storage.local` on the user's device.
+- It stores only **numeric reader statistics** (page views, bookmarks, ratings, etc.) of works the user has marked as their own, their ranking positions, and the minimum information needed to show a simple summary; a small record of the last manuscript pasted per work (episode title, character count, time, etc. — **never the text**; discarded after 7 days); a diagnostic log of the last 10 clicks; public contest lists, only when the user approved automatic reading for those pages; up to 5 note account names registered for the note article backup; and the extension's settings and the user's answers to its prompts (see below). Everything is kept in `chrome.storage.local` on the user's device.
 - It reads a page when the user clicks the extension, and — only for the page types the user approved when first asked ("read automatically when opened"; the approval can be revoked on the options page) — once when such a page is opened.
 - It does not store manuscript text, page URLs (except the address of the public contest-listing page kept with an approved contest list), names (other than the note account names described below), email addresses, passwords, cookies, or browsing history. It does not run on login pages.
 - The clipboard is used only when the user clicks the extension: to read a manuscript copied by the companion VS Code extension and put it into the posting form, (optionally) to hand the stored statistics to that VS Code extension, to hand the list of writing contests shown on three public contest-listing pages to that VS Code extension, and to hand the chapter outline (episode titles and chapter headings) shown on the user's own Kakuyomu work-management page to that VS Code extension. Clipboard contents and chapter outlines are not stored. Contest lists are stored (latest one per page, public information only) only when the user approved automatic reading for contest-listing pages.
