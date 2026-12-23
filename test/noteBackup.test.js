@@ -179,6 +179,10 @@ describe("記事の編集画面の本文を、貼り込みと同じタグの HTM
     );
   });
 
+  it("取り消し線は <s> にそろえて残す（s・del・strike。統合との約束 2026-12-24）", () => {
+    expect(B.articleHtmlFromEditor("<p>前<s>一</s><del>二</del><strike>三</strike>後</p>").html).toBe("<p>前<s>一</s><s>二</s><s>三</s>後</p>");
+  });
+
   it("ルビの読みに括弧が無ければ足す（本文の字とくっつけない）。rp があればそのまま", () => {
     expect(B.articleHtmlFromEditor("<p><ruby>漢字<rt>かんじ</rt></ruby>だ</p>").html).toBe("<p>漢字（かんじ）だ</p>");
     expect(B.articleHtmlFromEditor("<p><ruby>潮<rp>（</rp><rt>しお</rt><rp>）</rp></ruby></p>").html).toBe("<p>潮（しお）</p>");

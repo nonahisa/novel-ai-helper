@@ -32,9 +32,11 @@
     "figure",
     "figcaption",
     "a",
+    // 1.4.0：取り消し線（note のバックアップで黙って消えていた。統合との約束 2026-12-24）
+    "s",
   ]);
   /** そろえる名前 */
-  const RENAME = { b: "strong", h1: "h2", h4: "h3", h5: "h3", h6: "h3" };
+  const RENAME = { b: "strong", del: "s", strike: "s", h1: "h2", h4: "h3", h5: "h3", h6: "h3" };
   /** 中身のない（閉じない）タグ */
   const VOID = new Set(["br", "hr", "img"]);
   /** 中身ごと捨てるタグ */
@@ -246,7 +248,7 @@
       if (seg.kind !== "html" || i === 0 || segments[i - 1].kind !== "image") {
         return true;
       }
-      return seg.html.replace(/<\/?(p|blockquote|strong|h2|h3)>/g, "") !== "";
+      return seg.html.replace(/<\/?(p|blockquote|strong|s|h2|h3)>/g, "") !== "";
     });
     return { segments: cleaned, droppedImages };
   }
