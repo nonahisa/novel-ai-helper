@@ -140,7 +140,8 @@
       if (typeof d.id !== "string" || !記事の番号.test(d.id)) {
         return { ok: false, reason: "bad-id" };
       }
-      if (typeof d.html !== "string" || d.html.trim() === "") {
+      // 字も画像も無ければ、渡すものが無い（空の段落や枠だけで、前にコピーしたものを消さない）
+      if (typeof d.html !== "string" || (!/<img\b/i.test(d.html) && d.html.replace(/<[^>]*>|&nbsp;/g, "").trim() === "")) {
         return { ok: false, reason: "empty" };
       }
       if (d.html.length > MAX_HTML_LENGTH) {
@@ -243,14 +244,18 @@
    * 記事の本文の欄の HTML（公開画面の div[data-name="body"] の中身。読むだけ。名前の Editor は作り始めたころの名残）を、貼り込みと同じタグだけの HTML と、画像のアドレスの組にする。
    * 画像は `<img data-ref="N">` に置き換え、アドレスは images へ。https でない画像（上げる途中の blob: など）は捨てる。
    * 文字列だけで組み直す（DOM を使わない。ページへ何も差し込まない）。
-   * @returns {{html:string, images:Array<{ref:string,url:string}>}}
+   * ルビは残せないので字にする。読みに括弧（rp）が無ければ足し、本文の字とくっつけない。
+   * @returns {{html:string, images:Array<{ref:string,url:string}>, dropped:number}} dropped＝写せなかった画像と埋め込みの数
    */
   function articleHtmlFromEditor(rawHtml) {
     const images = [];
-    const 印つき = String(rawHtml).replace(/<img\b[^>]*>/gi, (tag) => {
+    let dropped = (String(rawHtml).match(/<iframe\b/gi) || []).length;
+    const ルビを字に = (r) => (/<rp\b/i.test(r) ? r : r.replace(/<rt\b[^>]*>/gi, "（").replace(/<\/rt\s*>/gi, "）"));
+    const 印つき = String(rawHtml).replace(/<ruby\b[\s\S]*?<\/ruby\s*>/gi, ルビを字に).replace(/<img\b[^>]*>/gi, (tag) => {
       const m = /\ssrc\s*=\s*("([^"]*)"|'([^']*)')/i.exec(tag);
       const url = m ? (m[2] !== undefined ? m[2] : m[3]).replace(/&amp;/g, "&") : "";
       if (!httpsだけ(url)) {
+        dropped += 1;
         return "";
       }
       const ref = String(images.length + 1);
@@ -264,7 +269,7 @@
       .map((s) => s.html)
       .join("")
       .replace(new RegExp(`${目印の頭}(\\d+)${目印の尻}`, "g"), '<img data-ref="$1">');
-    return { html, images };
+    return { html, images, dropped };
   }
 
   /**

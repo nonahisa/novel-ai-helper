@@ -179,6 +179,19 @@ describe("記事の編集画面の本文を、貼り込みと同じタグの HTM
     );
   });
 
+  it("ルビの読みに括弧が無ければ足す（本文の字とくっつけない）。rp があればそのまま", () => {
+    expect(B.articleHtmlFromEditor("<p><ruby>漢字<rt>かんじ</rt></ruby>だ</p>").html).toBe("<p>漢字（かんじ）だ</p>");
+    expect(B.articleHtmlFromEditor("<p><ruby>潮<rp>（</rp><rt>しお</rt><rp>）</rp></ruby></p>").html).toBe("<p>潮（しお）</p>");
+  });
+
+  it("字も画像も無い本文は渡さない（前にコピーしたものを消さない）", () => {
+    for (const html of ["<p><br></p>", "<figure></figure>", "<p> </p>"]) {
+      expect(B.makeBackupEnvelope("article", { id: "n1f45b71f797f", html }, "x")).toEqual({ ok: false, reason: "empty" });
+    }
+    const 絵だけ = { id: "n1f45b71f797f", html: '<img data-ref="1">', images: [{ ref: "1", url: "https://assets.st-note.com/a.png" }] };
+    expect(B.makeBackupEnvelope("article", 絵だけ, "x").ok).toBe(true);
+  });
+
   it("字の実体参照は崩さない（& < > はそのまま字として残る）", () => {
     expect(B.articleHtmlFromEditor("<p>A &amp; B &lt;c&gt;</p>").html).toBe("<p>A &amp; B &lt;c&gt;</p>");
   });

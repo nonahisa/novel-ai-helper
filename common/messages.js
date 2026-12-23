@@ -891,6 +891,7 @@
     notFound: "この画面から読めませんでした。ページの形が変わったようです。ページが読み込み終わってから、もう一度押してください。",
     tooLarge: "この記事の本文が長すぎるため（200万字まで）、コピーしませんでした。",
     tooManyImages: "この記事の画像が多すぎるため（20枚まで）、コピーしませんでした。",
+    unknownTotal: "このマガジンの件数を読めなかったので、全部の記事が入っているかは分かりません。下まで送ってから押したか、確かめてください。",
     partial: "まだ画面に出ていない記事があります。下まで送ってからもう一度押してください。",
     registered: (name) => `このアカウント（${name}）を登録しました。これからは、このアカウントのマガジンの一覧・マガジン・記事の画面で押しても読めます。`,
     clipboardFailed: (detail) =>
@@ -938,6 +939,12 @@
         : `${何}をクリップボードへコピーしました。`;
     if (x.partial === true) {
       文 += `\n${NOTE_BACKUP.partial}`;
+    }
+    if (x.unknownTotal === true) {
+      文 += `\n${NOTE_BACKUP.unknownTotal}`;
+    }
+    if (Number(x.dropped) > 0) {
+      文 += `\n写せなかった画像や埋め込みが ${Number(x.dropped)}件あります。`;
     }
     if (typeof x.registered === "string" && x.registered !== "") {
       文 += `\n${NOTE_BACKUP.registered(x.registered)}`;

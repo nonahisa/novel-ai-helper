@@ -216,6 +216,70 @@ describe("記事の公開画面（https://note.com/<アカウント>/n/<番号>�
   });
 });
 
+/** 1.4.0 の見直し（2026-12-23）で見つけた取り違え。画面が少し違う形でも、別の物を自分の物として渡さない */
+describe("取り違えを防ぐ（1.4.0 の見直し）", () => {
+  const 記事の画面 = (頭, 中) =>
+    読む(要素("html", {}, [...頭, 要素("main", {}, [要素("h1", {}, [], "題"), ...中])]), "https://note.com/project_hisa/n/n1f45b71f797f");
+  const 本文 = 要素("div", { "data-name": "body", innerHTML: "<p>本文</p>" });
+  const 正 = (href) => 要素("link", { rel: "canonical", href });
+
+  it("ページが言う記事の番号がアドレスと違えば読まない（画面を移った直後に、前の記事の本文が残っているとき）", () => {
+    expect(記事の画面([正("https://note.com/someone/n/n0000aaaa1111")], [本文])).toEqual({ ok: false, reason: "not-found" });
+    expect(記事の画面([要素("meta", { property: "og:url", content: "https://note.com/someone/n/n0000aaaa1111" })], [本文]).ok).toBe(false);
+    expect(記事の画面([正("https://note.com/project_hisa/n/n1f45b71f797f")], [本文]).ok).toBe(true);
+    expect(記事の画面([], [本文]).ok).toBe(true);
+  });
+
+  it("扉絵は本文より前にあるものだけ（下に並ぶほかの記事の絵を付けない）", () => {
+    const よそ = 要素("img", { alt: "見出し画像", src: "https://assets.st-note.com/other.png" });
+    expect(記事の画面([], [本文, よそ]).data.cover).toBeUndefined();
+  });
+
+  it("写せなかった画像と埋め込みの数を返す", () => {
+    const r = 記事の画面([], [要素("div", { "data-name": "body", innerHTML: '<p>a</p><img src="data:image/gif;base64,AA"><iframe src="https://example.com/x"></iframe>' })]);
+    expect(r.dropped).toBe(2);
+  });
+
+  it("マガジンが1つだけでも、題はページの見出しではなくマガジンの名前", () => {
+    const r = 読む(
+      要素("html", {}, [
+        要素("main", {}, [
+          要素("h2", {}, [], "マガジン"),
+          要素("div", {}, [要素("div", {}, [要素("a", { href: "https://note.com/project_hisa/m/mff7bf9fbbecd" }), 要素("h3", {}, [], "短編集")]), 要素("span", {}, [], "3件")]),
+        ]),
+      ]),
+      "https://note.com/project_hisa/magazines"
+    );
+    expect(r.data.magazines).toEqual([{ id: "mff7bf9fbbecd", title: "短編集", count: 3 }]);
+  });
+
+  it("マガジンの鍵が付いた記事があれば、鍵の無い記事（脇のおすすめなど）は並びに入れない", () => {
+    const 行 = (id, 鍵, 題) => 要素("div", {}, [要素("a", { href: `https://note.com/project_hisa/n/${id}${鍵}` }), 要素("h3", {}, [], 題)]);
+    const r = 読む(
+      要素("html", {}, [要素("main", {}, [要素("h1", {}, [], "集"), 要素("span", {}, [], "2件"), 行("n1f45b71f797f", "?magazine_key=m600ca8c513a9", "中"), 行("n0000aaaa1111", "", "脇")])]),
+      "https://note.com/project_hisa/m/m600ca8c513a9"
+    );
+    expect(r.data.articles.map((a) => a.title)).toEqual(["中"]);
+    expect(r.partial).toBe(true);
+  });
+
+  it("件数を読めなければ、全部かどうか分からないと返す", () => {
+    const r = 読む(
+      要素("html", {}, [要素("main", {}, [要素("h1", {}, [], "集"), 要素("div", {}, [要素("a", { href: "https://note.com/project_hisa/n/n1f45b71f797f" }), 要素("h3", {}, [], "中")])])]),
+      "https://note.com/project_hisa/m/m600ca8c513a9"
+    );
+    expect(r.unknownTotal).toBe(true);
+  });
+
+  it("自分の記事の一覧に2つのアカウントが混じったら読まない（ほかの方を登録しない）。題の中の「公開中」では公開中と見ない", () => {
+    const よそ = 要素("li", {}, [要素("a", { href: "https://note.com/other_one/n/n0000aaaa1111" }), 要素("span", {}, [], "公開中")]);
+    const 自分 = 記事の行("n1f45b71f797f", "自分の記事", "公開中", "2026年11月28日 16:16");
+    const 一覧 = (子) => 読む(要素("html", {}, [要素("main", {}, 子)]), "https://note.com/notes");
+    expect(一覧([よそ, 自分])).toEqual({ ok: false, reason: "not-found" });
+    expect(一覧([記事の行("n1f45b71f797f", "公開中の話", "予約", "2026年11月28日 16:16")]).data.articles).toEqual([]);
+  });
+});
+
 describe("裏方からの頼みの受け口", () => {
   it("2度入れても受け口は1つ。read-note-backup の頼みにだけ、いまの画面を読んで返す", () => {
     let 受け口 = [];

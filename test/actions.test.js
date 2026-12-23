@@ -601,6 +601,8 @@ describe("note のバックアップの合図（1.4.0。統合と決めた形 20
     expect(渡した).toContain("公開中の記事 2件の一覧を統合小説執筆環境へ渡しました");
     expect(渡した).toContain(`${Messages.NOTE_BACKUP.importVersion} 以上`);
     expect(渡した).toContain("クリップボードに入っています");
+    expect(Messages.messageForNoteBackupCopied(封, { dropped: 2 })).toContain("写せなかった画像や埋め込みが 2件");
+    expect(Messages.messageForNoteBackupCopied(封, { unknownTotal: true })).toContain(Messages.NOTE_BACKUP.unknownTotal);
     expect(Messages.messageForNoteBackupCopied(封, {})).toBe("公開中の記事 2件の一覧をクリップボードへコピーしました。");
   });
 });

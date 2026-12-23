@@ -28,7 +28,7 @@
  * - 押す前のタブのアイコンの説明（note.com に入らないので、押すまでは既定の説明のまま）
  */
 import { describe, expect, it } from "vitest";
-import { Messages, PAGES, waitUntil, withHelper } from "./support/helperBrowser.js";
+import { Actions, Messages, PAGES, waitUntil, withHelper } from "./support/helperBrowser.js";
 
 const 本人 = "sample_writer";
 /** 押したあとのアイコンの説明（作者の答え 2026-12-17 夕の言葉のまま） */
@@ -112,6 +112,29 @@ async function 一覧で登録する(h) {
 }
 
 describe("note のバックアップ（1.4.0）", () => {
+  it("「統合小説執筆環境へ渡す」を入れて押すと、置いたあと受け手の合図（import-note）へ、押したタブを向ける", () =>
+    withHelper(async (h) => {
+      // 切ったままなら合図は出ない（新しく入れた方の既定）
+      const 一つ目 = await 開く(h, PAGES.noteNotes);
+      await 押して知らせを待つ(h, 一つ目.ページ);
+      await 説明を待つ(h, 一つ目.tabId);
+      await 前の押しを待つ(h);
+      expect((await h.readWatch()).filter((e) => e.kind === "signal")).toEqual([]);
+
+      const 説明 = await h.openOptions();
+      await 説明.check("#hand-to-ide");
+      await 説明.waitForFunction(() => /入れました/.test(document.getElementById("toggle-result").textContent || ""));
+      await 説明.close();
+
+      const { ページ, tabId } = await 開く(h, PAGES.noteArticle);
+      const { 知らせ, 置いた } = await 押して知らせを待つ(h, ページ);
+      expect(置いた).toHaveLength(1);
+      expect(知らせ.message).toBe(Messages.messageForNoteBackupCopied(JSON.parse(置いた[0]), { handed: true }));
+      const 合図 = await waitUntil(async () => (await h.readWatch()).find((e) => e.kind === "signal") || null, { what: "受け手の合図" });
+      expect(合図.tabId).toBe(tabId);
+      expect(合図.url).toBe(Actions.VSCODE_NOTE_URL);
+    }));
+
   it("自分の記事の一覧で押すと、公開中の記事だけの封筒を置き、アカウントを登録し、アイコンの説明を「note から読む」にする", () =>
     withHelper(async (h) => {
       expect(await 登録(h)).toBeUndefined();

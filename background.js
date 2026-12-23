@@ -1423,6 +1423,8 @@ async function noteを読んで渡す(tab, 画面, 渡す) {
     true,
     Messages.messageForNoteBackupCopied(封.envelope, {
       partial: 画面.kind === "magazine" && 読んだ.partial === true,
+      unknownTotal: 画面.kind === "magazine" && 読んだ.unknownTotal === true,
+      dropped: 読んだ.dropped,
       registered: 登録した,
       handed: 渡す === true,
     })

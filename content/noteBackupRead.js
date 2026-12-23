@@ -69,10 +69,16 @@
     let account;
     for (const li of Array.from(document.querySelectorAll("li"))) {
       const a = Array.from(li.querySelectorAll("a[href]")).find((x) => 記事のアドレス.test(行き先(x)));
-      if (!a || !字(li).includes("公開中")) {
+      // 題の中の「公開中」では、公開中と見ない
+      if (!a || !字(li).replace(字(li.querySelector("h3")), "").includes("公開中")) {
         continue;
       }
       const m = 記事のアドレス.exec(行き先(a));
+      if (account !== undefined && m[1] !== account) {
+        // 自分の記事の一覧にはアカウントが1つしか無いはず。混じるのは画面の形が変わったとき
+        // ——ほかの方のアカウントを登録しないよう、読まずに止める
+        return { ok: false, reason: "not-found" };
+      }
       if (見た.has(m[2])) {
         continue;
       }
@@ -92,10 +98,19 @@
     return { ok: true, kind: "list", data };
   }
 
-  /** a から上へ、ほかの記事・マガジンのリンクを含まない範囲で、いちばん大きい入れ物 */
+  /**
+   * a から上へ、ほかの記事・マガジンのリンクを含まない範囲で、いちばん大きい入れ物。
+   * 題の見出しが入ったあとは、別の見出しが増える所・main より上へは広げない
+   * （マガジンが1つだけのとき、ページの見出し「マガジン」を題にしないため）
+   */
   function 入れ物(a, 合う) {
+    const 見出しの数 = (e) => e.querySelectorAll("h1, h2, h3").length;
     let c = a.parentElement;
-    while (c && c.parentElement) {
+    while (c && c.parentElement && c.tagName !== "MAIN" && c.parentElement.tagName !== "MAIN") {
+      const 今 = 見出しの数(c);
+      if (今 > 0 && 見出しの数(c.parentElement) > 今) {
+        break;
+      }
       const 中 = Array.from(c.parentElement.querySelectorAll("a[href]")).filter((x) => 合う.test(行き先(x)) && 行き先(x) !== 行き先(a));
       if (中.length > 0) {
         break;
@@ -128,9 +143,12 @@
   function マガジン(account, id) {
     const articles = [];
     const 見た = new Set();
-    for (const a of Array.from(document.querySelectorAll("a[href]"))) {
+    const リンク = Array.from(document.querySelectorAll("a[href]"));
+    // マガジンの中の記事には鍵（magazine_key）が付く。1つでもあれば、鍵の無い記事（脇のおすすめなど）は数えない
+    const 鍵つき = リンク.some((a) => (記事のアドレス.exec(行き先(a)) || [])[3] === id);
+    for (const a of リンク) {
       const m = 記事のアドレス.exec(行き先(a));
-      if (!m || (m[3] !== undefined && m[3] !== id) || 見た.has(m[2])) {
+      if (!m || (鍵つき || m[3] !== undefined ? m[3] !== id : false) || 見た.has(m[2])) {
         continue;
       }
       見た.add(m[2]);
@@ -145,7 +163,27 @@
     data.articles = articles;
     // 後から読み込まれる分がまだ並んでいなければ、作者に下まで送ってもらう（自分では送らない）
     const partial = 全部 !== undefined && articles.length < 全部;
-    return { ok: true, kind: "magazine", data, partial };
+    const 返す = { ok: true, kind: "magazine", data, partial };
+    if (全部 === undefined) {
+      返す.unknownTotal = true; // 件数が読めないので、全部そろったかは言えない
+    }
+    return 返す;
+  }
+
+  /**
+   * ページが自分で言う記事の番号（canonical・og:url）が、アドレスの番号と違うか。
+   * note の中で画面を移った直後に、アドレスだけ先に変わって前の記事の本文が残っていると、
+   * 別の記事（ほかの方の記事のことも）を自分の記事として渡してしまう。言っていなければ、違うとはしない
+   */
+  function 別の記事のページか(id) {
+    const 印 = [
+      [document.querySelector('link[rel="canonical"]'), "href"],
+      [document.querySelector('meta[property="og:url"]'), "content"],
+    ];
+    return 印.some(([el, 名]) => {
+      const m = el ? /\/n\/(n[0-9a-z]{6,24})(?:[/?#]|$)/.exec(String(el.getAttribute(名) || "")) : null;
+      return m !== null && m[1] !== id;
+    });
   }
 
   /**
@@ -155,12 +193,14 @@
    */
   function 記事(account, id) {
     const 本文 = document.querySelector('div[data-name="body"]');
-    if (!本文) {
+    if (!本文 || 別の記事のページか(id)) {
       return { ok: false, reason: "not-found" };
     }
-    const { html, images } = Backup.articleHtmlFromEditor(String(本文.innerHTML || ""));
+    const { html, images, dropped } = Backup.articleHtmlFromEditor(String(本文.innerHTML || ""));
     const data = { account, id, title: 字(document.querySelector("h1")), html, images };
-    const 扉絵 = document.querySelector('img[alt="見出し画像"]');
+    // 扉絵は本文より前にある。本文の後ろ（ほかの記事の並び）の絵は取らない
+    const 先 = document.querySelectorAll('img[alt="見出し画像"], div[data-name="body"]')[0];
+    const 扉絵 = 先 && 先.tagName === "IMG" ? 先 : null;
     const src = 扉絵 ? String(扉絵.getAttribute("src") || "") : "";
     if (/^https:\/\//.test(src)) {
       data.cover = src;
@@ -169,7 +209,7 @@
     if (時) {
       data.date = String(時.getAttribute("datetime") || "");
     }
-    return { ok: true, kind: "article", data };
+    return dropped > 0 ? { ok: true, kind: "article", data, dropped } : { ok: true, kind: "article", data };
   }
 
   /** 開いている画面を読む。読む画面でなければ {ok:false, reason:"not-note-page"} */
