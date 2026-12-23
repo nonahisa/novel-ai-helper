@@ -167,6 +167,22 @@ function 係を読み込む(画面, 場の足し = {}) {
   return { 受け口, 返事 };
 }
 
+it("投稿フォームと確かめられない form（起点の最後の「form」）に当たったら、空の欄でも確認してから入れる", () => {
+  // 投稿フォームの id と行き先が変わり、手前に別の form（問い合わせなど）があるとき
+  const 題 = 要素("input", { type: "text", name: "episode_title" });
+  const 本文 = 要素("textarea", { name: "body" });
+  const 問い合わせ = 要素("form", { action: "/contact" }, [題, 本文]);
+  let 訊いた = 0;
+  const { 受け口, 返事 } = 係を読み込む(
+    { ページ: 要素("html", {}, [問い合わせ]) },
+    { window: { confirm: () => ((訊いた += 1), false) }, location: { pathname: "/mypage/novel/save_episode/123456789", href: "https://www.alphapolis.co.jp/mypage/novel/save_episode/123456789" } }
+  );
+  受け口({ type: "fill", envelope: { site: "alphapolis", workId: "123456789", title: "題", body: "本文" } }, {}, () => {});
+  expect(返事).toHaveLength(1);
+  expect(訊いた).toBe(1);
+  expect(本文.value).toBe("");
+});
+
 /** 話の編集画面の題を読む口（0.20.0）に頼み、返事を受け取る */
 function 題を読む(画面, pathname, site = "alphapolis") {
   const { 受け口 } = 係を読み込む(画面, { location: { pathname } });

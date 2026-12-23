@@ -98,6 +98,26 @@
   }
 
   /**
+   * 起点が、投稿フォームと確かめられたものか。最後の逃げ道の「form」「main form」だけで当たったものは、
+   * 問い合わせなど別のフォームかもしれないので、確かとは言わない（欄は見当扱いになり、空でも確認を出す。2026-12-23）
+   */
+  function scopeIsSure(site, scope) {
+    if (scope === document || !Array.isArray(site.formScopes)) {
+      return false;
+    }
+    return site.formScopes.some((selector) => {
+      if (selector === "form" || selector === "main form") {
+        return false;
+      }
+      try {
+        return document.querySelector(selector) === scope;
+      } catch (_e) {
+        return false;
+      }
+    });
+  }
+
+  /**
    * 起点の中で、表のセレクタを上から試し、最初に見つかった「書いてよい欄」を返す。
    * 見つからなければ null（＝ページの形が変わった。何もしない）。
    *
@@ -615,7 +635,7 @@
     // 2. 欄を探す。探すのは投稿フォームの中だけ（ページ全体を当てにいかない）。
     //    本文欄が無ければ、ここが「話の作成画面」ではないということ。
     const scope = findScope(site);
-    const scopeFound = scope !== document;
+    const scopeFound = scopeIsSure(site, scope);
     const title = findField(site.fields.title, scope, scopeFound);
     const body = findField(site.fields.body, scope, scopeFound);
     if (!body) {
@@ -764,7 +784,7 @@
       return null;
     }
     const scope = findScope(site);
-    if (scope === document) {
+    if (!scopeIsSure(site, scope)) {
       return null;
     }
     const title = findField(site.fields.title, scope, true);

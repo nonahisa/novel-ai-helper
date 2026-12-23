@@ -878,6 +878,10 @@
         タグたち.push(字);
       }
     }
+    // 入れ物に字があるのに1つも読めなければ、リンクの形が変わった。「0個と分かった」とは言わない（2026-12-23）
+    if (タグたち.length === 0 && 入れ物 !== doc && String(入れ物.textContent || "").trim() !== "") {
+      return undefined;
+    }
     return タグたち;
   }
 
@@ -1278,6 +1282,7 @@
     const 日時 = now instanceof Date && !Number.isNaN(now.getTime()) ? now : new Date();
     const rows = 場所.site.rows;
     let 行数 = 0;
+    let 順位を読めない = false;
     const 見つけた = new Map();
     for (const 枠 of ランキングの枠たち(doc, rows)) {
       const 照合 = ランキングの枠の作品ID(枠, rows);
@@ -1291,6 +1296,7 @@
       }
       const rank = Stats.parseRank(短いテキスト(要素たち(枠, rows.rank)[0], 20));
       if (rank === undefined) {
+        順位を読めない = true;
         continue;
       }
       const 前 = 見つけた.get(照合.workId);
@@ -1301,7 +1307,8 @@
       const title = Stats.cleanWorkTitle(短いテキスト(照合.リンク, Stats.MAX_WORK_TITLE), { fromLink: true, workId: 照合.workId });
       見つけた.set(照合.workId, { rank, title });
     }
-    if (行数 === 0) {
+    if (行数 === 0 || (順位を読めない && 見つけた.size === 0)) {
+      // 自分の作品はあるのに順位の字を読めないときも同じ（2026-12-23）
       // 作品の枠が1つも見つからない＝ページの形が変わった。嘘の「載っていない」を返さない
       return { ok: false, reason: "no-data", siteId: 場所.siteId };
     }

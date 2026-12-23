@@ -127,13 +127,23 @@
   const NUMBER_PATTERN = /(\d[\d,]*(?:\.\d+)?)\s*([KkMm])?/;
 
   /** ラベルと数のあいだに挟まってよい文字（「：」「 」「★」など）の数。 */
-  const 数の形 = "([0-9][0-9,.]*[KkMm]?)";
-  const 隙間 = "[^0-9]{0,6}";
+  // 後ろに「万・億・千・+」が続く数は当てない——頭の数字だけを取ると「12万」が 12（や 1）になる（2026-12-23）
+  const 数の形 = "([0-9][0-9,.]*[KkMm]?)(?![0-9,.KkMm]*[万億千+])";
+  // 「–」（まだ無い）をまたがない——またぐと、隣の欄の数を拾う（2026-12-23）
+  const 隙間 = "[^0-9–—−]{0,6}";
+
+  /** 数のすぐ後ろに付くと、丸めた数になる字（K・M は NUMBER_PATTERN が受ける） */
+  const 丸めた印 = /^(?:[万億千+]|B(?![a-z]))/;
 
   /** ラベルが先、数があとの形を1つ作る。 */
   function ラベルの次の数(ラベル, 追加の除外) {
-    const あいだ = 追加の除外 ? `[^0-9${追加の除外}]{0,6}` : 隙間;
+    const あいだ = 追加の除外 ? `[^0-9–—−${追加の除外}]{0,6}` : 隙間;
     return new RegExp(ラベル + あいだ + 数の形);
+  }
+
+  /** 「今日 0 PV」の形。ラベルと数の間は空白と「：」だけ、数の後ろに PV が要る */
+  function 期間のPV(ラベル) {
+    return new RegExp(`${ラベル}[\\s:：]*${数の形}\\s*PV`, "i");
   }
 
   /** 全角の数字・記号を半角へ。サイトによって混ざるため、読む前に揃える。 */
@@ -165,6 +175,10 @@
     }
     const m = NUMBER_PATTERN.exec(text);
     if (!m) {
+      return undefined;
+    }
+    // 「3万」「99+」の頭だけを取らない。丸めた数は、桁をずらしても正しい数にならない
+    if (丸めた印.test(text.slice(m.index + m[0].length))) {
       return undefined;
     }
     // 直前が負号なら読まない（前年比などの「▲12」を正の数として書かないため）
@@ -756,8 +770,9 @@
         無い粒度を月や日に寄せると、あとから見て何の数字か分からなくなる。
       */
       periodMetrics: [
-        { period: "day", metric: "pv", names: ["今日"], patterns: [ラベルの次の数("今日")] },
-        { period: "month", metric: "pv", names: ["今月"], patterns: [ラベルの次の数("今月")] },
+        // 作品名の「今日から3年…」を拾わないよう、後ろの PV まで見る（2026-12-23）
+        { period: "day", metric: "pv", names: ["今日"], patterns: [期間のPV("今日")] },
+        { period: "month", metric: "pv", names: ["今月"], patterns: [期間のPV("今月")] },
       ],
       /*
         同じページの「読者からの反応」の下の、日ごとのPVのグラフ（0.5.0。2026-09-23 実機）：
@@ -840,8 +855,8 @@
           rows: ['tr[class^="EpisodeStatsListItem_"]'],
           heading: ["th"],
           columns: [
-            { metric: "likes", selectors: ['td[class^="EpisodeStatsListItem_cheer"]'] },
-            { metric: "pv", selectors: ['td[class^="EpisodeStatsListItem_pv"]'] },
+            { metric: "likes", selectors: ['td[class^="EpisodeStatsListItem_cheer__"]'] },
+            { metric: "pv", selectors: ['td[class^="EpisodeStatsListItem_pv__"]'] },
           ],
           /*
             次のページの印（2026-09-22 実機：文言は「次へ」、行き先は `…/accesses?page=2`）。
