@@ -589,6 +589,22 @@ describe("右クリックの項目の名（0.13.3。作者の裁定 2026-10-11�
  * 作者の答え（2026-12-17 夕）「note の4つの画面では、アイコンの説明も『note から読む』にそろえる」。
  * 押すとバックアップになるので、溜まりがあっても「まとめて渡す」とは言わない。ページからの印は付けない。
  */
+describe("note のバックアップの合図（1.4.0。統合と決めた形 2026-12-20）", () => {
+  it("クリップボードへ置けたときだけ import-note を呼ぶ。データはリンクに載せない", () => {
+    expect(vscodeLinkAfter({ kind: "noteBackup", copied: true })).toBe("vscode://nonahisa.novel-ai-assistant/import-note");
+    expect(vscodeLinkAfter({ kind: "noteBackup", copied: false })).toBeNull();
+  });
+
+  it("渡したときの知らせは、何も出ないときに要るバージョンを言う。渡していなければコピーしたとだけ言う", () => {
+    const 封 = { kind: "list", articles: [{}, {}] };
+    const 渡した = Messages.messageForNoteBackupCopied(封, { handed: true });
+    expect(渡した).toContain("公開中の記事 2件の一覧を統合小説執筆環境へ渡しました");
+    expect(渡した).toContain(`${Messages.NOTE_BACKUP.importVersion} 以上`);
+    expect(渡した).toContain("クリップボードに入っています");
+    expect(Messages.messageForNoteBackupCopied(封, {})).toBe("公開中の記事 2件の一覧をクリップボードへコピーしました。");
+  });
+});
+
 describe("note の画面（1.4.0）", () => {
   const note = { notePage: true };
   const 期待 = {

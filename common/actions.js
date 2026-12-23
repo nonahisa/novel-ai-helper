@@ -80,6 +80,12 @@
   const VSCODE_POSTED_URL = "vscode://nonahisa.novel-ai-assistant/import-posted";
 
   /**
+   * note のバックアップを渡したあとに呼ぶ取り込み口（1.4.0。封筒 novelai-note-backup 版1。受け手と決めた形 2026-12-20）。
+   * **データはリンクに載せない**（クリップボードで渡す）。画面の種類（kind）は封筒の中にあるので、口は1つ。
+   */
+  const VSCODE_NOTE_URL = "vscode://nonahisa.novel-ai-assistant/import-note";
+
+  /**
    * 溜まっている件数を、印の字にする（「読3」）。溜まりが無ければ空（印を出さない）。
    *
    * 印に収まるのは4字ほどなので、100件からは「読99+」と言う（上限は50件なので、ふだんは出ない）。
@@ -279,6 +285,10 @@
       // 0.20.0：話の番号を置けたとき
       return VSCODE_POSTED_URL;
     }
+    if (outcome.kind === "noteBackup") {
+      // 1.4.0：note の記事・マガジンを置けたとき
+      return VSCODE_NOTE_URL;
+    }
     if (outcome.kind === "chapters") {
       // 0.13.0：章立てを置けたとき
       return VSCODE_CHAPTERS_URL;
@@ -295,6 +305,7 @@
     VSCODE_CONTESTS_URL,
     VSCODE_CHAPTERS_URL,
     VSCODE_POSTED_URL,
+    VSCODE_NOTE_URL,
     stashBadgeText,
     actionForPage,
     vscodeLinkAfter,

@@ -1424,10 +1424,10 @@ async function noteを読んで渡す(tab, 画面, 渡す) {
     Messages.messageForNoteBackupCopied(封.envelope, {
       partial: 画面.kind === "magazine" && 読んだ.partial === true,
       registered: 登録した,
+      handed: 渡す === true,
     })
   );
-  // 「統合小説執筆環境へ渡す」を切っていれば置くだけ。入っていても、いまは受け手の取り込み口（vscodeLinkAfter）に
-  // note のバックアップが無いので、置くだけになる
+  // 「統合小説執筆環境へ渡す」を切っていれば置くだけ
   if (!渡す) {
     return;
   }

@@ -27,10 +27,39 @@
     return String(a.getAttribute("href") || "");
   }
 
-  /** 件数「50件」を数に。読めなければ undefined */
-  function 件数(text) {
-    const m = /(\d{1,6})\s*件/.exec(text);
-    return m ? Number(m[1]) : undefined;
+  /** 見出し（題）の中か */
+  function 題の中(el) {
+    for (let e = el; e; e = e.parentElement) {
+      if (/^H[1-6]$/.test(String(e.tagName || ""))) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /**
+   * 入れ物の中の件数「50件」を数に。読めなければ undefined（当て推量の数を入れない）。
+   * 要素ごとに読む——入れ物の字をまとめて読むと、題の終わりの数字とくっついて「2」「50件」が 250 になる。
+   * 字がちょうど「N件」の要素を先に探し、無ければ、題のほかの、子を持たない要素の字の中から探す。
+   */
+  function 件数(入れ物の要素) {
+    const 中 = 入れ物の要素 ? Array.from(入れ物の要素.querySelectorAll("*")).filter((e) => !題の中(e)) : [];
+    const 読む = (e, 形) => {
+      const m = 形.exec(字(e));
+      return m ? Number(m[1].replace(/,/g, "")) : undefined;
+    };
+    for (const [組, 形] of [
+      [中, /^(\d[\d,]{0,8})\s*件$/],
+      [中.filter((e) => e.children.length === 0), /(?:^|[^\d,])(\d[\d,]{0,8})\s*件/],
+    ]) {
+      for (const e of 組) {
+        const 数 = 読む(e, 形);
+        if (数 !== undefined) {
+          return 数;
+        }
+      }
+    }
+    return undefined;
   }
 
   /** 自分の記事の一覧：公開中の記事だけ（下書きは画面に番号が無い。作者の答え「一覧では公開中だけ渡す」） */
@@ -87,7 +116,7 @@
       見た.add(m[2]);
       const c = 入れ物(a, マガジンのアドレス);
       const 行 = { id: m[2], title: 字(c && c.querySelector("h2, h3")) };
-      const 数 = 件数(字(c));
+      const 数 = 件数(c);
       if (数 !== undefined) {
         行.count = 数;
       }
@@ -109,7 +138,7 @@
       articles.push({ id: m[2], title: 字(c && c.querySelector("h3")), account: m[1] });
     }
     const data = { account, id, title: 字(document.querySelector("h1")) };
-    const 全部 = 件数(字(document.querySelector("main") || document));
+    const 全部 = 件数(document.querySelector("main") || document);
     if (全部 !== undefined) {
       data.total = 全部;
     }

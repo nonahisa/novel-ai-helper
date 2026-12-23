@@ -2438,8 +2438,8 @@ describe("note のバックアップ（1.4.0。作者の直の一言 2026-12-13�
   };
   const 係の並び = ["common/richText.js", "common/noteBackup.js", "content/noteBackupRead.js"];
 
-  it("自分の記事の一覧で押すと、係を入れて読み、封筒をクリップボードへ置き、アカウントを登録する（VS Code は呼ばない）", async () => {
-    const { 記録, 受け口, 診断 } = 作り物のChrome({ ページの返事: { "read-note-backup": 一覧の返事 } });
+  it("自分の記事の一覧で押すと、係を入れて読み、封筒をクリップボードへ置き、アカウントを登録する（「渡す」を切っていれば VS Code は呼ばない）", async () => {
+    const { 記録, 受け口, 診断 } = 作り物のChrome({ 渡す: false, ページの返事: { "read-note-backup": 一覧の返事 } });
     受け口.clicked({ id: 7, url: 一覧 });
     await 片付くまで();
     expect(記録.入れた).toHaveLength(1);
@@ -2496,6 +2496,22 @@ describe("note のバックアップ（1.4.0。作者の直の一言 2026-12-13�
     await 片付くまで();
     expect(記録.説明.at(-1)).toEqual({ tabId: 7, title: "統合小説執筆環境ヘルパー：note から読む" });
     expect(記録.印.at(-1)).toEqual({ tabId: 7, text: null });
+  });
+
+  it("「統合小説執筆環境へ渡す」が入っていれば、置いたあと import-note を呼ぶ", async () => {
+    const { 記録, 受け口 } = 作り物のChrome({ ページの返事: { "read-note-backup": 一覧の返事 } });
+    受け口.clicked({ id: 7, url: 一覧 });
+    await 片付くまで();
+    expect(JSON.parse(記録.置いた)).toMatchObject({ "novelai-note-backup": 1 });
+    expect(JSON.stringify(記録.向けたURL)).toContain("vscode://nonahisa.novel-ai-assistant/import-note");
+    expect(記録.知らせ.at(-1).message).toContain("統合小説執筆環境へ渡しました");
+  });
+
+  it("読めなかったときは、「渡す」が入っていても VS Code を呼ばない", async () => {
+    const { 記録, 受け口 } = 作り物のChrome({ ページの返事: { "read-note-backup": 記事の返事 } });
+    受け口.clicked({ id: 7, url: 記事 });
+    await 片付くまで();
+    expect(記録.向けたURL).toEqual([]);
   });
 
   it("一覧で登録したあとは、そのアカウントの記事の公開画面で押すと読める", async () => {

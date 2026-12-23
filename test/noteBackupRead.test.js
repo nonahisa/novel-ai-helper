@@ -20,13 +20,15 @@ function 要素(tag, attrs = {}, 子 = [], 字 = "") {
     innerHTML: attrs.innerHTML || "",
     getAttribute: (n) => (Object.prototype.hasOwnProperty.call(attrs, n) ? String(attrs[n]) : null),
     get textContent() {
-      return 字 + 子.map((c) => c.textContent).join(" ");
+      // 本物の DOM と同じく、要素の間に空白を足さない
+      return 字 + 子.map((c) => c.textContent).join("");
     },
     querySelectorAll(sel) {
       const 結果 = [];
       const 合う = (c) =>
         sel.split(",").some((s) => {
           s = s.trim();
+          if (s === "*") return true;
           const m = /^([a-z0-9]+)?(?:\[([a-z-]+)(?:="([^"]*)")?\])?(?:\.([\w-]+))?$/.exec(s);
           if (!m) return false;
           if (m[1] && c.tagName !== m[1].toUpperCase()) return false;
@@ -109,6 +111,30 @@ describe("マガジンの一覧（https://note.com/<アカウント>/magazines�
         { id: "m0051e22cf421", title: "自作小説連動企画" },
       ],
     });
+  });
+});
+
+describe("件数「N件」は、ほかの字とくっつけて読まない（2026-12-23）", () => {
+  const 一覧 = (子) =>
+    読む(
+      要素("html", {}, [要素("main", {}, [要素("div", {}, [要素("a", { href: "https://note.com/project_hisa/m/mff7bf9fbbecd" }), ...子])])]),
+      "https://note.com/project_hisa/magazines"
+    ).data.magazines[0];
+
+  it("題の終わりの数字と「50件」が並んでいても 50 と読む（250 にしない）", () => {
+    expect(一覧([要素("h3", {}, [], "短編集2"), 要素("span", {}, [], "50件")])).toEqual({ id: "mff7bf9fbbecd", title: "短編集2", count: 50 });
+  });
+
+  it("題の中の「100件」を件数にしない", () => {
+    expect(一覧([要素("h3", {}, [], "感想100件の記録"), 要素("span", {}, [], "7件")]).count).toBe(7);
+  });
+
+  it("桁の区切りの「,」があっても読む（1,234件を 234 にしない）", () => {
+    expect(一覧([要素("h3", {}, [], "長い"), 要素("span", {}, [], "1,234件")]).count).toBe(1234);
+  });
+
+  it("件数だけの要素が無ければ、欄ごと入れない（当て推量で読まない）", () => {
+    expect(一覧([要素("h3", {}, [], "感想100件の記録")])).toEqual({ id: "mff7bf9fbbecd", title: "感想100件の記録" });
   });
 });
 
