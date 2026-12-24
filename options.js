@@ -20,6 +20,9 @@
   const 欄 = (id) => document.getElementById(id);
   const 文言 = globalThis.NPHMessages;
 
+  /** 欄に出していた作品（保存のとき一緒に送る。開いている間に別のタブで登録された分を、外したとみなさないため）。 */
+  let 出していた = null;
+
   /** 覚えた作品の欄を、作者が書きかけているか（書きかけを、読み直しで消さないため）。 */
   let 書きかけ = false;
 
@@ -130,6 +133,8 @@
       欄("pending-text").textContent = `${文言.workLabel(訊きかけ.siteId, 訊きかけ.workId)}を、ご自分の作品として登録しますか？（${日時(訊きかけ.askedAt)}にお尋ねしました）`;
     }
 
+    // 一覧を読めてから保存を許す（読めないまま空の欄を保存すると、登録も集計の記録も消えるため）
+    欄("save-own").disabled = false;
     const 覚えた = 様子.ownWorks || [];
     // 保存は小文字に揃えてあるが、見せるのは大文字（Narou.fun は大文字の Nコードでしか作品のページを開かないため）
     欄("own-narou").value = 覚えた
@@ -137,6 +142,7 @@
       .map((w) => 文言.displayWorkId(w.siteId, w.workId))
       .join("\n");
     欄("own-kakuyomu").value = 覚えた.filter((w) => w.siteId === "kakuyomu").map((w) => w.workId).join("\n");
+    出していた = { narouFun: 欄("own-narou").value, kakuyomu: 欄("own-kakuyomu").value };
   }
 
   async function 押した(ボタン, 依頼, 結果の欄) {
@@ -258,6 +264,7 @@
     const 返事 = await 頼む({
       type: "options-save-own-works",
       texts: { narouFun: 欄("own-narou").value, kakuyomu: 欄("own-kakuyomu").value },
+      shown: 出していた,
     });
     欄("save-own").disabled = false;
     if (返事.ok) {

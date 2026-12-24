@@ -351,3 +351,19 @@ describe("覚えた作品を説明のページで直す", () => {
     expect(r.bad).toEqual(["abc", "なろう"]);
   });
 });
+
+describe("説明のページの欄が古いとき（2026-12-24）", () => {
+  const いま = new Date("2026-12-24T00:00:00.000Z");
+  const 作品 = (siteId, workId) => ({ siteId, workId, how: "owner-page", addedAt: "x" });
+  const 前 = Object.assign(Stash.emptyState(), { ownWorks: [作品("kakuyomu", "11111"), 作品("kakuyomu", "22222"), 作品("narouFun", "n1234ab")] });
+
+  it("欄に出ていなかった作品（開いている間に登録された分）は外さない。出ていて消した分だけを外す", () => {
+    const r = Stash.replaceOwnWorksFromText(前, { kakuyomu: "", narouFun: "N1234AB" }, いま, { kakuyomu: "11111", narouFun: "N1234AB" });
+    expect(r.ok).toBe(true);
+    expect(r.state.ownWorks.map((w) => w.workId).sort()).toEqual(["22222", "n1234ab"]);
+  });
+
+  it("欄に何を出していたかが届かなければ、これまでどおり欄のとおりにする", () => {
+    expect(Stash.replaceOwnWorksFromText(前, { kakuyomu: "11111", narouFun: "" }, いま).state.ownWorks.map((w) => w.workId)).toEqual(["11111"]);
+  });
+});

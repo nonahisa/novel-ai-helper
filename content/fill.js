@@ -224,7 +224,7 @@
    * @returns {Promise<{ok:boolean, imagesPlaced:number, stoppedAtImage?:number, misplaced?:boolean}>}
    *          ok は「文を欄が受けた」。受けなければ何も入っていない
    */
-  async function pasteRichBody(el, envelope) {
+  async function pasteRichBody(el, envelope, まだ同じ記事か) {
     const RichText = globalThis.NPHRichText;
     const segments =
       typeof envelope.html === "string" && envelope.html !== ""
@@ -268,9 +268,15 @@
     }
     let imagesPlaced = 0;
     for (const { 中身, 目印 } of 画像たち) {
-      const 結果 = await placeImageAtMarker(el, 中身, 目印);
+      let 結果;
+      try {
+        結果 = await placeImageAtMarker(el, 中身, 目印, まだ同じ記事か);
+      } catch (_e) {
+        // 画像を入れられなくても、文は全部入っている。例外のまま返すと「入っていない」と読める
+        結果 = "not-accepted";
+      }
       if (結果 !== "placed") {
-        return { ok: true, imagesPlaced, stoppedAtImage: imagesPlaced + 1, misplaced: 結果 === "misplaced" };
+        return { ok: true, imagesPlaced, stoppedAtImage: imagesPlaced + 1, stopReason: 結果 };
       }
       imagesPlaced += 1;
     }
@@ -280,6 +286,30 @@
       caretToEnd(el);
     }
     return { ok: true, imagesPlaced };
+  }
+
+  /**
+   * 貼り始めた記事を開いたままかを、あとから確かめる（2026-12-24）。note は読み直さずに記事を移れるので、
+   * 待つ間に同じ欄が別の記事のものになりうる。記事の番号はアドレスから読む。［記事を書く］の /new は、
+   * あとから番号の付いたアドレスに変わるので、番号の無い間は初めに見えた番号を貼り始めた記事とみなす。
+   */
+  function 記事を見張る(el) {
+    const 番号を読む = () => {
+      const m = /^\/notes\/(n[0-9a-z]+)(?:\/|$)/.exec(String((globalThis.location && globalThis.location.pathname) || ""));
+      return m ? m[1] : null;
+    };
+    let 番号 = 番号を読む();
+    return () => {
+      if (el.isConnected === false) {
+        return false;
+      }
+      const いま = 番号を読む();
+      if (番号 === null) {
+        番号 = いま;
+        return true;
+      }
+      return いま === 番号;
+    };
   }
 
   /** 画像の位置の目印（貼り込みが途中で止まったとき、作者がどこへ画像を入れればよいかの印にもなる） */
@@ -341,20 +371,38 @@
   /**
    * 目印の段落を選んで画像を1枚貼り、note のサーバーの画像が1枚増えるのを最大30秒待ち、増えたら目印を消す。
    * 目印のすぐ後ろに入ったかも見る。違う所に入ったら、目印を残して止める（続けると残りも違う所へ入る）
-   * @returns {Promise<"placed"|"not-placed"|"misplaced">}
+   * 待つ間に作者が別の記事へ移っていたら、そこで止める（移った先の記事へ画像を入れない）
+   * @returns {Promise<"placed"|"no-marker"|"not-accepted"|"timeout"|"misplaced"|"moved">}
    */
-  async function placeImageAtMarker(el, 中身, 目印) {
+  async function placeImageAtMarker(el, 中身, 目印, まだ同じ記事か) {
+    if (!まだ同じ記事か()) {
+      return "moved";
+    }
     const 目印の段落 = findMarker(el, 目印);
-    if (!目印の段落 || !(await selectAndSettle(el, 目印の段落))) {
-      return "not-placed";
+    if (!目印の段落) {
+      return "no-marker";
+    }
+    const 選べた = await selectAndSettle(el, 目印の段落);
+    if (!まだ同じ記事か()) {
+      return "moved";
+    }
+    if (!選べた) {
+      return "not-accepted";
     }
     const 前の数 = countUploadedImages(el);
     const data = new DataTransfer();
     data.items.add(imageFile(中身));
     const ev = new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true });
     el.dispatchEvent(ev);
-    if (ev.defaultPrevented !== true || !(await waitForUpload(el, 前の数))) {
-      return "not-placed";
+    if (ev.defaultPrevented !== true) {
+      return "not-accepted";
+    }
+    const 上がった = await waitForUpload(el, 前の数, まだ同じ記事か);
+    if (!まだ同じ記事か()) {
+      return "moved";
+    }
+    if (!上がった) {
+      return "timeout";
     }
     if (!imageFollowsMarker(el, 目印)) {
       return "misplaced";
@@ -378,9 +426,12 @@
   const 画像の待ち = { 上限ms: 30000, 間隔ms: 300 };
 
   /** 上がり終えた画像が増えるまで、押しの間だけ待つ。増えたら true、30秒で増えなければ false */
-  async function waitForUpload(el, 前の数) {
+  async function waitForUpload(el, 前の数, まだ同じ記事か) {
     for (let 待った = 0; 待った < 画像の待ち.上限ms; 待った += 画像の待ち.間隔ms) {
       await new Promise((resolve) => setTimeout(resolve, 画像の待ち.間隔ms));
+      if (!まだ同じ記事か()) {
+        return false;
+      }
       if (countUploadedImages(el) > 前の数) {
         return true;
       }
@@ -707,11 +758,19 @@
   async function fillByPaste(site, title, body, envelope, willFillTitle) {
     const filled = [];
     const skipped = [];
-    const 貼った = await pasteRichBody(body.el, envelope);
+    const まだ同じ記事か = 記事を見張る(body.el);
+    const 前の題 = willFillTitle ? currentText(title.el) : "";
+    const 貼った = await pasteRichBody(body.el, envelope, まだ同じ記事か);
     if (!貼った.ok) {
       return { ok: false, reason: "paste-not-accepted", message: Messages.PAGE.fieldsNotFound };
     }
-    if (willFillTitle) {
+    // 画像を待つ間（1枚30秒まで）に、作者が題を書く・別の記事へ移ることがある。そのときは題に触らない
+    const 移った = 貼った.stopReason === "moved" || !まだ同じ記事か();
+    if (willFillTitle && 移った) {
+      skipped.push("タイトル（途中で別の画面へ移ったため）");
+    } else if (willFillTitle && (title.el.isConnected === false || currentText(title.el) !== 前の題)) {
+      skipped.push("タイトル（貼り込む間に題が変わったので、そのままにしました）");
+    } else if (willFillTitle) {
       setFieldValue(title.el, envelope.title);
       filled.push(Messages.describeField(site.fields.title.label, elementSignature(title.el)));
     } else if (title === null) {
@@ -722,7 +781,9 @@
     filled.push(Messages.describeField(site.fields.body.label, elementSignature(body.el)));
     // 扉絵（1.3.0）は本文と画像のあと、最後に入れる（切り抜きの画面が開いたまま残り、作者が［保存］を押すため）
     let 扉絵の文 = Messages.coverRejectedNote(envelope.coverRejected);
-    if (envelope.cover) {
+    if (envelope.cover && 移った) {
+      扉絵の文 = Messages.coverRejectedNote("moved");
+    } else if (envelope.cover) {
       const 扉絵 = await placeCover(title && title.el, envelope.cover);
       扉絵の文 = 扉絵.ok ? Messages.coverPlacedNote : Messages.coverRejectedNote(扉絵.reason);
     }
@@ -731,7 +792,7 @@
       Messages.pasteFilledNote({
         placed: 貼った.imagesPlaced,
         stoppedAtImage: 貼った.stoppedAtImage,
-        misplaced: 貼った.misplaced === true,
+        stopReason: 貼った.stopReason,
       }) +
       扉絵の文;
     return { ok: true, message };

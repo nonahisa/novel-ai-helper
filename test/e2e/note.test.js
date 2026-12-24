@@ -243,7 +243,7 @@ describe("note の貼り込み（1.2.0）", () => {
       const かかった = Date.now() - 押した時;
       expect(かかった).toBeGreaterThanOrEqual(29_000);
       expect(知らせ.title).toBe("貼り込みました");
-      expect(知らせ.message).toContain(Messages.pasteFilledNote({ placed: 0, stoppedAtImage: 1 }));
+      expect(知らせ.message).toContain(Messages.pasteFilledNote({ placed: 0, stoppedAtImage: 1, stopReason: "timeout" }));
       expect(知らせ.message).not.toContain("送られました");
       expect(await 題の字(ページ)).toBe("上がらない挿絵");
       // 1枚目は仮の画像のまま目印の後ろに残り、2枚目は貼っていない。目印は2つとも残る

@@ -269,6 +269,21 @@ async function できることを決める(url) {
 const 設定の鍵 = "helperSettings";
 
 /** 保存にある設定。無い・形が合わないときは null。 */
+/**
+ * 保存を読む。**読めなければ投げる**（2026-12-24）。
+ *
+ * 読み出しの失敗を「まだ何も無い」と取り違えて書くと、半年分の記録や登録した作品の一覧が、いまの1件だけに
+ * 置き換わる。そこで、**書く前の読み（書く前の◯◯）と、説明のページへ見せる読みは、必ずこれを通す**。
+ * 印を付ける・何ができるかを決めるだけの読み（◯◯を読む）は、読めなくても空として進んでよい。
+ */
+async function 投げる読み(鍵) {
+  const 読めた = await chrome.storage.local.get(鍵);
+  if (!読めた || typeof 読めた !== "object") {
+    throw new Error("拡張の保存を読めませんでした");
+  }
+  return 読めた[鍵];
+}
+
 async function 保存にある設定() {
   try {
     const 読めた = await chrome.storage.local.get(設定の鍵);
@@ -282,6 +297,10 @@ async function 保存にある設定() {
  * 渡していた形跡を見るための溜まりの状態。**控えの古さで落とさない**（pruneHanded を通さない）
  * ——8日前に渡したのが最後、という方も、渡していた方である。
  */
+async function 書く前の形跡() {
+  return Stash.normalizeState(await 投げる読み(保存の鍵));
+}
+
 async function 形跡を見る状態() {
   try {
     const 読めた = await chrome.storage.local.get(保存の鍵);
@@ -311,10 +330,10 @@ async function 設定を読む() {
 
 function 推した設定を残す() {
   順に(async () => {
-    if (await 保存にある設定()) {
+    if (Settings.normalizeSettings(await 投げる読み(設定の鍵))) {
       return;
     }
-    await chrome.storage.local.set({ [設定の鍵]: Settings.settingsWhenMissing(await 形跡を見る状態()) });
+    await chrome.storage.local.set({ [設定の鍵]: Settings.settingsWhenMissing(await 書く前の形跡()) });
   }).catch(() => {
     // 残せなくても、次に読んだときにまた推す
   });
@@ -369,10 +388,18 @@ async function 承認を読む() {
   return AutoRead.consentWhenMissing(Settings.hasHandTraces(await 形跡を見る状態()), ページの種類の一覧(), new Date());
 }
 
+/** 書く前の答え。読めなければ投げる（ほかの種類の答えを消さないため） */
+async function 書く前の承認() {
+  const raw = await 投げる読み(承認の鍵);
+  return raw && typeof raw === "object" ? AutoRead.normalizeConsent(raw) : null;
+}
+
 /** 答えを変える（溜まりと同じ列に並べる）。変える関数が新しい答えを返したときだけ書く。 */
 function 承認を変える(変える) {
   return 順に(async () => {
-    const 前 = await 承認を読む();
+    const 前 =
+      (await 書く前の承認()) ||
+      AutoRead.consentWhenMissing(Settings.hasHandTraces(await 書く前の形跡()), ページの種類の一覧(), new Date());
     const 後 = await 変える(前);
     if (後) {
       await chrome.storage.local.set({ [承認の鍵]: 後 });
@@ -401,6 +428,11 @@ async function 状態を読む() {
   }
 }
 
+/** 書く前・見せる前の状態。読めなければ投げる（登録した作品と溜まりを、空から書き直さないため） */
+async function 書く前の状態() {
+  return Stash.pruneHanded(Stash.normalizeState(await 投げる読み(保存の鍵)), new Date());
+}
+
 async function 状態を書く(状態) {
   await chrome.storage.local.set({ [保存の鍵]: 状態 });
   await 全体の印を合わせる(状態);
@@ -423,7 +455,7 @@ function 順に(仕事) {
  */
 function 状態を変える(変える) {
   return 順に(async () => {
-    const 前 = await 状態を読む();
+    const 前 = await 書く前の状態();
     const 結果 = (await 変える(前)) || {};
     if (結果.state) {
       await 状態を書く(結果.state);
@@ -554,14 +586,9 @@ async function 事柄を溜める(result, url, 場所) {
  */
 const 記録の鍵 = "readerHistory";
 
-/** 保存から読む。読めないときは空として扱う（記録が読めないせいで、溜まりや貼り込みまで止めない）。 */
-async function 記録を読む() {
-  try {
-    const 読めた = await chrome.storage.local.get(記録の鍵);
-    return History.normalizeHistory(読めた && 読めた[記録の鍵]);
-  } catch (_e) {
-    return History.emptyHistory();
-  }
+/** 書く前・見せる前の記録。**読めなければ投げる**（最長180日分の記録を、空から書き直さないため） */
+async function 書く前の記録() {
+  return History.normalizeHistory(await 投げる読み(記録の鍵));
 }
 
 /**
@@ -574,18 +601,18 @@ async function 記録を読む() {
 function 記録に残す(envelope, siteId, workId, 作品名) {
   return 順に(async () => {
     try {
-      const 状態 = await 状態を読む();
+      const 状態 = await 書く前の状態();
       if (!Stash.isOwnWork(状態.ownWorks, siteId, workId)) {
         return;
       }
-      const 前 = await 記録を読む();
+      const 前 = await 書く前の記録();
       const 畳んだ = History.recordEnvelope(前, envelope, siteId, workId, new Date());
       // 作品名（0.13.1）は、いま畳んだ記録の読んだ日時で添える（古い読み取りで新しい名前を上書きしないため）
       const 読んだ日時 = envelope && typeof envelope.readAt === "string" ? envelope.readAt : new Date().toISOString();
       const 後 = History.rememberTitle(畳んだ, siteId, workId, 作品名, 読んだ日時);
       await chrome.storage.local.set({ [記録の鍵]: 後 });
     } catch (_e) {
-      // 記録が残せなくても、溜まりはもう保存にある
+      // 記録を読めない・残せないときは書かない（集計が1日ぶん欠けるだけ）。溜まりはもう保存にある
     }
   });
 }
@@ -593,7 +620,7 @@ function 記録に残す(envelope, siteId, workId, 作品名) {
 /** 記録を書き換える（列に並べて）。変える関数が新しい記録を返したときだけ書く。 */
 function 記録を変える(変える) {
   return 順に(async () => {
-    const 前 = await 記録を読む();
+    const 前 = await 書く前の記録();
     const 後 = await 変える(前);
     if (後) {
       await chrome.storage.local.set({ [記録の鍵]: 後 });
@@ -1020,7 +1047,7 @@ async function 話の番号を渡す(tab, 投稿後, 渡す) {
  */
 function 束にして置く() {
   return 順に(async () => {
-    const 前 = await 状態を読む();
+    const 前 = await 書く前の状態();
     // 0.19.0：「空の束は作らない」を「読者の反応も順位も空の束は作らない」へ（順位だけでも渡す。受け手との取り決め）
     if (前.items.length === 0 && 前.rankings.length === 0) {
       return { ok: false, empty: true };
@@ -1071,7 +1098,7 @@ async function もう一度渡す(tabId) {
   if (!(await 渡すか())) {
     return { ok: false, off: true, detail: Messages.STATS.handIsOff };
   }
-  const 前 = await 状態を読む();
+  const 前 = await 書く前の状態();
   const 渡した順位 = 前.handed ? 前.handed.rankings || [] : [];
   if (!前.handed || (前.handed.items.length === 0 && 渡した順位.length === 0)) {
     知らせる("hand", false, Messages.STATS.nothingToHandAgain, "nothing-to-hand");
@@ -1729,15 +1756,6 @@ async function 棚から探す(url) {
  */
 const お祝いの鍵 = "rankingMemory";
 
-async function お祝いの記憶を読む() {
-  try {
-    const 読めた = await chrome.storage.local.get(お祝いの鍵);
-    return Rankings.normalizeMemory(読めた && 読めた[お祝いの鍵]);
-  } catch (_e) {
-    return Rankings.emptyMemory();
-  }
-}
-
 /** そのサイトの覚えた作品の作品ID（ランキングの画面へ添える照合の相手）。 */
 function 覚えた作品ID(状態, siteId) {
   return (状態.ownWorks || []).filter((w) => w.siteId === siteId).map((w) => Stash.normalizeWorkId(siteId, w.workId));
@@ -1814,7 +1832,13 @@ async function 順位を溜める(rankings) {
  */
 function お祝いする(tabId, タブ, rankings, 渡す) {
   return 順に(async () => {
-    const 記憶 = await お祝いの記憶を読む();
+    let 記憶;
+    try {
+      記憶 = Rankings.normalizeMemory(await 投げる読み(お祝いの鍵));
+    } catch (_e) {
+      // 前に鳴らしたかが分からない。鳴らさず、印も書き直さない（次に開いたときに決める）
+      return "nothing";
+    }
     const 予定 = Rankings.planCelebration(記憶, rankings);
     if (予定.fresh.length === 0) {
       return "nothing";
@@ -2051,7 +2075,7 @@ async function 自動取得に答えた(種類, choice, tabId) {
       AutoRead.pageTypeForStats(StatsSites.matchReadPage(url, StatsSites.STATS_SITES));
     if (いまの種類 === 種類) {
       // 答えた吹き出しはまだ開いているので、取得した知らせは吹き出しに重ねない（タブを渡さず、お知らせへ回す）
-      開いたら取得する(tabId, url, null, { 答えた直後: true });
+      開いたら取得する(tabId, url, null, { 答えた直後: true }).catch(() => {});
     }
   }
   if (choice !== "auto") {
@@ -2136,7 +2160,7 @@ async function 説明のページの頼み(request, sender) {
   const tabId = sender.tab && typeof sender.tab.id === "number" ? sender.tab.id : null;
   switch (request.type) {
     case "options-status": {
-      const 状態 = await 状態を読む();
+      const 状態 = await 書く前の状態();
       return {
         ok: true,
         // 0.19.0：溜まった順位も1行ずつ並べる（どの作品が、どの一覧で何位か）
@@ -2195,7 +2219,7 @@ async function 説明のページの頼み(request, sender) {
       return { ok: true };
     case "options-save-own-works": {
       const 結果 = await 状態を変える((前) => {
-        const 直した = Stash.replaceOwnWorksFromText(前, request.texts, new Date());
+        const 直した = Stash.replaceOwnWorksFromText(前, request.texts, new Date(), request.shown);
         return 直した.ok ? { ok: true, state: 直した.state } : { ok: false, bad: 直した.bad };
       });
       if (結果.ok === true) {
@@ -2206,8 +2230,8 @@ async function 説明のページの頼み(request, sender) {
     }
     case "options-report": {
       // 読者の反応の集計（0.10.0）。覚えた作品だけを、字の表にして返す（ページで要素を作らないため）
-      const 状態 = await 状態を読む();
-      const 記録 = await 記録を読む();
+      const 状態 = await 書く前の状態();
+      const 記録 = await 書く前の記録();
       return {
         ok: true,
         text: History.formatReport(記録, 状態.ownWorks, new Date()),
@@ -2256,7 +2280,7 @@ async function 説明のページの頼み(request, sender) {
       await chrome.storage.local.remove(診断の鍵);
       return { ok: true };
     case "options-approve-pending": {
-      const 状態 = await 状態を読む();
+      const 状態 = await 書く前の状態();
       if (!状態.pending) {
         return { ok: false };
       }
@@ -2265,7 +2289,7 @@ async function 説明のページの頼み(request, sender) {
       return { ok: true };
     }
     case "options-decline-pending": {
-      const 状態 = await 状態を読む();
+      const 状態 = await 書く前の状態();
       if (状態.pending) {
         await 覚えない(状態.pending.siteId, 状態.pending.workId);
       }
@@ -2325,7 +2349,8 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
     if (sender.tab.active) {
       右クリックを合わせる(sender.url);
     }
-    開いたら取得する(sender.tab.id, sender.url, sender.tab);
+    // 保存を読めない・書けないときは、溜めずに終わる（押していないので知らせない。次に開いたときに読む）
+    開いたら取得する(sender.tab.id, sender.url, sender.tab).catch(() => {});
     return false;
   }
   if (request.type === "fill-result" && request.result) {
@@ -2363,7 +2388,7 @@ chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
   if (tab && tab.active) {
     右クリックを合わせる(changeInfo.url);
   }
-  開いたら取得する(tabId, changeInfo.url, tab || null);
+  開いたら取得する(tabId, changeInfo.url, tab || null).catch(() => {});
 });
 
 chrome.tabs.onRemoved.addListener((tabId) => {
@@ -2439,13 +2464,13 @@ chrome.runtime.onInstalled.addListener((details) => {
   // 「統合小説執筆環境へ渡す」を決める（0.11.0）：新しく入れた方は切る、更新で入った方は入れておく。
   // 作者が切り替えた値は変えない（common/settings.js）
   順に(async () => {
-    const 書く = Settings.settingsOnInstalled(await 保存にある設定(), details.reason, await 形跡を見る状態());
+    const 書く = Settings.settingsOnInstalled(Settings.normalizeSettings(await 投げる読み(設定の鍵)), details.reason, await 書く前の形跡());
     if (書く) {
       await chrome.storage.local.set({ [設定の鍵]: 書く });
     }
     // 開いたときの自動取得（0.14.0）：更新した方は、読者の反応の画面を「自動」で始める（これまで訊かずに
     // 読んでいたので、黙って止めない）。新しく入れた方は何も決めない（開いたときに訊く）。common/autoRead.js
-    const 答え = AutoRead.consentOnInstalled(await 保存にある承認(), details.reason, ページの種類の一覧(), new Date());
+    const 答え = AutoRead.consentOnInstalled(await 書く前の承認(), details.reason, ページの種類の一覧(), new Date());
     if (答え) {
       await chrome.storage.local.set({ [承認の鍵]: 答え });
     }

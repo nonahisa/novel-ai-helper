@@ -116,6 +116,10 @@ function 作り物のChrome({
       local: {
         // 本物と同じく、鍵は1つ（文字列）・配列・既定値つきの物・null（全部）のどれでも読める
         get: async (鍵) => {
+          // 読み出しの失敗（2026-12-24）：記録.読めない鍵 に置いた鍵は、1度も読めない
+          if ((記録.読めない鍵 || []).includes(鍵)) {
+            throw new Error("作り物：保存を読めません");
+          }
           const 写す = (v) => JSON.parse(JSON.stringify(v));
           if (鍵 === null || 鍵 === undefined) {
             return 写す(入れ物);
@@ -2417,5 +2421,82 @@ describe("note は押したときだけ係を入れてから貼り込む（1.2.0
     await 片付くまで();
     expect(記録.入れた).toEqual([]);
     expect(記録.ページへ.map((r) => r.type)).toEqual(["fill"]);
+  });
+});
+
+/**
+ * 保存の読み出しが失敗したとき（2026-12-24。Windows 版の設計の見直しからの知らせで見つけた）。
+ * 失敗を「まだ何も無い」と取り違えて書くと、半年分の記録が、いま読んだ1日分だけになる。
+ */
+describe("保存を読めなかったときは、書かない", () => {
+  const 前の記録 = {
+    works: [
+      {
+        siteId: "kakuyomu",
+        site: "カクヨム",
+        workId: 作品ID,
+        lastReadAt: "2026-09-01T05:00:00.000Z",
+        latest: { pv: { value: 100, readAt: "2026-09-01T05:00:00.000Z" } },
+        snapshots: [{ date: "2026-09-01", readAt: "2026-09-01T05:00:00.000Z", metrics: { pv: 100 } }],
+      },
+    ],
+  };
+  const 前の状態 = {
+    items: [],
+    ownWorks: [
+      { siteId: "kakuyomu", workId: 作品ID },
+      { siteId: "narouFun", workId: "n1234ab" },
+    ],
+  };
+  const 頼む = (受け口, 依頼) =>
+    new Promise((r) => 受け口.message(依頼, { id: "self", tab: { id: 9 }, url: "chrome-extension://self/options.html" }, r));
+  const 始める = (保存) => 作り物のChrome({ 保存: JSON.parse(JSON.stringify(保存)), ページの返事: { read: 読めた(作品管理, "kakuyomu", 作品ID) } });
+
+  it("集計の記録：1日分だけで上書きしない。次に読めたときは、前の分に足す", async () => {
+    const { 記録, 受け口, 集計の記録 } = 始める({ readerHistory: 前の記録, helperState: 前の状態 });
+    記録.読めない鍵 = ["readerHistory"];
+    開いた(受け口, 7, 作品管理);
+    await 片付くまで(30);
+    expect(集計の記録()).toEqual(前の記録);
+    記録.読めない鍵 = [];
+    開いた(受け口, 8, 作品管理); // 同じタブは続けて読まない決まりなので、別のタブで
+    await 片付くまで(30);
+    expect(集計の記録().works[0].snapshots.map((s) => s.date)).toEqual(["2026-09-01", "2026-09-23"]);
+  });
+
+  it("溜まりと登録した作品：1作品だけで上書きしない。集計の記録にも触らない", async () => {
+    const { 記録, 受け口, 状態, 集計の記録 } = 始める({ readerHistory: 前の記録, helperState: 前の状態 });
+    記録.読めない鍵 = ["helperState"];
+    開いた(受け口, 7, 作品管理);
+    await 片付くまで(30);
+    expect(状態()).toEqual(前の状態);
+    expect(集計の記録()).toEqual(前の記録);
+  });
+
+  it("説明のページ：一覧や集計を「空」と返さない（空の欄のまま保存すると、登録も記録も消えるため）", async () => {
+    const { 記録, 受け口 } = 始める({ readerHistory: 前の記録, helperState: 前の状態 });
+    記録.読めない鍵 = ["helperState"];
+    expect((await 頼む(受け口, { type: "options-status" })).ok).toBe(false);
+    記録.読めない鍵 = ["readerHistory"];
+    expect((await 頼む(受け口, { type: "options-report" })).ok).toBe(false);
+  });
+
+  it("自動取得の答え：1種類を変えようとして読めなければ、ほかの答えを消さない", async () => {
+    const { 記録, 受け口, 答え } = 始める({ helperState: 前の状態 });
+    const 前 = 答え();
+    記録.読めない鍵 = ["autoReadConsent"];
+    const 返事 = await 頼む(受け口, { type: "options-set-auto-read", key: "kakuyomu|work", choice: "manual" });
+    expect(返事.ok).toBe(false);
+    expect(答え()).toEqual(前);
+  });
+
+  it("設定：読めないときに、推した値で作者の切り替えを上書きしない", async () => {
+    const { 記録, 受け口, 設定 } = 始める({ helperState: 前の状態 });
+    const 前 = 設定();
+    記録.読めない鍵 = ["helperSettings"];
+    開いた(受け口, 7, 作品管理);
+    受け口.installed({ reason: "update" });
+    await 片付くまで(30);
+    expect(設定()).toEqual(前);
   });
 });

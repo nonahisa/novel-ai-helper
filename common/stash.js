@@ -329,10 +329,14 @@
    * 形の合わない行が1つでもあれば**何も変えずに**断る（どの行かを返す）
    * ——黙って飛ばすと、打ち間違えた作品が覚えられていないことに作者が気づけない。
    *
+   * **欄に出ていなかった作品は外さない**（2026-12-24）：説明のページを開いている間に、別のタブで登録された分。
+   * 欄に無いことを「作者が外した」とみなすと、その作品の溜まりと集計の記録まで消える。
+   *
    * @param {{kakuyomu:string, narouFun:string}} texts それぞれの欄の文字
+   * @param {{kakuyomu:string, narouFun:string}} [shown] 作者が直し始める前に、欄に出していた文字
    * @returns {{ok:true, state:object}|{ok:false, bad:string[]}}
    */
-  function replaceOwnWorksFromText(state, texts, now) {
+  function replaceOwnWorksFromText(state, texts, now, shown) {
     const 形 = {
       kakuyomu: /^[0-9]{5,30}$/,
       // 統合小説執筆環境の Nコードと同じ形（N＋4桁＋英字1〜2字）
@@ -341,7 +345,11 @@
     const 悪い行 = [];
     // 説明のページの欄に無いサイト（アルファポリス。0.17.0。本人の画面で覚えた作品だけ）の覚えた作品は、そのまま残す
     // ——欄を保存しただけで、作者の知らないうちに覚えた作品が消えないように
-    const 新しい = state.ownWorks.filter((w) => !Object.prototype.hasOwnProperty.call(形, w.siteId));
+    const 出ていなかった = (w) =>
+      Boolean(shown) &&
+      typeof shown[w.siteId] === "string" &&
+      !shown[w.siteId].split(/\r?\n/).some((s) => normalizeWorkId(w.siteId, s.trim()) === normalizeWorkId(w.siteId, w.workId));
+    const 新しい = state.ownWorks.filter((w) => !Object.prototype.hasOwnProperty.call(形, w.siteId) || 出ていなかった(w));
     for (const siteId of Object.keys(形)) {
       const 行たち = String((texts && texts[siteId]) || "")
         .split(/\r?\n/)
