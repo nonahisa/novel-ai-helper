@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createRequire } from "node:module";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -70,5 +70,59 @@ describe("note の記事のバックアップの見本", () => {
     const e = 読む("article.json");
     expect([...e.html.matchAll(/data-ref="(\d+)"/g)].map((m) => m[1])).toEqual(e.images.map((i) => i.ref));
     expect(e.html).not.toMatch(/\ssrc=|data:/);
+  });
+});
+
+/*
+  受け手（統合小説執筆環境）が隣のフォルダーにあり、読み口が入っていれば（1.33.0 の予定）、本物に読ませる。
+  無ければ飛ばす（test/posted.test.js と同じ考え。場所は NOVELAI_ASSISTANT_DIR で差し替える）。
+*/
+const 受け手の読み口 = join(
+  process.env.NOVELAI_ASSISTANT_DIR || join(dirname(fileURLToPath(import.meta.url)), "..", "..", "novel-ai-assistant"),
+  "src",
+  "core",
+  "noteBackupEnvelope.ts"
+);
+
+describe.skipIf(!existsSync(受け手の読み口))("note の記事のバックアップを、受け手の本物の読み口が受け取る", { timeout: 30_000 }, () => {
+  const 読ませる = async (封筒) => {
+    const { parseNoteBackupClipboard } = await import(/* @vite-ignore */ 受け手の読み口);
+    return parseNoteBackupClipboard(typeof 封筒 === "string" ? 封筒 : JSON.stringify(封筒));
+  };
+  const 作る = (kind, 中身) => {
+    const r = B.makeBackupEnvelope(kind, 中身, 時);
+    expect(r.ok, r.reason).toBe(true);
+    return r.envelope;
+  };
+
+  for (const 名 of Object.keys(見本)) {
+    it(`見本 ${名} をそのまま受け取る`, async () => {
+      const r = await 読ませる(readFileSync(join(置き場, 名), "utf8"));
+      expect(r.ok, r.reason).toBe(true);
+    });
+  }
+
+  it("ヘルパーが渡しうる上限いっぱいの封筒も、受け手が断らない", async () => {
+    const 番号 = (頭, i) => 頭 + String(i).padStart(12, "0");
+    const 長い題 = "長".repeat(1000);
+    const 並び = Array.from({ length: 2000 }, (_, i) => ({ id: 番号("n", i), title: 長い題.slice(0, 20), account: i % 2 ? 本人 : "other_writer" }));
+    const 画像 = Array.from({ length: 20 }, (_, i) => ({ ref: String(i + 1), url: `https://assets.st-note.com/${"a".repeat(1900)}${i}.png` }));
+    const 札 = 画像.map((i) => `<img data-ref="${i.ref}">`).join("");
+    for (const [kind, 中身] of [
+      ["list", { account: 本人, articles: 並び.map((a) => ({ id: a.id, title: 長い題, date: "あ".repeat(40) })) }],
+      ["magazines", { account: 本人, magazines: 並び.map((_, i) => ({ id: 番号("m", i), title: 長い題, count: 999999 })) }],
+      ["magazine", { account: 本人, id: 番号("m", 1), title: 長い題, total: 999999, articles: 並び }],
+      ["article", { account: 本人, id: 番号("n", 1), title: 長い題, html: `<p>${"字".repeat(2000000 - 7 - 札.length)}</p>${札}`, images: 画像 }],
+    ]) {
+      const r = await 読ませる(作る(kind, 中身));
+      expect(r.ok, `${kind}：${r.reason}`).toBe(true);
+    }
+  });
+
+  it("版が違う・知らない種類・番号の形が違う封筒は、受け手が断る", async () => {
+    const 元 = 読む("article.json");
+    for (const 上書き of [{ "novelai-note-backup": 2 }, { kind: "unknown" }, { id: "x1" }]) {
+      expect((await 読ませる({ ...元, ...上書き })).ok).toBe(false);
+    }
   });
 });
