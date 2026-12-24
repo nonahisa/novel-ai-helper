@@ -100,3 +100,22 @@ describe("扉絵を入れられなかったときの知らせ（1.3.0）", () =>
     expect(Messages.coverRejectedNote(undefined)).toBe("");
   });
 });
+
+describe("note の記事を写したときの断り書き（2026-12-24）", () => {
+  const 記事 = { kind: "article", title: "題", html: "<p>本文</p>" };
+
+  it("記事では必ず「有料の記事は、いま画面に出ている分だけ」と言う（買っていない画面かを見分けられないため）", () => {
+    for (const handed of [true, false]) {
+      const 文 = Messages.messageForNoteBackupCopied(記事, { handed });
+      expect(文).toContain("有料の記事は、いま画面に出ている分だけです");
+      // お知らせは後ろが切れるので、頭の一文のすぐ後ろに置く
+      expect(文.indexOf("有料の記事は")).toBeLessThan(60);
+    }
+  });
+
+  it("並びを写したときは言わない", () => {
+    for (const e of [{ kind: "list", articles: [] }, { kind: "magazines", magazines: [] }, { kind: "magazine", title: "m", articles: [] }]) {
+      expect(Messages.messageForNoteBackupCopied(e, {})).not.toContain("有料");
+    }
+  });
+});
