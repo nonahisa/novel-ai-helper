@@ -945,6 +945,22 @@ function 貼った控えへ移す(tabId) {
   return 順に(() => 貼った控えへ書き移す(tabId));
 }
 
+/** 話の編集画面の作品の「貼った控え」を消す（新しい話の画面では、もう一度押せばいつも貼るので要らない） */
+function 貼った控えを捨てる(url) {
+  return 順に(async () => {
+    const 庫 = 一時の保管庫();
+    const 画面 = Posted.matchPostedPage(url);
+    if (!庫 || !画面.ok || !画面.workId) return;
+    try {
+      const 控え = Object.assign({}, (await 庫.get(貼った控えの鍵))[貼った控えの鍵] || {});
+      delete 控え[Posted.pasteKey(画面.site, 画面.workId)];
+      await 庫.set({ [貼った控えの鍵]: 控え });
+    } catch (_e) {
+      // 消せなくても、知らせは出ている
+    }
+  });
+}
+
 function 貼る前の控えを捨てる(tabId) {
   return 順に(() => 貼る前の控えを消す(tabId));
 }
@@ -2548,6 +2564,14 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
     }
     // 保存を読めない・書けないときは、溜めずに終わる（押していないので知らせない。次に開いたときに読む）
     開いたら取得する(sender.tab.id, sender.url, sender.tab).catch(() => {});
+    return false;
+  }
+  if (request.type === "fill-result" && request.result && request.result.late === true) {
+    // 「入れました」と言ったあとで、ページが欄を戻した（2026-12-26）。知らせ直し、「貼った」という控えも消す
+    // （残すと、話の編集画面でもう一度押したときに、貼り直さず話の番号を渡してしまう）
+    お知らせを出す("fill", false, String(request.result.message || ""));
+    押した記録の結果を直す(request.pressId, false, 札だけ(request.result.reason));
+    貼った控えを捨てる(sender.url || (sender.tab && sender.tab.url));
     return false;
   }
   if (request.type === "fill-result" && request.result) {

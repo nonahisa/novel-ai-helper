@@ -213,6 +213,21 @@
     return 比べる(いま) === 比べる(value) ? null : { label, kept: いま.length, wanted: value.length };
   }
 
+  /** 貼ったあと、欄をもう一度だけ見直すまでの間（ミリ秒）。遅れて欄を書き直すページに気づくため */
+  const 見直すまでms = 1000;
+
+  /**
+   * 少し遅れてページが欄を戻した・切ったか。**そうと分かる形だけ**を返す：貼る前の字に戻っている、
+   * または、貼った字の頭だけが残っている。ほかの違いは、作者がすぐ書き足した・直したのかもしれないので言わない。
+   */
+  function 遅れて戻った欄(label, el, value, 前の字) {
+    const 違う = 残らなかった欄(label, el, value);
+    if (違う === null) return null;
+    const ならす = (v) => String(v).replace(/\s+/g, "");
+    const いま = ならす(currentText(el));
+    return いま === ならす(前の字) || ならす(value).startsWith(いま) ? 違う : null;
+  }
+
   /** 欄に書いてある字数の上限（maxlength）を超えていれば返す。スクリプトで入れた字は、上限で止まらない */
   function 上限を超えた欄(label, el, value) {
     const max = Number(el.maxLength);
@@ -794,6 +809,8 @@
       // 本文を貼り付けで渡すサイト（note）。画像の上がり待ちがあるので、ここからは非同期で返す
       return fillByPaste(site, title, body, envelope, willFillTitle);
     }
+    const 前の題 = title ? currentText(title.el) : "";
+    const 前の本文 = currentText(body.el);
     if (willFillTitle) {
       setFieldValue(title.el, envelope.title);
       filled.push(Messages.describeField(site.fields.title.label, elementSignature(title.el)));
@@ -819,7 +836,19 @@
     const chapter = selectChapter(site, scope, scopeFound, envelope.chapter);
 
     const message = Messages.messageForFilled(filled, skipped, chapter, 超えた欄);
-    return { ok: true, message };
+    // 6. 少しあとに1回だけ見直す（受け口が、結果を返す前に呼ぶ）。別の画面へ移っていたら見ない
+    const 貼った画面 = typeof location !== "undefined" && location ? location.href : "";
+    const 見直す = () => {
+      if ((typeof location !== "undefined" && location ? location.href : "") !== 貼った画面) {
+        return null;
+      }
+      const 戻った = [
+        willFillTitle ? 遅れて戻った欄(site.fields.title.label, title.el, envelope.title, 前の題) : null,
+        遅れて戻った欄(site.fields.body.label, body.el, envelope.body, 前の本文),
+      ].filter((x) => x !== null);
+      return 戻った.length > 0 ? { ok: false, late: true, reason: "not-kept", message: Messages.messageForNotKept(戻った) } : null;
+    };
+    return { ok: true, message, 見直す };
   }
 
   /**
@@ -970,7 +999,22 @@
         result.then(結果を返す, (e) => 結果を返す(例外の結果(e)));
         return;
       }
-      結果を返す(result);
+      const { 見直す, ...そのまま } = result || {};
+      結果を返す(そのまま);
+      if (typeof 見直す === "function") {
+        // 結果は先に返す（待たせると、すぐもう一度押したときに断られる）。戻っていたときだけ、知らせ直す
+        setTimeout(() => {
+          let 戻った = null;
+          try {
+            戻った = 見直す();
+          } catch (_e) {
+            // 見直せなくても、入れた直後の確かめは済んでいる
+          }
+          if (戻った) {
+            結果を返す(戻った);
+          }
+        }, 見直すまでms);
+      }
     }, 0);
     return false;
   });

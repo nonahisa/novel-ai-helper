@@ -261,6 +261,7 @@
   }
 
   const api = {
+    pasteKey,
     POSTED_VERSION,
     POSTED_PAGES,
     matchPostedPage,

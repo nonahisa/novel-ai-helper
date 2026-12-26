@@ -2948,3 +2948,24 @@ describe("できていないのに「できた」と言わない・渡した分�
     expect(記録.知らせ.at(-1).message).toContain("アカウントを登録できませんでした");
   });
 });
+
+describe("「入れました」のあとで、ページが欄を戻したとき（2026-12-26）", () => {
+  it("知らせ直し、話の編集画面でもう一度押すと、話の番号を渡さずに貼り直す", async () => {
+    const 画面 = `https://kakuyomu.jp/my/works/${作品ID}/episodes/16816927859000000123`;
+    const { 記録, 受け口, 貼った控え } = 作り物のChrome({
+      クリップボード: JSON.stringify({ "novelai-post": 1, site: "kakuyomu", workId: 作品ID, title: "第5話", body: "本文", postRef: "r1" }),
+      ページの返事: { fill: { accepted: true }, "read-episode-title": { title: "第5話" } },
+    });
+    const 送り手 = { id: "self", tab: { id: 7, active: true }, url: 画面 };
+    受け口.clicked({ id: 7, url: 画面 });
+    await 片付くまで();
+    受け口.message({ type: "fill-result", result: { ok: true, message: "入れました。" }, workIdChecked: true }, 送り手);
+    受け口.message({ type: "fill-result", result: { ok: false, late: true, reason: "not-kept", message: "違います" }, workIdChecked: true }, 送り手);
+    await 片付くまで(20);
+    expect(記録.知らせ.at(-1).message).toBe("違います");
+    expect(貼った控え()).toEqual({});
+    受け口.clicked({ id: 7, url: 画面 });
+    await 片付くまで();
+    expect(記録.ページへ.map((r) => r.type)).toEqual(["fill", "fill"]);
+  });
+});

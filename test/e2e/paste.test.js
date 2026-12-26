@@ -118,3 +118,36 @@ describe("貼り込みの確認の窓（0.8.0）", () => {
       await cdp.detach().catch(() => undefined);
     }));
 });
+
+describe("貼ったあと、少し遅れてページが欄を書き直す（2026-12-26 の点検の残り）", () => {
+  /** 欄の変化を受けてから、ミリ秒 あとに欄を書き直すページ（React などの作り直しのまね） */
+  async function 遅れて書き直すページへ貼る(h, ミリ秒, 直し) {
+    const { ページ, tabId } = await 開いて番号を引く(h, PAGES.kakuyomuNew);
+    await ページ.evaluate(
+      ({ ミリ秒, 直し }) => {
+        const 欄 = document.getElementById("episodeBody-input");
+        欄.addEventListener("input", () => setTimeout(() => (欄.value = 直し === "空" ? "" : 直し === "切る" ? 欄.value.slice(0, 2) : 欄.value + "と書き足した"), ミリ秒), { once: true });
+      },
+      { ミリ秒, 直し }
+    );
+    await h.inWorker((t) => クリップボードに頼む({ type: "write", text: t }), JSON.stringify(原稿));
+    await h.inWorker(({ id, url }) => 実行する({ id, url, active: true }, url), { id: tabId, url: PAGES.kakuyomuNew });
+    await waitUntil(async () => (await 貼り込みの知らせ(h)).at(-1) || null, { what: "貼り込みの結果のお知らせ" });
+    await sleep(2_000); // 1秒あとの見直しが済むまで
+    return (await 貼り込みの知らせ(h)).at(-1);
+  }
+
+  for (const [名, 直し] of [["空に戻した", "空"], ["途中で切った", "切る"]]) {
+    it(`0.3秒あとに${名}ら、「欄に残った中身が違う」と言う`, () =>
+      withHelper(async (h) => {
+        expect((await 遅れて書き直すページへ貼る(h, 300, 直し)).message).toContain("欄に残った中身がコピーしたものと違います");
+      }));
+  }
+
+  it("作者がすぐ書き足しただけなら、「入れました」のまま", () =>
+    withHelper(async (h) => {
+      const 知らせ = await 遅れて書き直すページへ貼る(h, 300, "足す");
+      expect(知らせ.message).toContain("を入れました");
+      expect(知らせ.message).not.toContain("違います");
+    }));
+});
