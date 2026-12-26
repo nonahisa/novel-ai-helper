@@ -2500,3 +2500,69 @@ describe("保存を読めなかったときは、書かない", () => {
     expect(設定()).toEqual(前);
   });
 });
+
+describe("渡した分を失わない・番号を別の話に付けない（1.3.2。2026-12-26 の点検）", () => {
+  const 記録を開いた = (受け口, tabId, url) => 開いた(受け口, tabId, url);
+
+  it("「VS Code が前に出なければ、もう一度押してください」のとおりに押し直しても、先に渡した画面の分が束と控えから消えない", async () => {
+    let いま = 読めた(作品管理, "kakuyomu", 作品ID);
+    const { 記録, 受け口, 状態 } = 作り物のChrome({ ページの返事: { read: () => いま } });
+    記録を開いた(受け口, 3, 作品管理);
+    await 片付くまで(30);
+    いま = 読めた(アクセス数, "kakuyomu", 作品ID, { work: 0, day: 0, episode: 50 });
+    受け口.clicked({ id: 3, url: アクセス数 });
+    await 片付くまで(30);
+    expect(JSON.parse(記録.置いた).items).toHaveLength(2);
+    受け口.clicked({ id: 3, url: アクセス数 });
+    await 片付くまで(30);
+    expect(JSON.parse(記録.置いた).items).toHaveLength(2);
+    expect(状態().handed.items).toHaveLength(2);
+    expect(状態().items).toEqual([]);
+    expect(記録.知らせ.at(-1).message).toContain("少し前に渡した 1画面の分も");
+  });
+
+  it("前に渡してから時間がたっていれば、新しい分だけを渡す（控えの決まりは今までどおり）", async () => {
+    const 前の = { key: "k", siteId: "kakuyomu", workId: 作品ID, storedAt: "2026-09-23T04:00:00.000Z", counts: { work: 1 }, envelope: { "novelai-stats": 1, entries: [{}] } };
+    const { 記録, 受け口 } = 作り物のChrome({
+      保存: { helperState: { items: [], handed: { handedAt: new Date(Date.now() - 11 * 60 * 1000).toISOString(), items: [前の] } } },
+      ページの返事: { read: 読めた(作品管理, "kakuyomu", 作品ID) },
+    });
+    受け口.clicked({ id: 3, url: 作品管理 });
+    await 片付くまで(30);
+    expect(JSON.parse(記録.置いた).items).toHaveLength(1);
+    expect(記録.知らせ.at(-1).message).not.toContain("少し前に渡した");
+  });
+
+  it("貼った話と違う話の編集画面で押したら、貼った話の札を付けない（番号が別の話に付くのを防ぐ）", async () => {
+    const 前の話 = `https://kakuyomu.jp/my/works/${作品ID}/episodes/16816927859000000111`;
+    const 原稿 = JSON.stringify({ "novelai-post": 1, site: "kakuyomu", workId: 作品ID, title: "第13話 星の夜", body: "本文", postRef: "r13" });
+    const { 記録, 受け口 } = 作り物のChrome({
+      クリップボード: 原稿,
+      ページの返事: { fill: { accepted: true }, "read-episode-title": { title: "第12話 雨の日" } },
+    });
+    受け口.clicked({ id: 7, url: 話の作成画面 });
+    await 片付くまで();
+    受け口.message({ type: "fill-result", result: { ok: true, message: "入れました。" }, workIdChecked: true }, { id: "self", tab: { id: 7, active: true }, url: 話の作成画面 });
+    await 片付くまで();
+    受け口.clicked({ id: 7, url: 前の話 });
+    await 片付くまで();
+    const 封筒 = JSON.parse(記録.置いた);
+    expect(封筒).toMatchObject({ episodeId: "16816927859000000111", title: "第12話 雨の日" });
+    expect(封筒.postRef).toBeUndefined();
+  });
+
+  it("新しい話に貼って投稿したあと、その話の編集画面で押せば、今までどおり札を付ける（題の空白の違いはならす）", async () => {
+    const 原稿 = JSON.stringify({ "novelai-post": 1, site: "kakuyomu", workId: 作品ID, title: "第13話　星の夜", body: "本文", postRef: "r13" });
+    const { 記録, 受け口 } = 作り物のChrome({
+      クリップボード: 原稿,
+      ページの返事: { fill: { accepted: true }, "read-episode-title": { title: "第13話 星の夜" } },
+    });
+    受け口.clicked({ id: 7, url: 話の作成画面 });
+    await 片付くまで();
+    受け口.message({ type: "fill-result", result: { ok: true, message: "入れました。" }, workIdChecked: true }, { id: "self", tab: { id: 7, active: true }, url: 話の作成画面 });
+    await 片付くまで();
+    受け口.clicked({ id: 7, url: `https://kakuyomu.jp/my/works/${作品ID}/episodes/16816927859000000113` });
+    await 片付くまで();
+    expect(JSON.parse(記録.置いた).postRef).toBe("r13");
+  });
+});

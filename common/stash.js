@@ -59,6 +59,9 @@
    */
   const HANDED_KEEP_MS = 7 * 24 * 60 * 60 * 1000;
 
+  /** 渡した直後の押し直しとみなす間（10分）。この間なら、前に渡した分も入れ直す（itemsToHand） */
+  const HAND_AGAIN_MS = 10 * 60 * 1000;
+
   /** 何も溜まっていない状態。 */
   function emptyState() {
     return { items: [], handed: null, ownWorks: [], pending: null, workFacts: [], rankings: [] };
@@ -604,6 +607,39 @@
     });
   }
 
+  /**
+   * 渡す分を決める（2026-12-26）。**少し前（10分以内）に渡した分が控えにあれば、それも入れ直す。**
+   *
+   * 渡したあと VS Code が前に出なければ「もう一度押してください」と案内している。そのとおりに押すと、溜まりは
+   * いまの画面の1件だけなので、束も控えもその1件に置き換わり、先に渡したほかの画面の分がどこにも残らなかった。
+   * 受け手は、まったく同じ記録を2度は積まないので、届いていた場合に入れ直しても重ならない。
+   * 同じ画面・同じ順位は、いま溜まっているほうを採る。大きさは溜まりの上限に収める（古いものから落とす）。
+   *
+   * @returns {{items:object[], rankings:object[], again:{pages:number, rankings:number}}} again は入れ直した数
+   */
+  function itemsToHand(state, now) {
+    const items = state.items || [];
+    const rankings = state.rankings || [];
+    const 控え = state.handed;
+    const たった = 控え ? (now instanceof Date ? now : new Date()).getTime() - Date.parse(控え.handedAt) : NaN;
+    if (!(たった >= 0 && たった <= HAND_AGAIN_MS)) {
+      return { items, rankings, again: { pages: 0, rankings: 0 } };
+    }
+    const 前の件 = (控え.items || []).filter((h) => !items.some((i) => i.key === h.key));
+    const 前の順位 = (控え.rankings || []).filter((h) => !rankings.some((r) => rankingKey(r) === rankingKey(h)));
+    const 合わせた = trimItems(前の件.concat(items), LIMITS).items;
+    const 合わせた順位 = 読んだ順(前の順位.concat(rankings));
+    const 残した順位 = 合わせた順位.slice(Math.max(0, 合わせた順位.length - MAX_RANKINGS));
+    return {
+      items: 合わせた,
+      rankings: 残した順位,
+      again: {
+        pages: 合わせた.filter((i) => 前の件.includes(i)).length,
+        rankings: 残した順位.filter((r) => 前の順位.includes(r)).length,
+      },
+    };
+  }
+
   /** 控えが古くなっていたら捨てる（7日）。 */
   function pruneHanded(state, now) {
     if (!state.handed) {
@@ -668,6 +704,7 @@
     countHandable,
     makeBundle,
     afterHanded,
+    itemsToHand,
     pruneHanded,
     summarize,
   };

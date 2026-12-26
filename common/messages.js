@@ -342,6 +342,15 @@
     if (current && current.hasNextPage === true) {
       文 += 次のページの但し書き;
     }
+    // 押し直しで、少し前に渡した分も入れ直したとき（2026-12-26）
+    const 直前 = s.again || {};
+    const 直前の数 = [
+      Number(直前.pages) > 0 ? `${Number(直前.pages)}画面` : "",
+      Number(直前.rankings) > 0 ? `順位 ${Number(直前.rankings)}件` : "",
+    ].filter((x) => x !== "").join("・");
+    if (直前の数 !== "") {
+      文 += `\n少し前に渡した ${直前の数}の分も、もう一度入れました（もう届いていれば、二重にはなりません）。`;
+    }
     return 文;
   }
 

@@ -118,11 +118,32 @@
     return 日本.toISOString().replace("Z", "+09:00");
   }
 
+  /** 題を比べるときの形（空白の種類と数、前後の空白をならす。控えと同じ200字まで） */
+  function 比べる題(v) {
+    return typeof v === "string" ? v.trim().slice(0, 200).replace(/\s+/g, " ").trim() : "";
+  }
+
+  /**
+   * いま開いている話が、最後に貼った話か（2026-12-26）。**そうと分かるときだけ札を付ける。**
+   *
+   * 控えは作品ごとに最後の1件なので、新しい話に貼ったあと、同じ作品の別の話の編集画面で押すと、
+   * 別の話の番号に貼った話の札が付いていた。受け手は札を題より先に見るので、番号が別の話に記録される。
+   * 話の編集画面に貼ったときは話の番号で、新しい話の画面に貼ったときは（まだ番号が無いので）題で見分ける。
+   * 分からなければ札を付けない（受け手が題で照らすか、作者に選んでもらう）
+   */
+  function 貼った話の画面か(lastPaste, page, title) {
+    if (typeof lastPaste.episodeId === "string") {
+      return lastPaste.episodeId === page.episodeId;
+    }
+    const 貼った題 = 比べる題(lastPaste.title);
+    return 貼った題 !== "" && 貼った題 === 比べる題(title);
+  }
+
   /**
    * 封筒を組み立てる。
    *
    * - なろうは workId・title・postRef を付けない（台帳の workId は Nコードで、URL から知る道が無い。札も題も無い）
-   * - カクヨム・アルファポリスは、同じ作品へ最後に貼り込んだときの札があれば postRef に付ける
+   * - カクヨム・アルファポリスは、同じ作品へ最後に貼り込んだときの札があり、その話の画面だと分かれば postRef に付ける
    *
    * @param {{ok:true, site:string, workId?:string, novelNo?:string, episodeId?:string}} page matchPostedPage の結果
    * @param {{postRef?:string}|null} lastPaste その作品へ最後に貼り込んだ控え（rememberPaste の1件）
@@ -149,7 +170,7 @@
       if (typeof title === "string" && title.trim() !== "") {
         封筒.title = title.trim().slice(0, 200);
       }
-      if (lastPaste && isValidPostRef(lastPaste.postRef)) {
+      if (lastPaste && isValidPostRef(lastPaste.postRef) && 貼った話の画面か(lastPaste, page, title)) {
         封筒.postRef = lastPaste.postRef;
       }
     }
@@ -169,9 +190,10 @@
    * @param {object|null} 前 いまの控え（{ [鍵]: 控え }）
    * @param {{site:string, workId?:string, postRef?:string, title?:string, body?:string}} envelope 貼り込んだ封筒
    * @param {Date} [now]
+   * @param {string} [episodeId] 話の編集画面に貼ったときの、その話の番号（新しい話の画面には無い。2026-12-26）
    * @returns {object} 新しい控え（作品 ID の無い封筒は控えない＝前のまま）
    */
-  function rememberPaste(前, envelope, now) {
+  function rememberPaste(前, envelope, now, episodeId) {
     const 控え = Object.assign({}, 前 || {});
     if (!envelope || typeof envelope.workId !== "string" || envelope.workId === "") {
       return 控え;
@@ -185,6 +207,9 @@
     };
     if (isValidPostRef(envelope.postRef)) {
       一件.postRef = envelope.postRef;
+    }
+    if (typeof episodeId === "string" && EPISODE_ID_RE.test(episodeId)) {
+      一件.episodeId = episodeId;
     }
     控え[pasteKey(envelope.site, envelope.workId)] = 一件;
     return 控え;

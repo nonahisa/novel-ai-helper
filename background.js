@@ -835,7 +835,7 @@ async function 貼り込む(tab, url, 読んだもの) {
   }
 
   // 0.20.0：貼り込めたら控える封筒（本文は持たない）。結果が届いたときに、作品ごとの最後の1件へ移す
-  await 貼る前の控えを置く(tab.id, envelope);
+  await 貼る前の控えを置く(tab.id, envelope, url);
 
   // 結果は、ページ側が終わったあとに "fill-result" で届く（下の受け口）。
   // ここで待たないのは、確認のダイアログのあいだに裏方が止められても、結果を取りこぼさないため
@@ -904,11 +904,13 @@ async function 貼る前の控えたち(庫) {
   return 残す;
 }
 
-async function 貼る前の控えを置く(tabId, envelope) {
+async function 貼る前の控えを置く(tabId, envelope, url) {
   const 庫 = 一時の保管庫();
   if (!庫) return;
   try {
-    const 控え = Posted.rememberPaste({}, envelope, new Date());
+    // 話の編集画面に貼るときは、その話の番号も控える（どの話に貼ったかを、あとで見分けるため）
+    const 画面 = Posted.matchPostedPage(url);
+    const 控え = Posted.rememberPaste({}, envelope, new Date(), 画面.ok ? 画面.episodeId : undefined);
     const たち = Object.assign({}, await 貼る前の控えたち(庫), { [String(tabId)]: 控え });
     await 庫.set({ [貼る前の鍵]: { byTab: たち } });
   } catch (_e) {
@@ -1052,13 +1054,15 @@ function 束にして置く() {
     if (前.items.length === 0 && 前.rankings.length === 0) {
       return { ok: false, empty: true };
     }
-    const 束 = Stash.makeBundle(前.items, new Date(), 前.ownWorks, 前.workFacts, 前.rankings);
+    // 少し前に渡した分が控えにあれば、それも入れ直す（押し直しで、先に渡した分を失わないため。2026-12-26）
+    const 分 = Stash.itemsToHand(前, new Date());
+    const 束 = Stash.makeBundle(分.items, new Date(), 前.ownWorks, 前.workFacts, 分.rankings);
     const 置けた = await クリップボードに頼む({ type: "write", text: JSON.stringify(束) });
     if (!置けた.ok) {
       return { ok: false, detail: 置けた.detail };
     }
-    await 状態を書く(Stash.afterHanded(前, 前.items, new Date(), 前.rankings));
-    return { ok: true, summary: Stash.summarize(前.items, 前.rankings) };
+    await 状態を書く(Stash.afterHanded(前, 分.items, new Date(), 分.rankings));
+    return { ok: true, summary: Object.assign(Stash.summarize(分.items, 分.rankings), { again: 分.again }) };
   });
 }
 

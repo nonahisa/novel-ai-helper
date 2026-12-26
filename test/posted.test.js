@@ -82,7 +82,7 @@ describe("封筒 novelai-posted 版1", () => {
 
   it("カクヨム：作品ID・話の番号・札・読んだ時刻（日本時間）。題は付けない", () => {
     const page = Posted.matchPostedPage(`https://kakuyomu.jp/my/works/${カクヨム作品}/episodes/${カクヨム話}`);
-    const 封筒 = Posted.makePostedEnvelope(page, { postRef: "a1b2c3d4e5f6a1b2c3d4e5f6" }, 時);
+    const 封筒 = Posted.makePostedEnvelope(page, { postRef: "a1b2c3d4e5f6a1b2c3d4e5f6", episodeId: カクヨム話 }, 時);
     expect(封筒).toEqual({
       "novelai-posted": 1,
       site: "kakuyomu",
@@ -93,6 +93,19 @@ describe("封筒 novelai-posted 版1", () => {
     });
     // 番号は数字の文字列のまま（数にすると20桁で桁が落ちる）
     expect(typeof 封筒.episodeId).toBe("string");
+  });
+
+  it("札は、最後に貼った話の画面だと分かるときだけ付ける（2026-12-26。受け手は札を題より先に見る）", () => {
+    const page = Posted.matchPostedPage(`https://kakuyomu.jp/my/works/${カクヨム作品}/episodes/${カクヨム話}`);
+    const 札 = (last, 題) => Posted.makePostedEnvelope(page, { postRef: "r1", ...last }, 時, 題).postRef;
+    // 話の編集画面に貼ったとき：話の番号で決める（サイトで題を直していてもよい）
+    expect(札({ title: "第5話", episodeId: カクヨム話 }, "第5話 雨の日")).toBe("r1");
+    expect(札({ title: "第5話", episodeId: "999" }, "第5話")).toBeUndefined();
+    // 新しい話の画面に貼ったとき：題で決める。題が無い・読めない・違うなら付けない
+    expect(札({ title: "第5話　雨の日" }, "第5話 雨の日")).toBe("r1");
+    expect(札({ title: "第5話" }, "第4話")).toBeUndefined();
+    expect(札({ title: "第5話" }, null)).toBeUndefined();
+    expect(札({ title: "" }, "")).toBeUndefined();
   });
 
   it("題を渡されれば添える（前後の空白を落とし200字まで）。空なら付けない。なろうには付けない", () => {
@@ -264,7 +277,7 @@ describe.skipIf(!受け手がある)("受け手の本物の読み口を通るか
     const 時 = new Date("2026-11-03T12:40:00.000Z");
     const カクヨム = Posted.makePostedEnvelope(
       Posted.matchPostedPage(`https://kakuyomu.jp/my/works/${カクヨム作品}/episodes/${カクヨム話}`),
-      { postRef: "a1b2c3d4e5f6a1b2c3d4e5f6" },
+      { postRef: "a1b2c3d4e5f6a1b2c3d4e5f6", episodeId: カクヨム話 },
       時,
       "第13話 星の落ちる夜"
     );
