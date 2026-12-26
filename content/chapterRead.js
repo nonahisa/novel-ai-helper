@@ -181,6 +181,7 @@
     let 今の章 = null;
     let chapters = 0;
     let subHeadings = 0;
+    let omitted = 0; // 上限を超えて入れなかった話の数（黙って減らさない。2026-12-26）
     for (const 表 of 要素たち(doc, "table.episodes")) {
       const 行たち = 要素たち(表, "tr");
       // 本物の話の行を持たない表（控え）は、見出しの行も読まない
@@ -197,6 +198,8 @@
               話.episodeId = id;
             }
             episodes.push(話);
+          } else {
+            omitted += 1;
           }
           continue;
         }
@@ -236,7 +239,7 @@
       readAt: 時差つき(now),
       episodes,
     };
-    return { ok: true, envelope: JSON.stringify(envelope), count: episodes.length, chapters, subHeadings };
+    return { ok: true, envelope: JSON.stringify(envelope), count: episodes.length, chapters, subHeadings, omitted };
   }
 
   // 裏方からの頼み（作者が右クリックの項目を押したときだけ届く）

@@ -87,6 +87,11 @@
     return Number.isInteger(value) && value > 0 && value < 1000000 ? value : undefined;
   }
 
+  /** 上限を超えて入れなかった数（黙って減らさず、知らせで言う。2026-12-26） */
+  function 超えた数(list) {
+    return Array.isArray(list) ? Math.max(0, list.length - MAX_ITEMS) : 0;
+  }
+
   /** 記事の並びを整える（番号の形が違うものは外す。題は1000字まで） */
   function 記事の並び(list, 本人) {
     if (!Array.isArray(list)) {
@@ -187,7 +192,7 @@
         return { ok: false, reason: "empty" };
       }
       envelope.magazines = magazines;
-      return { ok: true, envelope };
+      return { ok: true, envelope, omitted: 超えた数(d.magazines) };
     }
 
     if (kind === "magazine") {
@@ -209,7 +214,7 @@
         envelope.page = page;
       }
       envelope.articles = articles;
-      return { ok: true, envelope };
+      return { ok: true, envelope, omitted: 超えた数(d.articles) };
     }
 
     // list
@@ -222,7 +227,7 @@
       envelope.page = page;
     }
     envelope.articles = articles;
-    return { ok: true, envelope };
+    return { ok: true, envelope, omitted: 超えた数(d.articles) };
   }
 
   /** 書式の部品（common/richText.js。貼り込みと同じタグだけに組み直す） */

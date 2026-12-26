@@ -254,7 +254,12 @@
     return { segments: cleaned, droppedImages };
   }
 
-  const api = { plainToHtml, sanitizeToSegments, escapeText, REF_PATTERN };
+  /** 組み直した HTML の、字だけ（入った字数を確かめるため。2026-12-26） */
+  function textOf(html) {
+    return decodeEntities(String(html).replace(/<[^>]*>/g, ""));
+  }
+
+  const api = { plainToHtml, sanitizeToSegments, escapeText, textOf, REF_PATTERN };
 
   if (typeof module !== "undefined" && typeof module.exports !== "undefined") {
     module.exports = api;

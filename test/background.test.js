@@ -134,6 +134,12 @@ function 作り物のChrome({
           return 返す;
         },
         set: async (値) => {
+          // 書き込みの失敗（2026-12-26）：記録.書けない鍵 に置いた鍵は、1度も書けない（保存の持ち分が一杯など）
+          if (Object.keys(値).some((k) => (記録.書けない鍵 || []).includes(k))) {
+            throw new Error("作り物：保存へ書けません");
+          }
+          // 本物の書き込みは、頼んだその場では終わらない
+          await new Promise((r) => setTimeout(r, 0));
           for (const [k, v] of Object.entries(値)) {
             入れ物[k] = JSON.parse(JSON.stringify(v));
           }
@@ -222,7 +228,8 @@ function 作り物のChrome({
   const 答え = () => 入れ物.autoReadConsent;
   const 棚 = () => 入れ物.contestShelf;
   const 診断 = () => 入れ物.pressLog;
-  return { 記録, 受け口, 状態, 集計の記録, 設定, 答え, 棚, 診断 };
+  const 貼った控え = () => 入れ物.lastPastes || {};
+  return { 記録, 受け口, 状態, 集計の記録, 設定, 答え, 棚, 診断, 貼った控え };
 }
 
 /** 押したあとの非同期の処理が片付くまで待つ。 */
@@ -2768,5 +2775,176 @@ describe("保存を読めなかったときは、書かない", () => {
     受け口.installed({ reason: "update" });
     await 片付くまで(30);
     expect(設定()).toEqual(前);
+  });
+});
+
+describe("できていないのに「できた」と言わない・渡した分を失わない（2026-12-26 の点検）", () => {
+  const 記録を開いた = (受け口, tabId, url) => 開いた(受け口, tabId, url);
+  const 説明のページ = { id: "self", tab: { id: 11, active: true }, url: "chrome-extension://self/options.html" };
+  const 全部の知らせ = (記録) => 記録.知らせ.map((n) => `${n.title}\n${n.message}`).join("\n");
+
+  it("「VS Code が前に出なければ、もう一度押してください」のとおりに押し直しても、先に渡した画面の分が束と控えから消えない", async () => {
+    let いま = 読めた(作品管理, "kakuyomu", 作品ID);
+    const { 記録, 受け口, 状態 } = 作り物のChrome({ ページの返事: { read: () => いま } });
+    記録を開いた(受け口, 3, 作品管理);
+    await 片付くまで(30);
+    いま = 読めた(アクセス数, "kakuyomu", 作品ID, { work: 0, day: 0, episode: 50 });
+    受け口.clicked({ id: 3, url: アクセス数 });
+    await 片付くまで(30);
+    expect(JSON.parse(記録.置いた).items).toHaveLength(2);
+    受け口.clicked({ id: 3, url: アクセス数 });
+    await 片付くまで(30);
+    expect(JSON.parse(記録.置いた).items).toHaveLength(2);
+    expect(状態().handed.items).toHaveLength(2);
+    expect(状態().items).toEqual([]);
+    expect(記録.知らせ.at(-1).message).toContain("少し前に渡した 1画面の分も");
+  });
+
+  it("前に渡してから時間がたっていれば、新しい分だけを渡す（控えの決まりは今までどおり）", async () => {
+    const 前の = { key: "k", siteId: "kakuyomu", workId: 作品ID, storedAt: "2026-09-23T04:00:00.000Z", counts: { work: 1 }, envelope: { "novelai-stats": 1, entries: [{}] } };
+    const { 記録, 受け口 } = 作り物のChrome({
+      保存: { helperState: { items: [], handed: { handedAt: new Date(Date.now() - 11 * 60 * 1000).toISOString(), items: [前の] } } },
+      ページの返事: { read: 読めた(作品管理, "kakuyomu", 作品ID) },
+    });
+    受け口.clicked({ id: 3, url: 作品管理 });
+    await 片付くまで(30);
+    expect(JSON.parse(記録.置いた).items).toHaveLength(1);
+    expect(記録.知らせ.at(-1).message).not.toContain("少し前に渡した");
+  });
+
+  it("「渡す」を切っていて集計の記録を残せなかったら、「記録しました」と言わない", async () => {
+    const { 記録, 受け口, 集計の記録 } = 作り物のChrome({ 渡す: false, ページの返事: { read: 読めた(作品管理, "kakuyomu", 作品ID) } });
+    記録.書けない鍵 = ["readerHistory"];
+    記録を開いた(受け口, 3, 作品管理);
+    await 片付くまで(30);
+    expect(集計の記録().works).toEqual([]);
+    expect(全部の知らせ(記録)).not.toContain("集計に記録しました");
+    expect(記録.知らせ.at(-1).title).toBe("記録できませんでした");
+  });
+
+  it("「渡す」を切っていて押したときも、記録を残せなければそう言う", async () => {
+    const { 記録, 受け口 } = 作り物のChrome({ 渡す: false, ページの返事: { read: 読めた(作品管理, "kakuyomu", 作品ID) } });
+    記録.書けない鍵 = ["readerHistory"];
+    受け口.clicked({ id: 3, url: 作品管理 });
+    await 片付くまで(30);
+    expect(記録.知らせ.at(-1).title).toBe("記録できませんでした");
+  });
+
+  it("「渡す」が入っていて溜まりには入ったが、集計の記録を残せなかったら、そう添える", async () => {
+    const { 記録, 受け口, 状態 } = 作り物のChrome({ ページの返事: { read: 読めた(作品管理, "kakuyomu", 作品ID) } });
+    記録.書けない鍵 = ["readerHistory"];
+    記録を開いた(受け口, 3, 作品管理);
+    await 片付くまで(30);
+    expect(状態().items).toHaveLength(1);
+    expect(記録.知らせ.at(-1).message).toContain("集計の記録には残せませんでした");
+  });
+
+  it("「登録」と答えて記録を残せなかったら、「記録しました」と言わない", async () => {
+    const { 記録, 受け口 } = 作り物のChrome({ ページの返事: { read: 読めた(他人のNarouFun, "narou", "n9999zz") } });
+    受け口.clicked({ id: 3, url: 他人のNarouFun });
+    await 片付くまで();
+    記録.書けない鍵 = ["readerHistory"];
+    受け口.button(記録.問い[0].id, 0);
+    await 片付くまで(30);
+    expect(記録.知らせ.at(-1).message).toContain("登録しました");
+    expect(記録.知らせ.at(-1).message).not.toContain("反応を記録しました");
+  });
+
+  it("「登録」と答えたのに保存できなかったら、黙って終わらずに知らせる", async () => {
+    const { 記録, 受け口, 状態 } = 作り物のChrome({ ページの返事: { read: 読めた(他人のNarouFun, "narou", "n9999zz") } });
+    受け口.clicked({ id: 3, url: 他人のNarouFun });
+    await 片付くまで();
+    記録.書けない鍵 = ["helperState"];
+    const 前の数 = 記録.知らせ.length;
+    受け口.button(記録.問い[0].id, 0);
+    await 片付くまで(30);
+    expect(状態().ownWorks).toEqual([]);
+    expect(記録.知らせ.length).toBeGreaterThan(前の数);
+    expect(記録.知らせ.at(-1).title).toBe("思わぬ問題が起きました");
+  });
+
+  it("公募の一覧を棚に置けなかったら、「取得しました」と言わない", async () => {
+    const 公募 = "https://creative-story.net/bungakusyou/";
+    const { 記録, 受け口 } = 作り物のChrome({
+      承認: { "novelportal|contests": { choice: "auto", by: "author", at: "2026-10-12T00:00:00.000Z" } },
+      ページの返事: { "read-contests": { ok: true, envelope: "{}", count: 3, skipped: 0 } },
+    });
+    記録.書けない鍵 = ["contestShelf"];
+    記録を開いた(受け口, 3, 公募);
+    await 片付くまで(30);
+    expect(記録.ページへ.map((r) => r.type)).toContain("read-contests");
+    expect(全部の知らせ(記録)).not.toContain("取得しました");
+  });
+
+  it("溜まりが上限を越えて、まだ渡していない古い画面が消えたら、そう知らせる", async () => {
+    const 溜まり = Array.from({ length: 50 }, (_, i) => ({
+      key: `k${i}`, siteId: "kakuyomu", workId: 作品ID, storedAt: `2026-09-22T04:00:${String(i).padStart(2, "0")}.000Z`, counts: { work: 1 }, envelope: { "novelai-stats": 1, entries: [{}] },
+    }));
+    const { 記録, 受け口, 状態 } = 作り物のChrome({ 保存: { helperState: { items: 溜まり } }, ページの返事: { read: 読めた(作品管理, "kakuyomu", 作品ID) } });
+    記録を開いた(受け口, 3, 作品管理);
+    await 片付くまで(30);
+    expect(状態().items).toHaveLength(50);
+    expect(記録.知らせ.at(-1).message).toContain("古い 1画面");
+  });
+
+  it("貼った話と違う話の編集画面で押したら、貼った話の札を付けない（番号が別の話に付くのを防ぐ）", async () => {
+    const 前の話 = `https://kakuyomu.jp/my/works/${作品ID}/episodes/16816927859000000111`;
+    const 原稿 = JSON.stringify({ "novelai-post": 1, site: "kakuyomu", workId: 作品ID, title: "第13話 星の夜", body: "本文", postRef: "r13" });
+    const { 記録, 受け口 } = 作り物のChrome({
+      クリップボード: 原稿,
+      ページの返事: { fill: { accepted: true }, "read-episode-title": { title: "第12話 雨の日" } },
+    });
+    受け口.clicked({ id: 7, url: 話の作成画面 });
+    await 片付くまで();
+    受け口.message({ type: "fill-result", result: { ok: true, message: "入れました。" }, workIdChecked: true }, { id: "self", tab: { id: 7, active: true }, url: 話の作成画面 });
+    await 片付くまで();
+    受け口.clicked({ id: 7, url: 前の話 });
+    await 片付くまで();
+    const 封筒 = JSON.parse(記録.置いた);
+    expect(封筒).toMatchObject({ episodeId: "16816927859000000111", title: "第12話 雨の日" });
+    expect(封筒.postRef).toBeUndefined();
+  });
+
+  it("新しい話に貼って投稿したあと、その話の編集画面で押せば、今までどおり札を付ける（題の空白の違いはならす）", async () => {
+    const 原稿 = JSON.stringify({ "novelai-post": 1, site: "kakuyomu", workId: 作品ID, title: "第13話　星の夜", body: "本文", postRef: "r13" });
+    const { 記録, 受け口 } = 作り物のChrome({
+      クリップボード: 原稿,
+      ページの返事: { fill: { accepted: true }, "read-episode-title": { title: "第13話 星の夜" } },
+    });
+    受け口.clicked({ id: 7, url: 話の作成画面 });
+    await 片付くまで();
+    受け口.message({ type: "fill-result", result: { ok: true, message: "入れました。" }, workIdChecked: true }, { id: "self", tab: { id: 7, active: true }, url: 話の作成画面 });
+    await 片付くまで();
+    受け口.clicked({ id: 7, url: `https://kakuyomu.jp/my/works/${作品ID}/episodes/16816927859000000113` });
+    await 片付くまで();
+    expect(JSON.parse(記録.置いた).postRef).toBe("r13");
+  });
+
+  it("2つのタブの貼り込みの結果が同時に届いても、どちらの控えも残る", async () => {
+    const もう一つ = "1177354054934570000";
+    const 原稿 = (workId, postRef) => JSON.stringify({ "novelai-post": 1, site: "kakuyomu", workId, title: "題", body: "本文", postRef });
+    const 場 = 作り物のChrome({ ページの返事: { fill: { accepted: true } } });
+    場.記録.次のクリップボード = 原稿(作品ID, "r1");
+    場.受け口.clicked({ id: 7, url: 話の作成画面 });
+    await 片付くまで();
+    場.記録.次のクリップボード = 原稿(もう一つ, "r2");
+    const 別の画面 = `https://kakuyomu.jp/my/works/${もう一つ}/episodes/new`;
+    場.受け口.clicked({ id: 8, url: 別の画面 });
+    await 片付くまで();
+    const 届く = (id, url) => 場.受け口.message({ type: "fill-result", result: { ok: true, message: "" }, workIdChecked: true }, { id: "self", tab: { id, active: true }, url });
+    届く(7, 話の作成画面);
+    届く(8, 別の画面);
+    await 片付くまで(30);
+    expect(Object.values(場.貼った控え()).map((c) => c.postRef).sort()).toEqual(["r1", "r2"]);
+  });
+
+  it("note のアカウントを登録できなかったら、そう言う（次に記事で押すと「登録していない」で止まるため）", async () => {
+    const { 記録, 受け口 } = 作り物のChrome({
+      ページの返事: { "read-note-backup": { ok: true, kind: "list", data: { account: "project_hisa", articles: [{ id: "n1f45b71f797f", title: "第一話" }] } } },
+    });
+    記録.書けない鍵 = ["noteAccounts"];
+    受け口.clicked({ id: 7, url: "https://note.com/notes" });
+    await 片付くまで();
+    expect(記録.知らせ.at(-1).message).toContain("アカウントを登録できませんでした");
   });
 });

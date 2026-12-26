@@ -195,6 +195,32 @@
   }
 
   /**
+   * 入れた字が、欄に残っているか（2026-12-26）。ページは input の知らせを受けて、欄を元に戻す・途中で切ることがある。
+   * 見ずに「入れました」と言うと、作者は切れた本文を投稿しかねない。
+   * 改行の書き方（CRLF）と前後の空白の違いは、残ったとみなす。改行が消えて1行につぶれたのは、残ったとみなさない。
+   * 比べるだけで、欄の字は外へ出さない（返すのは字数だけ）
+   * @returns {null|{label:string, kept:number, wanted:number}} 残っていれば null
+   */
+  function 残らなかった欄(label, el, value) {
+    const 一行だけ = el.tagName === "INPUT";
+    const そろえる = (v) => {
+      const 字 = String(v).replace(/\r\n?/g, "\n");
+      return (一行だけ ? 字.replace(/\n/g, "") : 字).trim();
+    };
+    // 書式つきの欄は、改行を要素に置き換えることがある（textContent には出ない）。空白と改行を除いて比べる
+    const 比べる = (v) => (el.isContentEditable ? String(v).replace(/\s+/g, "") : そろえる(v));
+    const いま = currentText(el);
+    return 比べる(いま) === 比べる(value) ? null : { label, kept: いま.length, wanted: value.length };
+  }
+
+  /** 欄に書いてある字数の上限（maxlength）を超えていれば返す。スクリプトで入れた字は、上限で止まらない */
+  function 上限を超えた欄(label, el, value) {
+    const max = Number(el.maxLength);
+    const length = String(value).replace(/\r\n?/g, "\n").length;
+    return Number.isInteger(max) && max > 0 && length > max ? { label, max, length } : null;
+  }
+
+  /**
    * 本文を貼り付けで渡すサイト（note。1.2.0）で、本文に字か画像（区切り線・図も）があるか。
    * 空の ProseMirror は空の段落1つだけを持つ。字を数えるだけで、外へは出さない
    */
@@ -287,6 +313,11 @@
     if (ev.defaultPrevented !== true || String(el.textContent || "").length <= 前の字数) {
       return { ok: false, imagesPlaced: 0 };
     }
+    // 途中までしか入らないことがある（字が増えただけでは、全部入ったとは言えない。2026-12-26）
+    const 字だけ = (v) => String(v).replace(/\s+/g, "");
+    const 渡した字 = 字だけ(RichText.textOf(html)).length;
+    const 入った字 = 字だけ(el.textContent || "").length;
+    const textShort = 入った字 < 渡した字 ? { wanted: 渡した字, got: 入った字 } : undefined;
     let imagesPlaced = 0;
     for (const { 中身, 目印 } of 画像たち) {
       let 結果;
@@ -297,7 +328,7 @@
         結果 = "not-accepted";
       }
       if (結果 !== "placed") {
-        return { ok: true, imagesPlaced, stoppedAtImage: imagesPlaced + 1, stopReason: 結果 };
+        return { ok: true, imagesPlaced, stoppedAtImage: imagesPlaced + 1, stopReason: 結果, markersLeft: 残った目印(el, 画像たち, imagesPlaced), textShort };
       }
       imagesPlaced += 1;
     }
@@ -306,7 +337,12 @@
       // そのまま字を打つと区切り線が消えるので、カーソルを終わりへ戻しておく
       caretToEnd(el);
     }
-    return { ok: true, imagesPlaced };
+    return { ok: true, imagesPlaced, markersLeft: 残った目印(el, 画像たち, imagesPlaced), textShort };
+  }
+
+  /** 画像を入れ終えたのに、消せずに残った目印の数（2026-12-26。残ったまま公開されないよう、知らせで言う） */
+  function 残った目印(el, 画像たち, 入れた数) {
+    return 画像たち.slice(0, 入れた数).filter(({ 目印 }) => findMarker(el, 目印) !== null).length;
   }
 
   /**
@@ -624,6 +660,10 @@
       return { ok: false, reason: 選んだ.reason, chapter, count: 選んだ.count };
     }
     setSelectIndex(el, 選んだ.index);
+    // ページが選びを元に戻していないか（2026-12-26）
+    if (el.selectedIndex !== 選んだ.index) {
+      return { ok: false, reason: "reverted", chapter };
+    }
     return { ok: true, label: Guard.normalizeChapterLabel(選択肢[選んだ.index].label) };
   }
 
@@ -765,10 +805,20 @@
     setFieldValue(body.el, envelope.body);
     filled.push(Messages.describeField(site.fields.body.label, elementSignature(body.el)));
 
+    // 4の2. 入れた字が欄に残っているか。残っていなければ「入れました」と言わない（2026-12-26）
+    const 入れた欄 = (willFillTitle ? [[site.fields.title.label, title.el, envelope.title]] : []).concat([
+      [site.fields.body.label, body.el, envelope.body],
+    ]);
+    const 違う欄 = 入れた欄.map((x) => 残らなかった欄(...x)).filter((x) => x !== null);
+    if (違う欄.length > 0) {
+      return { ok: false, reason: "not-kept", message: Messages.messageForNotKept(違う欄) };
+    }
+    const 超えた欄 = 入れた欄.map((x) => 上限を超えた欄(...x)).filter((x) => x !== null);
+
     // 5. 章（0.15.0）。題と本文を入れられたときだけ。選べなくても題と本文はそのまま（知らせで言う）。
     const chapter = selectChapter(site, scope, scopeFound, envelope.chapter);
 
-    const message = Messages.messageForFilled(filled, skipped, chapter);
+    const message = Messages.messageForFilled(filled, skipped, chapter, 超えた欄);
     return { ok: true, message };
   }
 
@@ -814,9 +864,11 @@
         placed: 貼った.imagesPlaced,
         stoppedAtImage: 貼った.stoppedAtImage,
         stopReason: 貼った.stopReason,
+        markersLeft: 貼った.markersLeft,
+        textShort: 貼った.textShort,
       }) +
       扉絵の文;
-    return { ok: true, message };
+    return 貼った.textShort ? { ok: false, reason: "text-short", message } : { ok: true, message };
   }
 
   /** 題の上限（字）。受け手の封筒の title と揃える */

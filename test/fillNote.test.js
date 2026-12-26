@@ -639,3 +639,37 @@ describe("画像を待つ間に、作者が書いた・移ったとき（2026-12
     expect(r.message).not.toContain("30秒");
   });
 });
+
+describe("note：入りきらなかった文・残った目印を黙っていない（2026-12-26 の点検）", () => {
+  it("ページが文の途中までしか入れなかったら、「入れました」と言わず、字数を言う", async () => {
+    const 画面 = 編集画面();
+    const 配る = 画面.本文.dispatchEvent;
+    画面.本文.dispatchEvent = (ev) => {
+      const 返す = 配る(ev);
+      if (ev.type === "paste") 画面.本文.textContent = 画面.本文.textContent.slice(0, 6);
+      return 返す;
+    };
+    const 結果 = await 貼り込む(画面, 封筒());
+    expect(結果).toMatchObject({ ok: false, reason: "text-short" });
+    expect(結果.message).toContain("一部しか入っていない");
+    expect(結果.message).not.toContain("文は全部入っています");
+  });
+
+  it("画像は入ったが目印の字を消せなかったら、残っていると言う", async () => {
+    const 画面 = 編集画面();
+    // 編集欄が選び直しを覚えず、消す操作だけが効かない
+    const もと = 画面.本文.待つ;
+    let 消せない = false;
+    画面.本文.待つ = () => {
+      もと();
+      if (画面.本文.children.some((c) => c.tagName === "FIGURE")) 消せない = true;
+      if (消せない) 画面.本文.覚えた = null;
+    };
+    const 結果 = await 貼り込む(画面, 封筒({
+      html: '<p>前</p><img data-ref="1"><p>後</p>',
+      images: [{ ref: "1", mime: "image/png", data: "iVBORw0KGgo=" }],
+    }));
+    expect(画面.本文.children.some((c) => c.textContent === "〔画像1をここに〕")).toBe(true);
+    expect(結果.message).toContain("目印の字が残っています");
+  });
+});

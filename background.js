@@ -484,6 +484,8 @@ async function 溜める(result, 予備のURL) {
   if (result && Array.isArray(result.works)) {
     let 最後 = { ok: false, reason: "empty" };
     let 溜めた数 = 0;
+    let 落とした数 = 0;
+    let 全部残せた = true;
     for (const w of result.works) {
       if (!w || typeof w.workId !== "string" || typeof w.json !== "string") {
         continue;
@@ -496,11 +498,13 @@ async function 溜める(result, 予備のURL) {
       if (一件.ok) {
         最後 = 一件;
         溜めた数 += 1;
+        落とした数 += 一件.dropped || 0;
+        全部残せた = 全部残せた && 一件.recorded !== false;
       } else if (!最後.ok) {
         最後 = 一件;
       }
     }
-    return 最後.ok ? Object.assign({}, 最後, { works: 溜めた数 }) : 最後;
+    return 最後.ok ? Object.assign({}, 最後, { works: 溜めた数, dropped: 落とした数, recorded: 全部残せた }) : 最後;
   }
   return 一件を溜める(result, url, 場所);
 }
@@ -525,11 +529,14 @@ async function 一件を溜める(result, url, 場所) {
     const 覚えた = 決め.learnOwn ? Stash.rememberOwnWork(前, 決め.siteId, 決め.workId, "owner-page", new Date()) : 前;
     // 0.11.0：「統合小説執筆環境へ渡す」を切っているときは溜まりに置かない（下の記録にだけ残す）。
     // 覚えた作品は切っていても覚える——記録してよい作品かは、覚えた作品で決めるため
-    const 後 = 渡す ? Stash.putItem(覚えた, 作った.item).state : 覚えた;
+    const 置いた = 渡す ? Stash.putItem(覚えた, 作った.item) : null;
+    const 後 = 置いた ? 置いた.state : 覚えた;
     return {
       ok: true,
       state: 後 === 前 ? undefined : 後,
       count: Stash.countItems(後),
+      // 上限で落とした、まだ渡していない画面の数（黙って消さない。2026-12-26）
+      dropped: 置いた ? 置いた.dropped.length : 0,
       url,
       envelope: 作った.item.envelope,
       siteId: 決め.siteId,
@@ -540,7 +547,8 @@ async function 一件を溜める(result, url, 場所) {
     // 溜まり（渡したら空になる）とは別に、集計のための記録へも残す（0.10.0。渡しても消さない）。
     // 読み取り係が作品名を添えていれば、記録の側にだけ残す（0.13.1。溜まり＝渡す封筒には入れない）
     const 作品名 = result && typeof result.title === "string" ? result.title : null;
-    await 記録に残す(溜めた.envelope, 溜めた.siteId, 溜めた.workId, 作品名);
+    // recorded：集計の記録に残せたか。残せなかったのに「記録しました」と言わないため（2026-12-26）
+    溜めた.recorded = await 記録に残す(溜めた.envelope, 溜めた.siteId, 溜めた.workId, 作品名);
   }
   return 溜めた;
 }
@@ -601,13 +609,14 @@ async function 書く前の記録() {
  * **書く直前に、覚えた作品かをもう一度確かめる**——他人の作品の数は残さない約束で、
  * 溜めてから記録するまでのあいだに、作者が説明のページで外したかもしれないため。
  * 記録を残せなくても、溜まりと渡す流れは止めない（集計が1日ぶん欠けるだけ）。
+ * @returns {Promise<boolean>} 残せたか（呼ぶ側が、残せなかったのに「記録しました」と言わないため）
  */
 function 記録に残す(envelope, siteId, workId, 作品名) {
   return 順に(async () => {
     try {
       const 状態 = await 書く前の状態();
       if (!Stash.isOwnWork(状態.ownWorks, siteId, workId)) {
-        return;
+        return false;
       }
       const 前 = await 書く前の記録();
       const 畳んだ = History.recordEnvelope(前, envelope, siteId, workId, new Date());
@@ -615,8 +624,10 @@ function 記録に残す(envelope, siteId, workId, 作品名) {
       const 読んだ日時 = envelope && typeof envelope.readAt === "string" ? envelope.readAt : new Date().toISOString();
       const 後 = History.rememberTitle(畳んだ, siteId, workId, 作品名, 読んだ日時);
       await chrome.storage.local.set({ [記録の鍵]: 後 });
+      return true;
     } catch (_e) {
-      // 記録を読めない・残せないときは書かない（集計が1日ぶん欠けるだけ）。溜まりはもう保存にある
+      // 記録を読めない・残せないときは書かない（集計が1日ぶん欠けるだけ）。「渡す」が入っていれば、溜まりにはある
+      return false;
     }
   });
 }
@@ -853,7 +864,7 @@ async function 貼り込む(tab, url, 読んだもの) {
   }
 
   // 0.20.0：貼り込めたら控える封筒（本文は持たない）。結果が届いたときに、作品ごとの最後の1件へ移す
-  await 貼る前の控えを置く(tab.id, envelope);
+  await 貼る前の控えを置く(tab.id, envelope, url);
 
   // 結果は、ページ側が終わったあとに "fill-result" で届く（下の受け口）。
   // ここで待たないのは、確認のダイアログのあいだに裏方が止められても、結果を取りこぼさないため
@@ -922,11 +933,29 @@ async function 貼る前の控えたち(庫) {
   return 残す;
 }
 
-async function 貼る前の控えを置く(tabId, envelope) {
+/*
+  控えの読み書きも、溜まりと同じ列に並べる（2026-12-26）。2つのタブの貼り込みの結果が続けて届くと、
+  どちらも同じ前の控えを読んで書き、片方の控えが消えていた
+*/
+function 貼る前の控えを置く(tabId, envelope, url) {
+  return 順に(() => 貼る前の控えを書く(tabId, envelope, url));
+}
+
+function 貼った控えへ移す(tabId) {
+  return 順に(() => 貼った控えへ書き移す(tabId));
+}
+
+function 貼る前の控えを捨てる(tabId) {
+  return 順に(() => 貼る前の控えを消す(tabId));
+}
+
+async function 貼る前の控えを書く(tabId, envelope, url) {
   const 庫 = 一時の保管庫();
   if (!庫) return;
   try {
-    const 控え = Posted.rememberPaste({}, envelope, new Date());
+    // 話の編集画面に貼るときは、その話の番号も控える（どの話に貼ったかを、あとで見分けるため）
+    const 画面 = Posted.matchPostedPage(url);
+    const 控え = Posted.rememberPaste({}, envelope, new Date(), 画面.ok ? 画面.episodeId : undefined);
     const たち = Object.assign({}, await 貼る前の控えたち(庫), { [String(tabId)]: 控え });
     await 庫.set({ [貼る前の鍵]: { byTab: たち } });
   } catch (_e) {
@@ -934,7 +963,7 @@ async function 貼る前の控えを置く(tabId, envelope) {
   }
 }
 
-async function 貼った控えへ移す(tabId) {
+async function 貼った控えへ書き移す(tabId) {
   const 庫 = 一時の保管庫();
   if (!庫) return;
   try {
@@ -949,7 +978,7 @@ async function 貼った控えへ移す(tabId) {
   }
 }
 
-async function 貼る前の控えを捨てる(tabId) {
+async function 貼る前の控えを消す(tabId) {
   const 庫 = 一時の保管庫();
   if (!庫) return;
   try {
@@ -1070,13 +1099,15 @@ function 束にして置く() {
     if (前.items.length === 0 && 前.rankings.length === 0) {
       return { ok: false, empty: true };
     }
-    const 束 = Stash.makeBundle(前.items, new Date(), 前.ownWorks, 前.workFacts, 前.rankings);
+    // 少し前に渡した分が控えにあれば、それも入れ直す（押し直しで、先に渡した分を失わないため。2026-12-26）
+    const 分 = Stash.itemsToHand(前, new Date());
+    const 束 = Stash.makeBundle(分.items, new Date(), 前.ownWorks, 前.workFacts, 分.rankings);
     const 置けた = await クリップボードに頼む({ type: "write", text: JSON.stringify(束) });
     if (!置けた.ok) {
       return { ok: false, detail: 置けた.detail };
     }
-    await 状態を書く(Stash.afterHanded(前, 前.items, new Date(), 前.rankings));
-    return { ok: true, summary: Stash.summarize(前.items, 前.rankings) };
+    await 状態を書く(Stash.afterHanded(前, 分.items, new Date(), 分.rankings));
+    return { ok: true, summary: Object.assign(Stash.summarize(分.items, 分.rankings), { again: 分.again }) };
   });
 }
 
@@ -1171,7 +1202,7 @@ async function 読み直して渡す(tab, url) {
     return;
   }
   // 次のページがあるかは知らせの文の材料だけで、束（クリップボードへ置くデータ）には入らない
-  await まとめて渡す(tab.id, result.factsOnly === true ? null : result);
+  await まとめて渡す(tab.id, result.factsOnly === true ? null : Object.assign({}, result, { recorded: 溜めた.recorded }));
 }
 
 /**
@@ -1246,7 +1277,8 @@ async function 覚えて溜める(siteId, workId, tabId) {
     ) {
       const 溜めた = await 溜める(result, result.url);
       if (溜めた.ok) {
-        件数 = 溜めた.count;
+        // 記録を残せなかったら、件数を言わない（知らせは「登録しました。次に…記録します」になる）
+        件数 = 溜めた.recorded === false ? null : 溜めた.count;
         印を付ける(tabId, 溜めた.url);
       }
     }
@@ -1284,7 +1316,7 @@ chrome.notifications.onButtonClicked.addListener((id, buttonIndex) => {
           知らせる("autoRead", true, 文);
         }
       },
-      () => {}
+      思わぬ失敗を知らせる
     );
     return;
   }
@@ -1298,11 +1330,16 @@ chrome.notifications.onButtonClicked.addListener((id, buttonIndex) => {
     // もう消えている
   }
   if (buttonIndex === 0) {
-    覚えて溜める(問い.siteId, 問い.workId, 問い.tabId);
+    覚えて溜める(問い.siteId, 問い.workId, 問い.tabId).catch(思わぬ失敗を知らせる);
   } else {
-    覚えない(問い.siteId, 問い.workId);
+    覚えない(問い.siteId, 問い.workId).catch(思わぬ失敗を知らせる);
   }
 });
+
+/** お知らせのボタンに答えたのに、保存できなかったとき。黙って終わると、答えが残ったと思われる（2026-12-26） */
+function 思わぬ失敗を知らせる(e) {
+  お知らせを出す("error", false, Messages.unexpected(e && e.message));
+}
 
 /**
  * 統合小説執筆環境（VS Code）を前に出す（作者の裁定、2026-09-23）。
@@ -1436,9 +1473,9 @@ async function noteを読んで渡す(tab, 画面, 渡す) {
     return;
   }
   // 自分の記事の一覧が封筒になったとき、そのアカウントを登録する（本人しか開けない画面なので、ここだけで登録する）
-  let 登録した;
+  let 登録 = {};
   if (画面.kind === "list" && typeof 封.envelope.account === "string") {
-    登録した = await noteのアカウントを登録する(封.envelope.account);
+    登録 = await noteのアカウントを登録する(封.envelope.account);
   }
   const 置けた = await クリップボードに頼む({ type: "write", text: JSON.stringify(封.envelope) });
   if (!置けた.ok) {
@@ -1452,7 +1489,9 @@ async function noteを読んで渡す(tab, 画面, 渡す) {
       partial: 画面.kind === "magazine" && 読んだ.partial === true,
       unknownTotal: 画面.kind === "magazine" && 読んだ.unknownTotal === true,
       dropped: 読んだ.dropped,
-      registered: 登録した,
+      registered: 登録.name,
+      registerFailed: 登録.failed === true,
+      omitted: 封.omitted,
       handed: 渡す === true,
     })
   );
@@ -1481,7 +1520,7 @@ async function noteの登録を読む() {
   }
 }
 
-/** 登録する。新しく登録したときだけ名を返す（知らせに添えるため）。前からあれば undefined */
+/** 登録する。新しく登録したときだけ name、残せなかったときは failed を返す（知らせに添えるため）。前からあれば空 */
 function noteのアカウントを登録する(name) {
   return 順に(async () => {
     // 読めなければ投げて、登録しない（前に登録した分を消さないため）
@@ -1489,8 +1528,8 @@ function noteのアカウントを登録する(name) {
     const 新しい = !NoteBackup.isNoteAccountRegistered(前, name);
     const 後 = NoteBackup.addNoteAccount(前, name, new Date().toISOString());
     await chrome.storage.local.set({ [noteの登録の鍵]: 後 });
-    return 新しい && NoteBackup.isNoteAccountRegistered(後, name) ? name : undefined;
-  }).catch(() => undefined);
+    return 新しい && NoteBackup.isNoteAccountRegistered(後, name) ? { name } : {};
+  }).catch(() => ({ failed: true }));
 }
 
 /**
@@ -1556,6 +1595,10 @@ async function 読み直して記録する(tab, url) {
   const 溜めた = await 溜める(result, url);
   if (溜めた.ok) {
     印を付ける(tab.id, 溜めた.url);
+    // 読めたのに残せなかったときは言う（このあと開く集計に、この画面の数が入っていないため。2026-12-26）
+    if (溜めた.recorded === false) {
+      知らせる("record", false, Messages.STATS.recordFailed, "record-failed");
+    }
   }
 }
 
@@ -1848,7 +1891,12 @@ async function 開いたら取得する(tabId, url, タブ, 様子) {
   }
   印を付ける(tabId, 溜めた.url);
   const 渡す = await 渡すか();
-  await 取得を知らせる(tabId, タブ, Messages.AUTO_READ.statsGot(溜めた.count, 渡す));
+  if (!渡す && 溜めた.recorded === false) {
+    // 「渡す」を切っていて記録も残せなければ、どこにも残っていない（2026-12-26）
+    お知らせを出す("record", false, Messages.STATS.recordFailed);
+    return;
+  }
+  await 取得を知らせる(tabId, タブ, Messages.AUTO_READ.statsGot(溜めた.count, 渡す, 溜めた));
 }
 
 /** 公募の一覧のページを開いたとき（0.14.0）。取得した一覧は公募の棚へ置く（溜まりとは別。common/autoRead.js）。 */
@@ -1866,7 +1914,9 @@ async function 公募を開いたら取得する(tabId, url, タブ, 公募, 直
   if (!result || !result.ok || typeof result.envelope !== "string") {
     return;
   }
-  await 棚に置く(result, url);
+  if (!(await 棚に置く(result, url))) {
+    return; // 置けなければ「取得しました」と言わない（押せば画面を読み直して渡せる）
+  }
   const 渡す = await 渡すか();
   await 取得を知らせる(tabId, タブ, Messages.AUTO_READ.contestsGot(result, 渡す));
 }
@@ -1877,8 +1927,9 @@ function 棚に置く(result, url) {
       const 読めた = await chrome.storage.local.get(棚の鍵);
       const 後 = AutoRead.putShelf(読めた && 読めた[棚の鍵], result, url, new Date());
       await chrome.storage.local.set({ [棚の鍵]: 後 });
+      return true;
     } catch (_e) {
-      // 棚に置けなくても、押せば画面を読み直して渡せる
+      return false; // 棚に置けなくても、押せば画面を読み直して渡せる
     }
   });
 }

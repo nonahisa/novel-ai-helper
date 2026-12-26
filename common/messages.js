@@ -177,7 +177,7 @@
    * 本文を貼り付けで渡したとき（note。1.2.0）に、知らせの終わりに添える文。
    * note は保存のボタンを押さなくても中身を自動で下書きに保存する。公開は作者が押す
    */
-  function pasteFilledNote({ placed = 0, stoppedAtImage, stopReason } = {}) {
+  function pasteFilledNote({ placed = 0, stoppedAtImage, stopReason, markersLeft = 0, textShort } = {}) {
     const misplaced = stopReason === "misplaced";
     // 画像は note のページが note のサーバーへ上げる（作者の答え 2026-12-06「送られることは、画面の案内にも一言出して」）
     const 送った数 = placed + (misplaced ? 1 : 0); // 違う所に入った画像も、note のサーバーへは送られている
@@ -193,7 +193,17 @@
       moved: `途中で別の画面へ移ったので、${stoppedAtImage}枚目の画像の所で止めました。貼り始めた記事には文が入っています。開き直して、「〔画像${stoppedAtImage}をここに〕」の目印から後ろの画像を確かめてください。`,
     };
     const 止めた = stoppedAtImage !== undefined ? 理由ごと[stopReason] || 理由ごと["not-accepted"] : "";
-    return `${送った}${止めた}note は書いた中身を自動で下書きに保存します。見出しや改行を確かめてから、公開はご自分で押してください。`;
+    // 画像は入ったのに目印を消せなかったとき（2026-12-26）。黙っていると、目印の字のまま公開される
+    const 目印 =
+      markersLeft > 0
+        ? `入れ終えた画像の目印の字が残っています（${markersLeft}か所。「〔画像1をここに〕」の形）。公開の前に消してください。`
+        : "";
+    // 文が全部は入っていないとき（2026-12-26）。ほかの文より先に言い、「全部入っています」とは言わない
+    const 短い = textShort
+      ? `本文の一部しか入っていないようです（コピーした ${Number(textShort.wanted).toLocaleString("ja-JP")}字のうち ${Number(textShort.got).toLocaleString("ja-JP")}字。空白と改行は数えていません）。公開の前に、終わりまで入っているかを確かめてください。`
+      : "";
+    const 続き = `${送った}${止めた}${目印}note は書いた中身を自動で下書きに保存します。見出しや改行を確かめてから、公開はご自分で押してください。`;
+    return 短い + (textShort ? 続き.replace(/文は全部入っています。/g, "") : 続き);
   }
 
   /** 扉絵を捨てた理由の種類（common/envelope.js の coverRejected）ごとの、短い理由 */
@@ -254,6 +264,11 @@
     nothingToHandAgain: "もう一度渡せる分がありません（渡した分の控えは、次に渡すまで、長くても7日で消えます）。",
     /** 「統合小説執筆環境へ渡す」を切っているのに、説明のページから渡そうとした（0.11.0）。 */
     handIsOff: "「統合小説執筆環境へ渡す」を切っているので、渡しませんでした。渡すときは、このページで入れてください。",
+    /** 集計の記録を保存に残せなかった（2026-12-26）。溜まり（渡す分）には入っているとき */
+    recordFailedToo: "この画面の数は、集計の記録には残せませんでした。",
+    /** 同じく、「渡す」を切っていて、どこにも残らなかったとき */
+    recordFailed:
+      "この画面の読者の反応を読みましたが、集計の記録に残せませんでした。Chrome を開き直してから、この画面をもう一度開いてください。続くときは、ヘルパーの開発者へお知らせください。",
     /** 数の無い画面（アルファポリスの作品の設定の画面。0.17.0）で読み、まだ渡す数が溜まっていない */
     factsKept:
       "この作品のタグと連載の状態を覚えました（欄は書き換えていません）。作品管理の一覧か作品の管理画面を開くと、その数と一緒に渡します。",
@@ -339,8 +354,24 @@
       const 内 = 内訳の文(current.counts);
       文 += `\nこの画面からは ${内.合計}件${内.括弧}。`;
     }
+    // 話数が分からず渡さなかった話（2026-12-26）。黙っていると、全部の話が入ったように見える
+    if (current && Number(current.unnumbered) > 0) {
+      文 += `\n題に話数の無い ${Number(current.unnumbered)}話は、どの話の数か分からないので入れていません。`;
+    }
     if (current && current.hasNextPage === true) {
       文 += 次のページの但し書き;
+    }
+    // 押し直しで、少し前に渡した分も入れ直したとき（2026-12-26）
+    const 直前 = s.again || {};
+    const 直前の数 = [
+      Number(直前.pages) > 0 ? `${Number(直前.pages)}画面` : "",
+      Number(直前.rankings) > 0 ? `順位 ${Number(直前.rankings)}件` : "",
+    ].filter((x) => x !== "").join("・");
+    if (直前の数 !== "") {
+      文 += `\n少し前に渡した ${直前の数}の分も、もう一度入れました（もう届いていれば、二重にはなりません）。`;
+    }
+    if (current && current.recorded === false) {
+      文 += `\n${STATS.recordFailedToo}`;
     }
     return 文;
   }
@@ -647,6 +678,9 @@
       case "disabled":
         理由 = "章の欄が選べない状態です";
         break;
+      case "reverted":
+        理由 = "ページが選び直しを受けませんでした";
+        break;
       default:
         理由 = "章の欄が見つかりません";
     }
@@ -674,10 +708,32 @@
     return `${done}${skip}`;
   }
 
-  function messageForFilled(filled, skipped, chapter) {
+  /**
+   * 入れた字が、欄に残っていなかったとき（2026-12-26）。ページが途中で切った・元に戻した・改行をつぶしたとき。
+   * 中身は言わず、字数だけを言う。
+   * @param {{label:string, kept:number, wanted:number}[]} 違う欄
+   */
+  function messageForNotKept(違う欄) {
+    const 数 = (n) => `${Number(n).toLocaleString("ja-JP")}字`;
+    const 行 = 違う欄.map((x) => `${x.label}：コピーした ${数(x.wanted)}に対して、欄にあるのは ${数(x.kept)}`).join("／");
+    return (
+      `入れましたが、欄に残った中身がコピーしたものと違います（${行}）。途中で切れたか、ページが書き直したようです。` +
+      "このまま投稿や保存をせず、ページを読み直してから、もう一度押してください。続くときは、ご自分で貼り付けてください。"
+    );
+  }
+
+  /** 欄に書いてある字数の上限を超えているとき（2026-12-26）。入ってはいるが、投稿のときに切られる・断られるおそれがある */
+  function overMaxLengthNote(超えた欄) {
+    const 数 = (n) => Number(n).toLocaleString("ja-JP");
+    return 超えた欄
+      .map((x) => `${x.label}の上限は ${数(x.max)}字ですが、${数(x.length)}字あります。投稿すると途中で切れるかもしれません。`)
+      .join("");
+  }
+
+  function messageForFilled(filled, skipped, chapter, 超えた欄) {
     // 6.79.2-2：送信は必ず作者の手であることを、成功時に毎回伝える。
     // note は締めを pasteFilledNote の1文にする（作者の答え 2026-12-07「note だけの文1つにする」）
-    return `${filledFieldsPart(filled, skipped)}${chapterNote(chapter)}内容を確かめてから、投稿ボタンはご自分で押してください。`;
+    return `${filledFieldsPart(filled, skipped)}${overMaxLengthNote(超えた欄 || [])}${chapterNote(chapter)}内容を確かめてから、投稿ボタンはご自分で押してください。`;
   }
 
   /**
@@ -826,6 +882,9 @@
       ? `大見出し ${章}個と ${話}話 の並びを統合小説執筆環境へ渡しました。VS Code が前に出て、どの作品に取り込むかを確かめます。${もう一度選ぶ}` +
         "それでも出ないときは、統合小説執筆環境で作品を右クリックして「バックアップから章立て」→「ヘルパーで読んだ章立てから」を選んでください（クリップボードに入っています）。"
       : `大見出し ${章}個と ${話}話 の並びをクリップボードへコピーしました。統合小説執筆環境で作品を右クリックして「バックアップから章立て」→「ヘルパーで読んだ章立てから」で取り込めます。`;
+    if (Number(r.omitted) > 0) {
+      文 += `\n話が多すぎるため、終わりの ${Number(r.omitted)}話は入れていません。`;
+    }
     if (中 > 0) {
       文 += `\n中見出し ${中}個は章にしていません（統合小説執筆環境の章は1段だけです）。`;
     }
@@ -903,6 +962,8 @@
     tooManyImages: "この記事の画像が多すぎるため（20枚まで）、コピーしませんでした。",
     unknownTotal: "このマガジンの件数を読めなかったので、全部の記事が入っているかは分かりません。下まで送ってから押したか、確かめてください。",
     partial: "まだ画面に出ていない記事があります。下まで送ってからもう一度押してください。",
+    registerFailed:
+      "このアカウントを登録できませんでした。マガジンや記事の画面で読むには、この画面でもう一度押してください。",
     registered: (name) => `このアカウント（${name}）を登録しました。これからは、このアカウントのマガジンの一覧・マガジン・記事の画面で押しても読めます。`,
     clipboardFailed: (detail) =>
       `note の画面を読みましたが、クリップボードへ置けませんでした（${detail}）。ブラウザの許可を確認してから、もう一度押してください。`,
@@ -944,7 +1005,13 @@
     }
     // 買っていない有料の記事では、画面に無料の部分しか出ない。ページからは見分けられない（本物の画面で印を確かめて
     // いない）ので、記事では必ず断る（2026-12-24）。お知らせは後ろが切れるので、頭の一文のすぐ後ろに置く
-    const 断り = e.kind === "article" ? "有料の記事は、いま画面に出ている分だけです。" : "";
+    // 一覧は、下へ送るとあとから足される。画面に無い分が黙って抜けないよう、いつも言う（2026-12-26）
+    const 断り =
+      e.kind === "article"
+        ? "有料の記事は、いま画面に出ている分だけです。"
+        : e.kind === "list" || e.kind === "magazines"
+          ? "いま画面に出ている分だけです。"
+          : "";
     let 文 =
       x.handed === true
         ? `${何}を統合小説執筆環境へ渡しました。${断り}${もう一度押す}` +
@@ -958,6 +1025,12 @@
     }
     if (Number(x.dropped) > 0) {
       文 += `\n写せなかった画像や埋め込みが ${Number(x.dropped)}件あります。`;
+    }
+    if (Number(x.omitted) > 0) {
+      文 += `\n数が多すぎるため、終わりの ${Number(x.omitted)}件は入れていません。`;
+    }
+    if (x.registerFailed === true) {
+      文 += `\n${NOTE_BACKUP.registerFailed}`;
     }
     if (typeof x.registered === "string" && x.registered !== "") {
       文 += `\n${NOTE_BACKUP.registered(x.registered)}`;
@@ -1077,6 +1150,8 @@
       title = ok ? "貼り込みました" : "入れられませんでした";
     } else if (kind === "stats" || kind === "hand") {
       title = ok ? "読者の反応をまとめて渡しました" : "渡せませんでした";
+    } else if (kind === "record") {
+      title = "記録できませんでした";
     } else if (kind === "facts") {
       // 0.17.0。数の無い画面で、タグと連載の状態だけを覚えた
       title = ok ? "タグと連載の状態を覚えました" : "読めませんでした";
@@ -1154,11 +1229,17 @@
       `${label}を開いたときに、自動で取得します。この画面にご自分の作品が載っていれば、アイコンに「祝」が付きます。押すとお祝いします。`,
     answeredManual: (label) => `${label}は、今までどおりアイコンを押したときに取得します。`,
     /** 読者の反応を開いたときに取得した（handToIde は「統合小説執筆環境へ渡す」が入っているか）。 */
-    statsGot: (count, handToIde) =>
+    statsGot: (count, handToIde, 様子) =>
       handToIde
         ? {
             title: `取得しました（溜まり ${Number(count) || 0}画面）`,
-            message: "読者の反応を取得しました。アイコンを押すと、溜まった分をまとめて統合小説執筆環境へ渡します。",
+            message:
+              "読者の反応を取得しました。アイコンを押すと、溜まった分をまとめて統合小説執筆環境へ渡します。" +
+              // 上限で消えた分・集計に残せなかったことを黙っていない（2026-12-26）
+              (様子 && Number(様子.dropped) > 0
+                ? `溜まりが上限を越えたので、まだ渡していない古い ${Number(様子.dropped)}画面の分を消しました。早めにアイコンを押して渡してください。`
+                : "") +
+              (様子 && 様子.recorded === false ? STATS.recordFailedToo : ""),
           }
         : {
             title: "取得しました",
@@ -1275,6 +1356,8 @@
     workLabel,
     messageForEnvelope,
     messageForMatch,
+    messageForNotKept,
+    overMaxLengthNote,
     messageForFilled,
     filledFieldsPart,
     pasteFilledNote,

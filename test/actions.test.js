@@ -606,7 +606,7 @@ describe("note のバックアップの合図（1.4.0。統合と決めた形 20
     expect(渡した).toContain("クリップボードに入っています");
     expect(Messages.messageForNoteBackupCopied(封, { dropped: 2 })).toContain("写せなかった画像や埋め込みが 2件");
     expect(Messages.messageForNoteBackupCopied(封, { unknownTotal: true })).toContain(Messages.NOTE_BACKUP.unknownTotal);
-    expect(Messages.messageForNoteBackupCopied(封, {})).toBe("公開中の記事 2件の一覧をクリップボードへコピーしました。");
+    expect(Messages.messageForNoteBackupCopied(封, {})).toBe("公開中の記事 2件の一覧をクリップボードへコピーしました。いま画面に出ている分だけです。");
   });
 });
 
@@ -702,5 +702,23 @@ describe("メニュー・ボタンの名は名詞の形（1.1.4）", () => {
     expect(html).not.toContain("自動で取得する");
     expect(html).not.toContain("今までどおり押して取得する");
     expect(html).toContain("Discord で報告</a");
+  });
+});
+
+describe("入れなかった分を黙っていない（2026-12-26 の点検）", () => {
+  it("章立て：上限を超えて入れなかった話の数を言う", () => {
+    expect(Messages.messageForChaptersHanded({ count: 5000, chapters: 3, omitted: 12 }, true)).toContain("12話は入れていません");
+    expect(Messages.messageForChaptersHanded({ count: 10, chapters: 3, omitted: 0 }, true)).not.toContain("入れていません");
+  });
+
+  it("読者の反応：話数が分からず渡さなかった話の数を言う", () => {
+    const 渡した = (unnumbered) => Messages.messageForHanded({ pages: 1, works: 1, entries: 47 }, { counts: { work: 0, day: 0, episode: 47 }, unnumbered });
+    expect(渡した(3)).toContain("話数の無い 3話");
+    expect(渡した(0)).not.toContain("話数の無い");
+  });
+
+  it("note の一覧：上限（2000件）を超えて入れなかった数を言う", () => {
+    const 封 = { kind: "list", articles: [{ id: "n1", title: "a" }] };
+    expect(Messages.messageForNoteBackupCopied(封, { omitted: 5 })).toContain("5件は入れていません");
   });
 });

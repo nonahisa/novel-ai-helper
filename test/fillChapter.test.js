@@ -522,3 +522,69 @@ describe("ページ側の失敗にも札を付け、押しの鍵を返す（1.1.
     expect("reason" in 貼り込む(投稿画面(), 封筒())).toBe(false);
   });
 });
+
+describe("入れたあと、欄に残ったかを確かめてから「入れました」と言う（2026-12-26 の点検）", () => {
+  const 書き直す = (el, 直す) => {
+    const 配る = el.dispatchEvent;
+    el.dispatchEvent = (ev) => {
+      if (ev.type === "input") el.value = 直す(el.value);
+      return 配る(ev);
+    };
+  };
+
+  it("ページが本文を途中で切ったら、「入れました」と言わず、残った字数を言う", () => {
+    const 画面 = 投稿画面();
+    書き直す(画面.本文, (v) => v.slice(0, 4));
+    const 結果 = 貼り込む(画面, 封筒());
+    expect(結果).toMatchObject({ ok: false, reason: "not-kept" });
+    expect(結果.message).toContain("本文");
+    expect(結果.message).toContain("4字");
+    expect(結果.message).toContain("10字");
+  });
+
+  it("ページが欄を元の空に戻したら、「入れました」と言わない", () => {
+    const 画面 = 投稿画面();
+    書き直す(画面.本文, () => "");
+    expect(貼り込む(画面, 封筒())).toMatchObject({ ok: false, reason: "not-kept" });
+  });
+
+  it("題だけ切られたときも、そう言う", () => {
+    const 画面 = 投稿画面();
+    書き直す(画面.題, (v) => v.slice(0, 3));
+    const 結果 = 貼り込む(画面, 封筒());
+    expect(結果).toMatchObject({ ok: false, reason: "not-kept" });
+    expect(結果.message).toContain("タイトル");
+  });
+
+  it("改行の書き方と前後の空白が変わっただけなら、入ったとみなす", () => {
+    const 画面 = 投稿画面();
+    書き直す(画面.本文, (v) => v.replace(/\r\n/g, "\n").trim());
+    expect(貼り込む(画面, 封筒({ body: "　一行目\r\n二行目\r\n" })).ok).toBe(true);
+  });
+
+  it("改行が消えて1行につぶれたら、入ったとみなさない", () => {
+    const 画面 = 投稿画面();
+    書き直す(画面.本文, (v) => v.replace(/\n/g, ""));
+    expect(貼り込む(画面, 封筒({ body: "一行目\n二行目" }))).toMatchObject({ ok: false, reason: "not-kept" });
+  });
+
+  it("欄に書いてある字数の上限を超えていれば、入れたうえでそう添える", () => {
+    const 画面 = 投稿画面();
+    画面.本文.maxLength = 5;
+    const 結果 = 貼り込む(画面, 封筒());
+    expect(結果.ok).toBe(true);
+    expect(結果.message).toContain("上限は 5字");
+  });
+
+  it("ページが章の選びを元に戻したら、「章：◯◯」と言わない", () => {
+    const 画面 = 投稿画面();
+    const 配る = 画面.章.dispatchEvent;
+    画面.章.dispatchEvent = (ev) => {
+      if (ev.type === "change") 画面.章.selectedIndex = 0;
+      return 配る(ev);
+    };
+    const 結果 = 貼り込む(画面, 封筒({ chapter: "第一章『白い港』" }));
+    expect(結果.ok).toBe(true);
+    expect(結果.message).toContain("章は選べませんでした");
+  });
+});
