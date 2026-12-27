@@ -11,7 +11,7 @@ const PressLog = require("../common/pressLog.js");
  * 割り込みの番号 insertAt。形が崩れていれば封筒ごと断り、過ぎた日時などは断らない（日時の判定は common/publishAt.js）。
  */
 const 読む = (足す = {}) =>
-  parseEnvelope(JSON.stringify({ "novelai-post": 1, site: "narou", title: "第1話", body: "本文", ...足す }));
+  parseEnvelope(JSON.stringify({ "novelai-post": 2, site: "narou", title: "第1話", body: "本文", ...足す }));
 
 describe("公開日時 publishAt（1.5.0）", () => {
   it("日本時間の分までの形を、そのまま持つ。どのサイト宛てでも読む", () => {
@@ -54,6 +54,28 @@ describe("公開日時 publishAt（1.5.0）", () => {
 
   it("過ぎた日時・刻みに合わない日時は、封筒としては読める", () => {
     expect(読む({ publishAt: "2001-01-01T00:03+09:00" }).ok).toBe(true);
+  });
+});
+
+describe("公開日時・割り込みの番号が付いたら版は2（1.5.0。統合の相談 2026-12-27）", () => {
+  // 1.4.0 までは知らない欄を黙って読み飛ばす。版が1のままだと、日時が入らないまま投稿してすぐ公開される
+  it("版2は、付いていても付いていなくても読む", () => {
+    expect(読む({ publishAt: "2026-12-28T18:00+09:00", insertAt: 3 }).ok).toBe(true);
+    expect(読む().ok).toBe(true);
+  });
+
+  it("版1に付いていたら封筒ごと断る（送る側が番号を上げ忘れると、古いヘルパーで事故になるため）", () => {
+    const 一 = { "novelai-post": 1 };
+    expect(読む({ ...一, publishAt: "2026-12-28T18:00+09:00" })).toEqual({ ok: false, reason: "bad-publishAt", detail: "needs-version-2" });
+    expect(読む({ ...一, insertAt: 3 })).toEqual({ ok: false, reason: "bad-insertAt", detail: "needs-version-2" });
+    expect(読む({ ...一, publishAt: null, insertAt: null, preface: "前", postscript: "後" }).ok).toBe(true);
+    expect(読む({ ...一, site: "kakuyomu", insertAt: 3 }).ok).toBe(true);
+  });
+
+  it("3と、字の「2」は断る", () => {
+    for (const 版 of [3, "2"]) {
+      expect(読む({ "novelai-post": 版 }).reason).toBe("bad-version");
+    }
   });
 });
 

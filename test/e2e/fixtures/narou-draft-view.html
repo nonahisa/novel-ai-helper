@@ -4,7 +4,7 @@
 <body>
 <!--
   見本（架空）。なろうの下書きの画面と、［投稿］を押すと出る窓。欄の name・値の形は docs/設計案_公開日時の貼り込み.md の2章と
-  3の2（2026-12-27）のとおり。題の置き場・割り込みの丸の name・窓の作りは仮で、本物の写しではない
+  3の2（2026-12-27）のとおり。題の置き場・窓の作りは仮で、本物の写しではない
 -->
 <main>
   <a href="https://syosetu.com/usernovelmanage/top/ncode/1234567/">作品詳細</a>
@@ -18,8 +18,8 @@
       <select name="reserve_hour"><option value=""></option></select>
       <select name="reserve_minutes"><option value=""></option></select>
     </div>
-    <label><input type="radio" name="sample_interrupt" value="off" checked> 割り込まない</label>
-    <label><input type="radio" name="sample_interrupt" value="on"> 割り込む</label>
+    <label><input type="radio" name="interrupt_radio" value="off" checked> 割り込まない</label>
+    <label><input type="radio" name="interrupt_radio" value="on"> 割り込む</label>
     <div id="interrupt" hidden><input type="number" name="interrupt_no"></div>
     <label><input type="checkbox" name="sample_end"> 完結にする</label>
     <input type="submit" value="投稿[確認]">
@@ -30,7 +30,7 @@
   足す("reserve_hour", Array.from({ length: 24 }, (_, i) => String(i)));
   足す("reserve_minutes", ["00", "10", "20", "30", "40", "50"]);
   document.getElementById("open").addEventListener("click", () => (document.getElementById("window").hidden = false));
-  for (const [名, 箱] of [["reserve", "reserve"], ["sample_interrupt", "interrupt"]]) {
+  for (const [名, 箱] of [["reserve", "reserve"], ["interrupt_radio", "interrupt"]]) {
     for (const 丸 of document.querySelectorAll(`[name="${名}"]`)) {
       丸.addEventListener("change", () => (document.getElementById(箱).hidden = 丸.value !== "on"));
     }

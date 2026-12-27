@@ -2438,7 +2438,7 @@ describe("小説家になろうの貼り込みと、話の番号を渡す動き�
   const 話の編集画面 = `https://syosetu.com/usernoveldatamanage/updateinput/ncode/${小説番号}/noveldataid/8765432/`;
   const 新しい話 = `https://syosetu.com/draftepisode/input/ncode/${小説番号}/`;
   const 下書き = "https://syosetu.com/draftepisode/updateinput/draftepisodeid/7654321/";
-  const 原稿 = (足す) => JSON.stringify({ "novelai-post": 1, site: "narou", title: "第1話", body: "本文", ...足す });
+  const 原稿 = (足す) => JSON.stringify({ "novelai-post": 2, site: "narou", title: "第1話", body: "本文", ...足す });
   const 起こす = (クリップボード) => 作り物のChrome({ クリップボード, ページの返事: { fill: { accepted: true } } });
   const 押す = async (受け口, url) => {
     受け口.clicked({ id: 7, url });
@@ -2535,7 +2535,7 @@ describe("公開日時の画面で押したとき（2回目。1.5.0）", () => {
   const 話の編集画面 = `https://kakuyomu.jp/my/works/${作品ID}/episodes/16816927859000000123`;
   const アルファの日時 = "https://www.alphapolis.co.jp/mypage/content/schedule/123456789";
   const 原稿 = (足す) =>
-    JSON.stringify({ "novelai-post": 1, site: "kakuyomu", workId: 作品ID, title: "第5話", body: "本文", publishAt: "2026-12-28T18:00+09:00", ...足す });
+    JSON.stringify({ "novelai-post": 2, site: "kakuyomu", workId: 作品ID, title: "第5話", body: "本文", publishAt: "2026-12-28T18:00+09:00", ...足す });
   const 起こす = (クリップボード) => 作り物のChrome({ クリップボード, ページの返事: { fill: { accepted: true } } });
   const 押す = async (受け口, url) => {
     受け口.clicked({ id: 7, url });

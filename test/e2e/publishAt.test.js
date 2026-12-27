@@ -26,7 +26,7 @@ function あすの日時(時刻 = "18:10") {
 }
 const 題 = "第5話 雨の日";
 const 原稿 = (site, 足す) => ({
-  "novelai-post": 1,
+  "novelai-post": 2,
   site,
   workId: { kakuyomu: WORK_ID, alphapolis: "600000001", narou: "1234567" }[site],
   title: 題,
@@ -170,7 +170,7 @@ describe("小説家になろうの貼り込み（1.5.0）", () => {
       expect(await 値()).toEqual(["", "", "", ""]);
       expect(await ページ.isChecked('[name="reserve"][value="on"]')).toBe(false);
       await ページ.check('[name="reserve"][value="on"]');
-      await ページ.check('[name="sample_interrupt"][value="on"]');
+      await ページ.check('[name="interrupt_radio"][value="on"]');
       expect((await 押して待つ(h, ページ)).message).toContain("割り込み投稿の番号：3");
       expect(await 値()).toEqual([日時.slashDate, "18", "10", "3"]);
       expect(await ページ.isChecked('[name="sample_end"]')).toBe(false);

@@ -51,8 +51,14 @@
     "image/webp": [0x52, 0x49, 0x46, 0x46, null, null, null, null, 0x57, 0x45, 0x42, 0x50],
   };
 
-  /** 母艦と揃える封筒の版。将来1以外が来たら、読まずに断る。 */
+  /** 母艦と揃える封筒の版。ここに無い版が来たら、読まずに断る。 */
   const ENVELOPE_VERSION = 1;
+  /**
+   * 読み飛ばされると困る欄（publishAt・なろうの insertAt）が付いた封筒の版（1.5.0。統合の相談 2026-12-27）。
+   * 1.4.0 までは知らない欄を黙って読み飛ばすので、版が1のままだと、日時が入らないまま投稿してすぐ公開される。
+   * 2 なら古いヘルパーが封筒ごと断る
+   */
+  const ENVELOPE_VERSION_SCHEDULED = 2;
 
   /**
    * 本文の上限（字）。
@@ -114,7 +120,7 @@
     }
 
     const version = raw["novelai-post"];
-    if (version !== ENVELOPE_VERSION) {
+    if (version !== ENVELOPE_VERSION && version !== ENVELOPE_VERSION_SCHEDULED) {
       return fail("bad-version", String(version));
     }
 
@@ -253,6 +259,9 @@
       if (PublishAt.parsePublishAt(raw.publishAt) === null) {
         return fail("bad-publishAt");
       }
+      if (version !== ENVELOPE_VERSION_SCHEDULED) {
+        return fail("bad-publishAt", "needs-version-2");
+      }
       publishAt = raw.publishAt;
     }
 
@@ -281,6 +290,9 @@
       if (raw.insertAt !== undefined && raw.insertAt !== null) {
         if (!Number.isSafeInteger(raw.insertAt) || raw.insertAt < 1) {
           return fail("bad-insertAt");
+        }
+        if (version !== ENVELOPE_VERSION_SCHEDULED) {
+          return fail("bad-insertAt", "needs-version-2");
         }
         insertAt = raw.insertAt;
       }
@@ -453,6 +465,7 @@
   const api = {
     KNOWN_SITES,
     ENVELOPE_VERSION,
+    ENVELOPE_VERSION_SCHEDULED,
     MAX_BODY_LENGTH,
     MAX_CHAPTER_LENGTH,
     MAX_TITLE_LENGTH,
