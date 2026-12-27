@@ -18,9 +18,9 @@ import { PAGES, WORK_ID, sleep, waitUntil, withHelper } from "./support/helperBr
 const require = createRequire(import.meta.url);
 const PublishAt = require("../../common/publishAt.js");
 
-/** あすの 18:10（日本時間）。3サイトの刻みに合い、いつ走らせても過ぎていない */
-function あすの日時(時刻 = "18:10") {
-  const 日 = new Date(Date.now() + (24 + 9) * 3600e3).toISOString().slice(0, 10);
+/** あさっての 18:10（日本時間）。3サイトの刻みに合い、いつ走らせても過ぎていない。あすだと、22時すぎに見本の初めの日付と同じになる */
+function あさっての日時(時刻 = "18:10") {
+  const 日 = new Date(Date.now() + (48 + 9) * 3600e3).toISOString().slice(0, 10);
   const publishAt = `${日}T${時刻}+09:00`;
   return { publishAt, ...PublishAt.formatsOf(PublishAt.parsePublishAt(publishAt)) };
 }
@@ -68,7 +68,7 @@ describe("カクヨムの公開日時（1.5.0）", () => {
 
   it("「時間を指定」を選ぶ前は入れず、選んでから押すと日付と時刻だけが入る。予約は押さない", () =>
     withHelper(async (h) => {
-      const 日時 = あすの日時("18:05");
+      const 日時 = あさっての日時("18:05");
       const ページ = await h.open(PAGES.kakuyomuPublish);
       const 初め = await 欄(ページ);
       await 置く(h, 原稿("kakuyomu", { publishAt: 日時.publishAt }));
@@ -91,7 +91,7 @@ describe("カクヨムの公開日時（1.5.0）", () => {
         const 元 = 時刻.value;
         時刻.addEventListener("input", () => (時刻.value = 元));
       });
-      await 置く(h, 原稿("kakuyomu", { publishAt: あすの日時().publishAt }));
+      await 置く(h, 原稿("kakuyomu", { publishAt: あさっての日時().publishAt }));
       expect((await 押して待つ(h, ページ)).message).toContain("公開日時は入れられませんでした");
       expect(await 欄(ページ)).toEqual(初め);
     }));
@@ -105,7 +105,7 @@ describe("カクヨムの公開日時（1.5.0）", () => {
         const 元 = 日.value;
         日.addEventListener("change", () => setTimeout(() => (日.value = 元), 300), { once: true });
       });
-      await 置く(h, 原稿("kakuyomu", { publishAt: あすの日時().publishAt }));
+      await 置く(h, 原稿("kakuyomu", { publishAt: あさっての日時().publishAt }));
       expect((await 押して待つ(h, ページ)).message).toContain("を欄に入れました");
       await waitUntil(async () => /ページが欄を戻したよう/.test((await 知らせたち(h)).at(-1).message) || null, { what: "知らせ直し" });
     }));
@@ -116,7 +116,7 @@ describe("アルファポリスの公開日時（1.5.0）", () => {
 
   it("題がちょうど1つ合った話にだけ入れ、同じ題が2つあれば入れない。確定は押さない", () =>
     withHelper(async (h) => {
-      const 日時 = あすの日時();
+      const 日時 = あさっての日時();
       const ページ = await h.open(PAGES.alphapolisSchedule);
       await 置く(h, 原稿("alphapolis", { title: "幕間", publishAt: 日時.publishAt }));
       expect((await 押して待つ(h, ページ)).message).toContain("2つあり");
@@ -132,7 +132,7 @@ describe("小説家になろうの貼り込み（1.5.0）", () => {
   it("新しい話の画面へ題・本文・前書き・後書きを入れ、次の手を言う。下書き保存は押さない", () =>
     withHelper(async (h) => {
       const ページ = await h.open(PAGES.narouNew);
-      await 置く(h, 原稿("narou", { preface: "前書き", postscript: "後書き", publishAt: あすの日時().publishAt }));
+      await 置く(h, 原稿("narou", { preface: "前書き", postscript: "後書き", publishAt: あさっての日時().publishAt }));
       const 知らせ = await 押して待つ(h, ページ);
       expect(await ページ.inputValue('[name="subtitle"]')).toBe(題);
       expect(await ページ.inputValue("#novel")).toBe("直した本文");
@@ -159,7 +159,7 @@ describe("小説家になろうの貼り込み（1.5.0）", () => {
 
   it("下書きの画面：「する」を選ぶ前は入れず、選べば日時と割り込みの番号だけが入る。丸・チェック・投稿には触らない", () =>
     withHelper(async (h) => {
-      const 日時 = あすの日時();
+      const 日時 = あさっての日時();
       const ページ = await h.open(PAGES.narouDraftView);
       const 値 = async () =>
         Promise.all(["reserve_date", "reserve_hour", "reserve_minutes", "interrupt_no"].map((n) => ページ.inputValue(`[name="${n}"]`)));

@@ -909,7 +909,8 @@
    * 保存済みの本文を置き換えるので、字数を並べ、サイトにはまだ保存されないことと、戻し方を言う。
    * 画面の題とコピーした題が違えば、両方を並べる（同じ作品の別の話へ貼っていないか、作者が気づけるように）。
    *
-   * @param {{currentLength:number, newLength:number, screenTitle?:string, newTitle?:string, uncertain?:string[], alsoReplaced?:string[]}} r
+   * @param {{currentLength:number, newLength:number, screenTitle?:string, newTitle?:string, uncertain?:string[], alsoReplaced?:string[], pastedBefore?:boolean}} r
+   *   pastedBefore は、前に貼ったことのある原稿（1.5.0。断ると話の番号を渡す）
    */
   function confirmReplace(r) {
     const 字数 = (n) => `${Number(n || 0).toLocaleString("ja-JP")}字`;
@@ -934,7 +935,7 @@
     行.push("サイトにはまだ保存されません。やめたいときは［更新］［保存］を押さずにページを読み直せば、元に戻ります。");
     行.push("置き換えますか？");
     行.push("");
-    行.push("［キャンセル］を選ぶと、何もしません。");
+    行.push(r.pastedBefore ? "［キャンセル］を選ぶと、貼らずに話の番号を渡します。" : "［キャンセル］を選ぶと、何もしません。");
     return 行.join("\n");
   }
 

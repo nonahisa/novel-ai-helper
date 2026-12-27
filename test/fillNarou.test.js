@@ -198,3 +198,40 @@ describe("1回目：公開日時はまだ入っていないと言い、次の手
     expect(アルファ).toContain("［保存して公開する］を押すと、すぐ公開されます");
   });
 });
+
+describe("前に貼ったことのある原稿で、もう一度押したとき（1.5.0。作者の答え 2026-12-27「本文が違えば貼り直す」）", () => {
+  const 押し直す = (画面, 様子 = {}) => 押す(画面.ページ, 封筒(), { url: 公開済み, workIdChecked: true, pageKind: "edit", pastedBefore: true, ...様子 });
+  const 直しの画面 = (値) => 話の画面({ フォーム: "usernoveldatamangeForm", 値 });
+
+  it("画面の本文が同じなら、訊かずに番号へ回す（改行の書き方と前後の空白は見ない）。欄には触らない", () => {
+    const 画面 = 直しの画面({ 題: "第1話 港", 本文: "　霧が出ていた。\r\n" });
+    const { 結果, 確認の文 } = 押し直す(画面);
+    expect(結果).toMatchObject({ ok: false, handNumber: true });
+    expect(確認の文).toEqual([]);
+    expect(画面.本文.配った).toEqual([]);
+  });
+
+  it("本文が違えば確かめて貼り直す。窓には、断ると番号を渡すことを書く", () => {
+    const 画面 = 直しの画面({ 題: "第1話 港", 本文: "前の本文" });
+    const { 結果, 確認の文 } = 押し直す(画面);
+    expect(確認の文[0]).toContain("［キャンセル］を選ぶと、貼らずに話の番号を渡します。");
+    expect(確認の文[0]).not.toContain("何もしません");
+    expect(結果.ok).toBe(true);
+    expect(結果.handNumber).toBeUndefined();
+    expect(画面.本文.value).toBe("　霧が出ていた。");
+  });
+
+  it("断る・欄が見つからないときは、欄に触らずに番号へ回す", () => {
+    const 画面 = 直しの画面({ 本文: "前の本文" });
+    expect(押し直す(画面, { 確認の答え: false }).結果).toMatchObject({ ok: false, handNumber: true });
+    expect(画面.本文.value).toBe("前の本文");
+    expect(押し直す({ ページ: 要素("html", {}, []) }).結果).toMatchObject({ ok: false, handNumber: true });
+  });
+
+  it("貼ったことの無い原稿では、断っても番号へ回さない", () => {
+    const { 結果, 確認の文 } = 押し直す(直しの画面({ 本文: "前の本文" }), { pastedBefore: undefined, 確認の答え: false });
+    expect(結果).toMatchObject({ ok: false, reason: "canceled" });
+    expect(結果.handNumber).toBeUndefined();
+    expect(確認の文[0]).toContain("何もしません");
+  });
+});

@@ -1025,7 +1025,7 @@
   /**
    * 貼り込みの本体。拡張の裏方からのメッセージ1回につき1回だけ走る。
    */
-  function fill(envelope, pageKind) {
+  function fill(envelope, pageKind, 貼ったことがある) {
     // 1. ログイン画面なら、欄を探すまでもなく降りる。
     if (Guard.isLoginLikePage(collectInputDescriptors())) {
       return { ok: false, reason: "login-page", message: Messages.PAGE.loginPage };
@@ -1080,6 +1080,11 @@
       return { ok: false, reason: "fields-not-found", message: Messages.PAGE.fieldsNotFound };
     }
 
+    // 前に貼った原稿で、画面の本文がそのままなら、貼り直さない（1.5.0。受け口が、番号を渡す道へ回す）
+    if (貼ったことがある && 残らなかった欄(site.fields.body.label, body.el, envelope.body) === null) {
+      return { ok: false, reason: "same-body" };
+    }
+
     // 2の2. 本文を貼り付けで渡すサイト（note。1.2.0）は、本文に字か画像があれば入れずに止める。
     //      自動で下書きに保存されるので、置き換えると元の原稿が消え、読み直しても戻らない。確認の窓も出さない
     const 貼り付けで渡す = site.bodyMode === "paste";
@@ -1132,6 +1137,7 @@
           // 中身の入った欄でも、見当で当たっていれば一文を出す（2026-11-28）
           uncertain: 確認.guessed,
           alsoReplaced: 入れる足す欄.filter((x) => x.前の字.trim() !== "").map((x) => x.label),
+          pastedBefore: 貼ったことがある,
         })
       );
       if (!agreed) {
@@ -1297,6 +1303,9 @@
     return 字 === "" ? null : 字.slice(0, 題の上限);
   }
 
+  /** 前に貼った原稿のとき、貼らずに話の番号を渡す道へ回す理由（1.5.0） */
+  const 番号へ回す理由 = ["same-body", "canceled", "login-page", "fields-not-found", "over-limit"];
+
   // 受け口の登録だけを行う。ここではDOMを読まない（開いただけでは動かない）。
   chrome.runtime.onMessage.addListener((request, _sender, sendResponse) => {
     if (request && request.type === "read-episode-title") {
@@ -1349,7 +1358,13 @@
     setTimeout(() => {
       let result;
       try {
-        result = fill(request.envelope, request.pageKind === "edit" ? "edit" : "post");
+        const 貼ったことがある = request.pastedBefore === true;
+        result = fill(request.envelope, request.pageKind === "edit" ? "edit" : "post", 貼ったことがある);
+        // 前に貼った原稿で貼らなかった（本文が同じ・断った・貼れない画面だった）なら、話の番号を渡してもらう。
+        // 画面の字は返さない。別の話や作品へ移っていたとき（match-…）と、入れたが残らなかったときは、そのまま知らせる
+        if (貼ったことがある && 番号へ回す理由.includes(result.reason)) {
+          result = { ok: false, reason: result.reason, handNumber: true };
+        }
       } catch (e) {
         // 何が起きても、原稿の側は壊れない（埋める以外のことをしていないため）。
         結果を返す(例外の結果(e));

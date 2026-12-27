@@ -106,7 +106,7 @@ export const 全部 = (ページ) => ページ.querySelectorAll("*");
  * 係を読み込み、「埋めて」を1回届ける。
  * @returns {{結果:object, 知らせ:object[], 確認の文:string[], 一秒後:Function}} 一秒後() は、入れたあとの見直しを走らせる
  */
-export function 押す(ページ, 封筒, { url, 確認の答え = true, いま = "2026-12-27T03:00:00.000Z", pageKind = "post", workIdChecked = false } = {}) {
+export function 押す(ページ, 封筒, { url, 確認の答え = true, いま = "2026-12-27T03:00:00.000Z", pageKind = "post", workIdChecked = false, pastedBefore } = {}) {
   let 受け口 = null;
   const 知らせ = [];
   const 確認の文 = [];
@@ -141,6 +141,6 @@ export function 押す(ページ, 封筒, { url, 確認の答え = true, いま 
   for (const f of ["common/messages.js", "common/guard.js", "common/match.js", "common/publishAt.js", "content/sites.js", "content/fill.js"]) {
     vm.runInContext(readFileSync(join(ルート, f), "utf8"), 場, { filename: f });
   }
-  受け口({ type: "fill", envelope: 封筒, workIdChecked, pageKind, pressId: "abcd1234" }, {}, () => {});
+  受け口({ type: "fill", envelope: 封筒, workIdChecked, pageKind, pressId: "abcd1234", pastedBefore }, {}, () => {});
   return { 結果: 知らせ[0].result, 知らせ, 確認の文, 場, 一秒後: () => あとで.splice(0).forEach((f) => f()) };
 }

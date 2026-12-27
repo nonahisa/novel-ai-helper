@@ -115,6 +115,34 @@ describe("投稿したあとの話の番号（0.20.0）", () => {
       await ページ.close();
     }));
 
+  it("貼ったあと保存せずに読み直した画面では、同じ原稿を貼り直せる。断れば番号を渡す（1.5.0）", () =>
+    withHelper(async (h) => {
+      const { ページ, tabId } = await 開いて番号を引く(h, PAGES.kakuyomuEdit);
+      const 原稿 = JSON.stringify({ "novelai-post": 1, site: "kakuyomu", workId: WORK_ID, title: "第5話 雨の日", body: "直した本文です" });
+      const 本文 = () => ページ.inputValue("#episodeBody-input");
+      const 置いて押す = async (決める) => {
+        await h.inWorker((t) => クリップボードに頼む({ type: "write", text: t }), 原稿);
+        const 窓 = new Promise((resolve) => ページ.once("dialog", async (d) => (await 決める(d), resolve(d.message()))));
+        await h.inWorker(({ id, url }) => 実行する({ id, url, active: true }, url), { id: tabId, url: PAGES.kakuyomuEdit });
+        return 窓;
+      };
+      const 入る = () => ページ.waitForFunction(() => document.getElementById("episodeBody-input").value === "直した本文です");
+      await 置いて押す((d) => d.accept());
+      await 入る();
+      await sleep(1_500); // 1秒後の見直しが済むまで
+      await ページ.reload();
+      expect(await 本文()).toBe("保存してある本文（見本）");
+      expect(await 置いて押す((d) => d.accept())).toContain("貼らずに話の番号を渡します");
+      await 入る();
+      expect(await 話の番号の封筒たち(h)).toHaveLength(0);
+      await sleep(1_500);
+      await ページ.reload();
+      await 置いて押す((d) => d.dismiss());
+      await waitUntil(async () => (await 話の番号の封筒たち(h)).at(-1) || null, { what: "話の番号の封筒" });
+      expect(await 本文()).toBe("保存してある本文（見本）");
+      await ページ.close();
+    }));
+
   it("なろうの作品の管理画面で押すと、ページの中身を読まずに URL の小説番号だけを渡し、「話の番号を読みました」と知らせる", () =>
     withHelper(async (h) => {
       await 渡すを入れる(h);
