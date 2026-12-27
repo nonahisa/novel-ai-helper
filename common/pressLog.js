@@ -96,6 +96,10 @@
     "envelope-bad-postref": "話の番号の形が合わない",
     "envelope-bad-html": "書式つきの本文の形が合わない",
     "envelope-bad-images": "画像の形が合わない",
+    "envelope-bad-publishat": "公開日時の形が合わない",
+    "envelope-bad-preface": "前書きの形が合わない",
+    "envelope-bad-postscript": "後書きの形が合わない",
+    "envelope-bad-insertat": "割り込みの番号の形が合わない",
     "match-bad-url": "画面のアドレスを読めない",
     "match-site-mismatch": "別のサイトの原稿",
     "match-unsupported-site": "貼り込みに対応していないサイト",
@@ -111,6 +115,13 @@
     "text-short": "文の一部しか入らなかった（note）",
     "paste-not-accepted": "ページが貼り付けを受けなかった（note）",
     canceled: "確認の窓で取りやめた",
+    // 1.5.0：前に貼った原稿で押し直したが、画面の本文が同じ
+    "same-body": "前に貼った原稿のままなので、話の番号を渡した",
+    // 1.5.0：公開日時の画面
+    "schedule-nothing": "公開日時の無い原稿",
+    "schedule-bad-time": "入れられない公開日時",
+    "schedule-not-chosen": "日時の指定が選ばれていない",
+    "schedule-no-episode": "公開日時を入れる話が決まらない",
     "page-exception": "ページの中で思わぬ失敗",
     "posted-not-here": "話の番号を読めない画面",
     "nothing-to-hand": "渡すものが無い",
@@ -163,6 +174,8 @@
     "updateinput", "noveldataid", "content", "chapter", "page", "history", "measurements", "reader",
     "annual", "completed", "hot", "posting", "rank", "list", "daily", "weekly", "monthly", "quarter",
     "yearly", "total", "genre", "all", "bungakusyou", "kobo", "read", "index", "save", "genrelist", "type",
+    // 1.5.0：なろうの話の画面と、公開日時の画面
+    "draftepisode", "input", "draftepisodeid", "view", "publish", "schedule",
   ]);
   const MASKED_WORD = "〈語〉";
 

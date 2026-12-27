@@ -184,6 +184,27 @@
   }
 
   /**
+   * なろうの控えの鍵にする小説番号（1.5.0）。原稿の番号は Nコードのことも、無いこともあるので、画面のアドレスの番号を先に使う。
+   * どちらも分からない（下書きの画面で、番号の無い原稿）ときは空にして、1件だけ持つ
+   */
+  function なろうの控えの番号(envelope, pageWorkId) {
+    if (typeof pageWorkId === "string" && NOVEL_NO_RE.test(pageWorkId)) {
+      return pageWorkId;
+    }
+    return NOVEL_NO_RE.test(String(envelope.workId || "")) ? envelope.workId : "";
+  }
+
+  /** 話の番号を渡す画面の作品の、控えの鍵たち（なろうは、番号の分からないまま貼った1件も見る。1.5.0） */
+  function pasteKeysForPage(page) {
+    return page.site === "narou" ? [pasteKey("narou", page.novelNo), pasteKey("narou", "")] : [pasteKey(page.site, page.workId)];
+  }
+
+  /** コピーしてある原稿は、この画面の作品へ最後に貼ったものか */
+  function wasPastedToPage(控え, envelope, page) {
+    return pasteKeysForPage(page).some((鍵) => isSameAsLastPaste(envelope, (控え || {})[鍵]));
+  }
+
+  /**
    * 貼り込みが済んだ控えを、作品ごとに最後の1件だけ持つ（chrome.storage.local に置き、7日で捨てる）。
    * **本文は持たない。** 同じ原稿をもう一度押したかを見分けるために、本文の字数だけ持つ。
    *
@@ -191,16 +212,18 @@
    * @param {{site:string, workId?:string, postRef?:string, title?:string, body?:string}} envelope 貼り込んだ封筒
    * @param {Date} [now]
    * @param {string} [episodeId] 話の編集画面に貼ったときの、その話の番号（新しい話の画面には無い。2026-12-26）
+   * @param {string|null} [pageWorkId] 貼った画面のアドレスの小説番号（1.5.0。なろうだけで使う）
    * @returns {object} 新しい控え（作品 ID の無い封筒は控えない＝前のまま）
    */
-  function rememberPaste(前, envelope, now, episodeId) {
+  function rememberPaste(前, envelope, now, episodeId, pageWorkId) {
     const 控え = Object.assign({}, 前 || {});
-    if (!envelope || typeof envelope.workId !== "string" || envelope.workId === "") {
+    const workId = envelope && envelope.site === "narou" ? なろうの控えの番号(envelope, pageWorkId) : envelope && envelope.workId;
+    if (typeof workId !== "string" || (workId === "" && envelope.site !== "narou")) {
       return 控え;
     }
     const 一件 = {
       site: envelope.site,
-      workId: envelope.workId,
+      workId,
       title: typeof envelope.title === "string" ? envelope.title.slice(0, 200) : "",
       bodyLength: typeof envelope.body === "string" ? envelope.body.length : 0,
       pastedAt: jstIso(now),
@@ -211,7 +234,7 @@
     if (typeof episodeId === "string" && EPISODE_ID_RE.test(episodeId)) {
       一件.episodeId = episodeId;
     }
-    控え[pasteKey(envelope.site, envelope.workId)] = 一件;
+    控え[pasteKey(envelope.site, workId)] = 一件;
     return 控え;
   }
 
@@ -262,6 +285,8 @@
 
   const api = {
     pasteKey,
+    pasteKeysForPage,
+    wasPastedToPage,
     POSTED_VERSION,
     POSTED_PAGES,
     matchPostedPage,

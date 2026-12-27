@@ -28,7 +28,9 @@
 
   /** ホスト名から、表の中のサイトを決める。合うものが無ければ null。 */
   function siteForHost(host, sites) {
-    return sites.find((s) => hostMatches(host, s.hosts)) || null;
+    const lower = String(host).toLowerCase();
+    // exactHost のサイト（なろう。1.5.0）は、下位のドメイン（読者のページ・ランキング）を同じサイトとみなさない
+    return sites.find((s) => (s.exactHost === true ? s.hosts.includes(lower) : hostMatches(host, s.hosts))) || null;
   }
 
   /** パスが「話の作成画面」の形かどうか。 */
@@ -39,6 +41,16 @@
   /** パスが「話の編集画面」の形かどうか（0.20.0）。表に editPagePatterns が無いサイトは編集画面を持たない。 */
   function isEditPage(pathname, site) {
     return Array.isArray(site.editPagePatterns) && site.editPagePatterns.some((re) => re.test(pathname));
+  }
+
+  /** パスが「公開日時の画面」の形かどうか（1.5.0）。話の画面とは別の画面で、日時だけを入れる */
+  function isSchedulePage(pathname, site) {
+    return Boolean(site.schedule) && site.schedule.pagePatterns.some((re) => re.test(pathname));
+  }
+
+  /** 作品の番号を、アドレスでなくページのリンクで照らす画面か（1.5.0。なろうの下書き） */
+  function workIdIsOnPage(pathname, site) {
+    return Boolean(site.workIdOnPage) && site.workIdOnPage.pagePatterns.some((re) => re.test(pathname));
   }
 
   /** パスから作品IDを取り出す。取れなければ null。 */
@@ -90,7 +102,14 @@
     }
 
     // 0.20.0：話の編集画面も貼り込み先にする。どちらの画面かは pageKind で持ち回る（編集なら置き換えの確認を毎回出す）
-    const pageKind = isPostPage(parsed.pathname, site) ? "post" : isEditPage(parsed.pathname, site) ? "edit" : null;
+    // 1.5.0：公開日時の画面（schedule）。題と本文には触らず、日時だけを入れる
+    const pageKind = isPostPage(parsed.pathname, site)
+      ? "post"
+      : isEditPage(parsed.pathname, site)
+        ? "edit"
+        : isSchedulePage(parsed.pathname, site)
+          ? "schedule"
+          : null;
     if (pageKind === null) {
       return fail("not-post-page", { expectedSite: envelope.site });
     }
@@ -101,7 +120,15 @@
     // 照合しないことは作者へ伝える（呼ぶ側が workIdChecked を見る）。
     const 照合できる = site.workIdPatterns.length > 0;
 
-    if (envelope.workId !== undefined && 照合できる) {
+    // 照合に使えない形の番号（なろうの Nコード。1.5.0）は、番号が無いのと同じに扱う（確かめていない、と作者に言う）
+    const 使えない番号 = site.ignoreWorkId instanceof RegExp && site.ignoreWorkId.test(String(envelope.workId));
+
+    if (envelope.workId !== undefined && !使えない番号 && workIdIsOnPage(parsed.pathname, site)) {
+      // アドレスに番号が無い画面。ページの中のリンクで照らすのは貼り込み係（fill.js）で、合わなければそこで止める
+      return { ok: true, siteId: site.id, workId: null, workIdChecked: false, workIdOnPage: true, pageKind };
+    }
+
+    if (envelope.workId !== undefined && !使えない番号 && 照合できる) {
       const actualWorkId = extractWorkId(parsed.pathname, site);
       if (actualWorkId === null) {
         // 取り出せるはずのサイトで読めない＝ページの形が変わった。防げないなら貼り込まない。
@@ -127,7 +154,7 @@
     };
   }
 
-  const api = { hostMatches, siteForHost, isPostPage, isEditPage, extractWorkId, checkTarget };
+  const api = { hostMatches, siteForHost, isPostPage, isEditPage, isSchedulePage, workIdIsOnPage, extractWorkId, checkTarget };
 
   if (typeof module !== "undefined" && typeof module.exports !== "undefined") {
     module.exports = api;

@@ -35,7 +35,24 @@
  *                      見つからないときは探さない
  * - limits           : 字数の上限（任意）。{ title: 最大の字数, body: 最大の字数 }。超えた原稿は**入れずに止めて知らせる**
  *                      （作者の答え 2026-11-18。guard.js の overLimits）。持たないサイトは止めない（いまはカクヨム・
- *                      アルファポリスとも持たない）。ネオページを足すときに題60・本文99999（10万字未満）を書く見込み
+ *                      アルファポリスとも持たない。1.5.0 で なろうが持った）。ネオページを足すときに題60・本文99999（10万字未満）を書く見込み
+ * - schedule         : 公開日時を入れる画面（任意。1.5.0）。話の画面とは別の画面で、2回目に押したときに日時だけを入れる
+ *   - pagePatterns   : その画面のパス
+ *   - injectOnPress  : その画面が manifest の入る範囲に無く、押したときだけ係を入れるなら true
+ *   - chosen         : 作者が選ぶ丸（「時間を指定」「する」）。**選ばれているかを見るだけで、選ばない**
+ *   - opensInPage    : 欄が、作者が画面のボタンを押してから出るなら true（欄が無くても、形が変わったとはみなさない）
+ *   - parts          : 日時の欄。selector と、入れる形（format は common/publishAt.js の formatsOf の名、number は選択肢の数）。
+ *                      maxFromField は欄の max も上限に使う印。readOnlyOk は、手では打てない（読み取り専用の）欄だが値を入れてよい印
+ *   - rowPerEpisode  : 下書きの話ごとに欄が並ぶなら、欄の name の形。題がちょうど1つ合った行にだけ入れる
+ *   - startsAtNextHour : 初めから、1時間より先で最初のちょうどの時刻が入っているなら true（その値のままなら、置き換えを訊かない）
+ *   - insertAt       : 割り込みの番号の欄（なろう）
+ *   - stepMinutes・maxDays : 時刻の刻み（分）と、何日先まで選べるか（分からなければ書かない）
+ * - workIdOnPage     : アドレスに作品の番号が無い画面で、番号を照らすリンク（1.5.0。なろうの下書き）。
+ *                      pagePatterns の画面で、字が linkText のリンクの行き先から linkPattern で取り出す
+ * - ignoreWorkId     : 照合に使えない形の作品の番号（1.5.0。なろうの Nコード。アドレスにあるのは数字の小説番号）
+ * - exactHost        : true なら、下位のドメインを同じサイトとみなさない（1.5.0。なろうの読者のページには何もしない）
+ * - scopeRequired    : true なら、投稿フォームの起点が見つからないときは欄を探さない（1.5.0）
+ * - publishedPagePatterns : 編集画面のうち、公開済みの話の画面と分かるもの（1.5.0。日時に触らない）
  * - supported        : false なら、封筒が来ても貼り込まない（枠だけ置いてある）
  */
 (function (global) {
@@ -44,6 +61,18 @@
       id: "kakuyomu",
       label: "カクヨム",
       supported: true,
+      // 2026-12-27 作者の Chrome で見た。［公開に進む］の先の画面。刻みは1分、1年先まで（欄の max でも見る）
+      schedule: {
+        pagePatterns: [/^\/my\/works\/\d+\/episodes\/\d+\/publish\/?$/],
+        chosen: 'input[name="scheduleMethod"][value="pickDateTime"]',
+        parts: [
+          { selector: 'input[type="date"][name="scheduleDate"]', format: "isoDate", maxFromField: true },
+          { selector: 'input[type="text"][name="scheduleTime"]', format: "time" },
+        ],
+        startsAtNextHour: true,
+        stepMinutes: 1,
+        maxDays: 365,
+      },
       // 規約に自動化・収集の明示条文が無く、貼り込みは負荷も妨害も生まない（設計書6.79.1）。
       hosts: ["kakuyomu.jp"],
       postPagePatterns: [
@@ -94,6 +123,14 @@
       id: "alphapolis",
       label: "アルファポリス",
       supported: true,
+      // 2026-12-27 作者の Chrome で見た。作品の「予約公開の設定」。何日先まで選べるかは見ていない
+      schedule: {
+        pagePatterns: [/^\/mypage\/content\/schedule\/\d+\/?$/],
+        parts: [{ selector: "input.datepicker", format: "dateTime" }],
+        rowPerEpisode: /^data\[\d+\]\[scheduled\]$/,
+        injectOnPress: true,
+        stepMinutes: 10,
+      },
       // 禁止事項に自動化・収集の条文が無い（設計書6.79.1）。
       hosts: ["www.alphapolis.co.jp", "alphapolis.co.jp"],
       postPagePatterns: [
@@ -119,7 +156,7 @@
         2つに分かれるが、投稿画面と管理画面は作品IDだけ）。0.14.1 までは形が分からず、間違って一致すると
         取り違え防止が「確かめた」顔で通ってしまうので空にしていた。投稿画面の形が分かったので、照合を戻す。
       */
-      workIdPatterns: [/^\/mypage\/novel\/save_episode\/(\d+)(?:\/|$)/],
+      workIdPatterns: [/^\/mypage\/novel\/save_episode\/(\d+)(?:\/|$)/, /^\/mypage\/content\/schedule\/(\d+)\/?$/],
       /*
         起点は投稿のフォーム `form#ContentBlockEpisodeNovelMypageSaveEpisodeForm`（action は save_episode）。
         同じフォームの中に、本文をファイルから読む欄 `input[type=file][name="text"]`（id TextSelect）・
@@ -222,17 +259,63 @@
     {
       id: "narou",
       label: "小説家になろう",
-      // 枠だけ置く。第14条23号が「APIを利用する以外の方法で、自動化された手段でのアクセス・データ収集」を
-      // 禁じており、**送信の自動化は明確に一線を越える**。貼り込み（欄を埋めるだけ）は当たらないと読み、
-      // **作ってよい**（作者の決定 2026-11-17「読み方を揃える」——ネオページと同じ読み。設計書3章）。
-      // 作る時期は別に決めるので、それまでは supported: false のまま。読み取りはしない（作者の裁定 2026-09-05）。
-      supported: false,
-      hosts: ["syosetu.com", "ncode.syosetu.com"],
-      postPagePatterns: [],
-      editPagePatterns: [],
-      workIdPatterns: [],
-      formScopes: [],
-      fields: {},
+      /*
+        1.5.0（作者の決定 2026-12-27）。第14条23号が「APIを利用する以外の方法で、自動化された手段でのアクセス・データ収集」を
+        禁じており、**送信の自動化は明確に一線を越える**。貼り込み（欄を埋めるだけ）は当たらないと読むが、グレー（設計書3章）。
+        読み取りはしない（作者の裁定 2026-09-05）。読者のページ（ncode など下位のドメイン）では何もしない。
+        **2026-12-27 作者の Chrome で読んだ形**。どのページにもありそうな形の見当は持たない
+      */
+      supported: true,
+      hosts: ["syosetu.com"],
+      exactHost: true,
+      // note と同じ、押したときだけ入る形。manifest の入る範囲へは足さない
+      injectOnPress: true,
+      postPagePatterns: [/^\/draftepisode\/input\/ncode\/\d+\/?$/],
+      postPageLabel: "話の作成画面",
+      editPagePatterns: [
+        /^\/draftepisode\/updateinput\/draftepisodeid\/\d+\/?$/,
+        // 話の番号を渡す画面でもある（common/posted.js）。どちらをするかは background.js が見分ける
+        /^\/usernoveldatamanage\/updateinput\/ncode\/\d+\/noveldataid\/\d+\/?$/,
+      ],
+      publishedPagePatterns: [/^\/usernoveldatamanage\/updateinput\/ncode\/\d+\/noveldataid\/\d+\/?$/],
+      editPageLabel: "話の編集画面",
+      // アドレスにあるのは Nコードでなく、数字の小説番号
+      workIdPatterns: [
+        /^\/draftepisode\/input\/ncode\/(\d+)\/?$/,
+        /^\/usernoveldatamanage\/updateinput\/ncode\/(\d+)\/noveldataid\/\d+\/?$/,
+      ],
+      ignoreWorkId: /^n\d+[a-z]+$/i,
+      workIdOnPage: {
+        pagePatterns: [/^\/draftepisode\/(?:updateinput|view)\/draftepisodeid\/\d+\/?$/],
+        linkText: "作品詳細",
+        linkPattern: /\/ncode\/(\d+)(?:\/|$)/,
+      },
+      // 新しい話と、直し（下書き・公開済み）。綴りはサイトのまま
+      formScopes: ["form#usernoveldatainputForm", "form#usernoveldatamangeForm"],
+      scopeRequired: true,
+      // 題は画面、本文は公式ヘルプ32（2026-12-27）
+      limits: { title: 100, body: 70000 },
+      fields: {
+        title: { label: "タイトル欄", required: false, selectors: { strict: ['input[name="subtitle"]'], generic: [] } },
+        preface: { label: "前書き欄", required: false, selectors: { strict: ['textarea[name="preface"]'], generic: [] } },
+        body: { label: "本文欄", required: true, selectors: { strict: ['textarea#novel[name="novel"]'], generic: [] } },
+        postscript: { label: "後書き欄", required: false, selectors: { strict: ['textarea[name="postscript"]'], generic: [] } },
+      },
+      // ［投稿］を押すと出る窓。130日先はカレンダーの上限
+      schedule: {
+        pagePatterns: [/^\/draftepisode\/view\/draftepisodeid\/\d+\/?$/],
+        chosen: 'input[name="reserve"][value="on"]',
+        opensInPage: true,
+        parts: [
+          { selector: 'input[name="reserve_date"]', format: "slashDate", readOnlyOk: true },
+          { selector: 'select[name="reserve_hour"]', number: "hour" },
+          { selector: 'select[name="reserve_minutes"]', number: "minute" },
+        ],
+        insertAt: 'input[type="number"][name="interrupt_no"]',
+        injectOnPress: true,
+        stepMinutes: 10,
+        maxDays: 130,
+      },
     },
   ];
 

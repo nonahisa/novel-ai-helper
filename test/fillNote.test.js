@@ -307,6 +307,7 @@ async function 貼り込む(画面, 封筒, { 確認の答え = true, 確認の�
     "common/messages.js",
     "common/guard.js",
     "common/match.js",
+    "common/publishAt.js",
     "common/richText.js",
     "content/sites.js",
     "content/fill.js",
@@ -329,6 +330,16 @@ describe("note の記事の編集画面へ貼り込む（content/fill.js。1.2.0
     expect(画面.本文.貼った).toEqual([{ html: "<p>　霧が出ていた。</p><p>　鐘が鳴った。</p>", files: 0 }]);
     // 字をまるごと置き換えない（ProseMirror がつぶれるため）
     expect(画面.本文.配った).toEqual(["paste"]);
+  });
+
+  it("公開日時が付いていれば、本文は入れ、公開日時は入れていないと言う（1.5.0。note の日時の欄には対応していない）", async () => {
+    const 画面 = 編集画面();
+    const 結果 = await 貼り込む(画面, 封筒({ publishAt: "2026-12-28T18:00+09:00" }));
+    expect(結果.ok).toBe(true);
+    expect(画面.本文.貼った).toHaveLength(1);
+    expect(結果.message).toContain("公開日時は入れていません（note の公開日時には対応していません）");
+    expect(結果.message).toContain("すぐ公開されます");
+    expect((await 貼り込む(編集画面(), 封筒())).message).not.toContain("公開日時");
   });
 
   it("封筒に html があれば、決めたタグだけで組み直して渡す", async () => {

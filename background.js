@@ -49,6 +49,7 @@
  */
 importScripts(
   "common/messages.js",
+  "common/publishAt.js",
   "common/envelope.js",
   "common/match.js",
   "content/sites.js",
@@ -793,7 +794,7 @@ function 確認の窓を待っているか(tabId) {
 
 /**
  * 押したタブへ入れる係の並び（拡張に同梱したファイルだけ）。並びはここ1か所に置く（test/redLine.test.js が中身を見る）。
- * - 貼り込み：note の記事の編集画面へ原稿を入れる係（1.2.0）
+ * - 貼り込み：note の記事の編集画面（1.2.0）と、なろうの話の画面（1.5.0）へ原稿を入れる係
  * - noteのバックアップ：note の4つの画面から、作者が押したときに1回だけ読む係（1.4.0）
  */
 const 押したときに入れる係 = {
@@ -801,6 +802,7 @@ const 押したときに入れる係 = {
     "common/messages.js",
     "common/guard.js",
     "common/match.js",
+    "common/publishAt.js",
     "common/richText.js",
     "content/sites.js",
     "content/fill.js",
@@ -831,40 +833,53 @@ async function 押したタブへ係を入れる(tabId, 種類) {
   }
 }
 
-async function 貼り込む(tab, url, 読んだもの) {
+/**
+ * @param {object} [読んだもの] すでに読んだクリップボード
+ * @param {boolean} [貼ったことがある] 前に貼った原稿か（1.5.0）。ページは、画面の本文が同じか、作者が貼り直しを断ったら、
+ *   貼らずに「番号を渡して」（handNumber）と結果で返す
+ * @returns {Promise<boolean>} ページが受けたか
+ */
+async function 貼り込む(tab, url, 読んだもの, 貼ったことがある) {
   // 0.20.0：話の編集画面では、貼るかを決めるときに一度読んでいる（同じ押下で2回読まない）
   const 読めた = 読んだもの || (await クリップボードに頼む({ type: "read" }));
   if (!読めた.ok) {
     知らせる("fill", false, Messages.clipboardReadFailed(読めた.detail), "clipboard-read");
-    return;
+    return false;
   }
 
   const parsed = Envelope.parseEnvelope(読めた.text);
   if (!parsed.ok) {
     知らせる("fill", false, Messages.messageForEnvelope(parsed), 封筒の札(parsed));
-    return;
+    return false;
   }
   const envelope = parsed.envelope;
 
   const target = Match.checkTarget(envelope, url, Sites.SITES);
   if (!target.ok) {
     知らせる("fill", false, Messages.messageForMatch(target), 照合の札(target));
-    return;
+    return false;
   }
 
-  // 1.2.0：manifest で入らないサイト（note）は、押したこのタブにだけ係を入れてから頼む（activeTab＋scripting。
+  // 1.2.0：manifest で入らないサイト（note。1.5.0 から なろうも）は、押したこのタブにだけ係を入れてから頼む（activeTab＋scripting。
   // 作者の答え 2026-12-06「押したときだけ入る形」）。入れられなければ頼まない
   const サイト = Sites.siteById(envelope.site);
-  if (サイト && サイト.injectOnPress === true) {
+  // 1.5.0：公開日時の画面は、サイトの中でもその画面だけが manifest の外のことがある（アルファポリス）
+  const 日時の画面 = target.pageKind === "schedule";
+  if (サイト && (サイト.injectOnPress === true || (日時の画面 && サイト.schedule.injectOnPress === true))) {
     const 入れた = await 押したタブへ係を入れる(tab.id, "貼り込み");
     if (!入れた) {
-      知らせる("fill", false, Messages.PAGE.notReady, "page-not-ready");
-      return;
+      if (!貼ったことがある) {
+        知らせる("fill", false, Messages.PAGE.notReady, "page-not-ready");
+      }
+      return false;
     }
   }
 
   // 0.20.0：貼り込めたら控える封筒（本文は持たない）。結果が届いたときに、作品ごとの最後の1件へ移す
-  await 貼る前の控えを置く(tab.id, envelope, url);
+  // 公開日時の画面では本文を貼らないので控えない（控えると、次に話の編集画面で押したときに貼らずに番号を渡してしまう）
+  if (!日時の画面) {
+    await 貼る前の控えを置く(tab.id, envelope, url);
+  }
 
   // 結果は、ページ側が終わったあとに "fill-result" で届く（下の受け口）。
   // ここで待たないのは、確認のダイアログのあいだに裏方が止められても、結果を取りこぼさないため
@@ -876,16 +891,21 @@ async function 貼り込む(tab, url, 読んだもの) {
     pressId,
     workIdChecked: target.workIdChecked === true,
     // 0.20.0：話の編集画面なら、ページ側が置き換えの確認を毎回出す
-    pageKind: target.pageKind === "edit" ? "edit" : "post",
+    // 1.5.0：公開日時の画面（schedule）なら、日時だけを入れる
+    pageKind: target.pageKind,
+    ...(貼ったことがある ? { pastedBefore: true } : {}),
   });
   if (!受けた || 受けた.accepted !== true) {
-    知らせる("fill", false, Messages.PAGE.notReady, "page-not-ready");
-    return;
+    if (!貼ったことがある) {
+      知らせる("fill", false, Messages.PAGE.notReady, "page-not-ready");
+    }
+    return false;
   }
   確認待ちのタブ.set(tab.id, Date.now());
   if (いまの押し) {
     いまの押し.待ち = pressId;
   }
+  return true;
 }
 
 /** ページから届いた札の候補。表に無ければ「そのほか」 */
@@ -950,10 +970,12 @@ function 貼った控えを捨てる(url) {
   return 順に(async () => {
     const 庫 = 一時の保管庫();
     const 画面 = Posted.matchPostedPage(url);
-    if (!庫 || !画面.ok || !画面.workId) return;
+    if (!庫 || !画面.ok || !(画面.workId || 画面.novelNo)) return;
     try {
       const 控え = Object.assign({}, (await 庫.get(貼った控えの鍵))[貼った控えの鍵] || {});
-      delete 控え[Posted.pasteKey(画面.site, 画面.workId)];
+      for (const 鍵 of Posted.pasteKeysForPage(画面)) {
+        delete 控え[鍵];
+      }
       await 庫.set({ [貼った控えの鍵]: 控え });
     } catch (_e) {
       // 消せなくても、知らせは出ている
@@ -971,7 +993,8 @@ async function 貼る前の控えを書く(tabId, envelope, url) {
   try {
     // 話の編集画面に貼るときは、その話の番号も控える（どの話に貼ったかを、あとで見分けるため）
     const 画面 = Posted.matchPostedPage(url);
-    const 控え = Posted.rememberPaste({}, envelope, new Date(), 画面.ok ? 画面.episodeId : undefined);
+    const 番号 = Match.extractWorkId(new URL(url).pathname, Sites.siteById(envelope.site));
+    const 控え = Posted.rememberPaste({}, envelope, new Date(), 画面.ok ? 画面.episodeId : undefined, 番号);
     const たち = Object.assign({}, await 貼る前の控えたち(庫), { [String(tabId)]: 控え });
     await 庫.set({ [貼る前の鍵]: { byTab: たち } });
   } catch (_e) {
@@ -1019,11 +1042,13 @@ async function 貼った控えを読む() {
 /**
  * 話の編集画面で押したとき（0.20.0）、貼り込むか、話の番号を渡すか、止めるか。
  * - まだ貼っていない原稿がクリップボードにあって、この画面に貼れるなら貼り込む
- * - すでに貼った原稿（投稿したあとも残っている）なら、番号を渡す
+ * - すでに貼った原稿（投稿したあとも残っている）なら、ページに画面の本文と比べてもらう。同じなら番号を渡し、違えば貼り直すかを
+ *   確かめる（again。1.5.0。作者の答え 2026-12-27「本文が違えば貼り直す」。貼ったあと保存せずに閉じると貼り直せなかった）
  * - この話の番号を渡した封筒が残っていれば、もう一度渡す（VS Code が前に出なかったとき。中身はこちらが置いたもの）
+ * - なろうで、原稿でない文（1.5.0）：番号を渡す。手で貼って投稿したあとに押す、0.20.0 からの使い方を変えない
  * - それ以外（原稿でない文・別のサイトや作品の原稿・ほかの話の番号）は、**クリップボードを上書きせずに止める**
  *   （作者の答え 2026-11-28「原稿でない文のときは上書きせず『原稿がありません』と知らせる」。0.20.0 の仮の決め方を改めた）
- * @returns {Promise<{paste:true, 読めた:object}|{paste:false}|{stop:string}>}
+ * @returns {Promise<{paste:true, 読めた:object, again:boolean}|{paste:false}|{stop:string}>}
  */
 async function 編集画面で貼るか(url, 投稿後) {
   const 読めた = await クリップボードに頼む({ type: "read" });
@@ -1031,6 +1056,7 @@ async function 編集画面で貼るか(url, 投稿後) {
   const parsed = Envelope.parseEnvelope(読めた.text);
   if (!parsed.ok) {
     if (この話の番号の封筒か(読めた.text, 投稿後)) return { paste: false };
+    if (投稿後.site === "narou" && ["empty", "not-json", "not-object", "not-envelope"].includes(parsed.reason)) return { paste: false };
     // 本文が長すぎる・版が合わない・作品の番号が数、のように原稿らしいものは、その理由を言う
     const 原稿らしい = parsed.reason === "bad-version" || parsed.reason === "unknown-site" ||
       (typeof parsed.detail === "string" && (parsed.detail.startsWith("too-long") || parsed.detail === "number"));
@@ -1043,8 +1069,7 @@ async function 編集画面で貼るか(url, 投稿後) {
     // 別のサイト・別の作品の原稿でこの話の編集画面を開いている。番号を渡さず、取り違えを言う（新規作成の画面と同じ扱い）
     return { stop: Messages.messageForMatch(target), 理由: 照合の札(target) };
   }
-  const 前 = Posted.lastPasteFor(await 貼った控えを読む(), 投稿後.site, 投稿後.workId);
-  return Posted.isSameAsLastPaste(parsed.envelope, 前) ? { paste: false } : { paste: true, 読めた };
+  return { paste: true, 読めた, again: Posted.wasPastedToPage(await 貼った控えを読む(), parsed.envelope, 投稿後) };
 }
 
 /** クリップボードの字が、この話の番号を渡したときの封筒（novelai-posted）か。ほかの話の番号なら上書きしない */
@@ -1504,6 +1529,7 @@ async function noteを読んで渡す(tab, 画面, 渡す) {
     Messages.messageForNoteBackupCopied(封.envelope, {
       partial: 画面.kind === "magazine" && 読んだ.partial === true,
       unknownTotal: 画面.kind === "magazine" && 読んだ.unknownTotal === true,
+      screenTotal: 画面.kind === "list" ? 読んだ.screenTotal : undefined,
       dropped: 読んだ.dropped,
       registered: 登録.name,
       registerFailed: 登録.failed === true,
@@ -1673,8 +1699,10 @@ async function 実行する(tab, 予備のURL) {
       }
       if (決め.paste) {
         した = "fill";
-        await 貼り込む(tab, url, 決め.読めた);
-        return;
+        // 前に貼った原稿で、ページに頼めなかったときは、下で番号を渡す
+        if ((await 貼り込む(tab, url, 決め.読めた, 決め.again)) || !決め.again) {
+          return;
+        }
       }
       kind = "posted";
       した = "posted";
@@ -2571,12 +2599,26 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
     // （残すと、話の編集画面でもう一度押したときに、貼り直さず話の番号を渡してしまう）
     お知らせを出す("fill", false, String(request.result.message || ""));
     押した記録の結果を直す(request.pressId, false, 札だけ(request.result.reason));
-    貼った控えを捨てる(sender.url || (sender.tab && sender.tab.url));
+    if (request.result.schedule !== true) {
+      貼った控えを捨てる(sender.url || (sender.tab && sender.tab.url));
+    }
     return false;
   }
   if (request.type === "fill-result" && request.result) {
     if (sender.tab && typeof sender.tab.id === "number") {
       確認待ちのタブ.delete(sender.tab.id);
+    }
+    if (request.result.handNumber === true) {
+      // 1.5.0：前に貼った原稿で、画面の本文が同じだった・作者が貼り直しを断った。貼らずに話の番号を渡す
+      押した記録の結果を直す(request.pressId, false, 札だけ(request.result.reason));
+      貼る前の控えを捨てる(sender.tab.id);
+      const 投稿後 = Posted.matchPostedPage(sender.url || sender.tab.url);
+      if (投稿後.ok) {
+        渡すか()
+          .then((渡す) => 話の番号を渡す(sender.tab, 投稿後, 渡す))
+          .catch((e) => お知らせを出す("posted", false, Messages.unexpected(e && e.message)));
+      }
+      return false;
     }
     // 作品IDを突き合わせられなかったときは、結果の前に但し書きを付ける
     // （「照合したうえで貼り込んだ」と受け取られると、取り違えに気づけない）
@@ -2584,7 +2626,7 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
     お知らせを出す("fill", request.result.ok === true, 但し書き + (request.result.message || ""));
     // 1.1.0：押しの記録の「結果待ち」を直す。札はページが返した表のものだけ（ほかは「そのほか」）
     押した記録の結果を直す(request.pressId, request.result.ok === true, 札だけ(request.result.reason));
-    if (request.result.ok === true) {
+    if (request.result.ok === true && request.result.schedule !== true) {
       貼った控えへ移す(sender.tab && sender.tab.id);
     } else {
       // 断られた・入れられなかった貼り込みの控えは残さない（PRIVACY の「作品ごとに最後の1件」を保つ）

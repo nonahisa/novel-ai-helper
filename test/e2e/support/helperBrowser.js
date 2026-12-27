@@ -54,6 +54,12 @@ export const PAGES = {
   novelportal: "https://creative-story.net/bungakusyou/",
   // 0.20.0：なろうの作品の管理画面（拡張はページに入らない。押したときの URL の小説番号だけを渡す）
   narouManage: "https://syosetu.com/usernovelmanage/top/ncode/1234567/",
+  // 1.5.0：公開日時の画面と、なろうの話の画面（欄の形だけの見本。test/e2e/publishAt.test.js）
+  kakuyomuPublish: `https://kakuyomu.jp/my/works/${WORK_ID}/episodes/1177354054800000099/publish`,
+  alphapolisSchedule: "https://www.alphapolis.co.jp/mypage/content/schedule/600000001",
+  narouNew: "https://syosetu.com/draftepisode/input/ncode/1234567/",
+  narouEdit: "https://syosetu.com/usernoveldatamanage/updateinput/ncode/1234567/noveldataid/8765432/",
+  narouDraftView: "https://syosetu.com/draftepisode/view/draftepisodeid/7654321/",
   // 1.2.0：note の記事の編集画面（拡張は入る範囲に持たず、押したときだけ係を入れる。test/e2e/note.test.js）
   noteEdit: "https://editor.note.com/notes/n0a1b2c3d4e5f/edit/",
   // 1.4.0：note のバックアップの4つの画面（押したときだけ係を入れて、その1画面を読む。test/e2e/noteBackup.test.js）。
@@ -74,6 +80,11 @@ const 見本の表 = new Map([
   [PAGES.narouRanking, "narou-ranking.html"],
   [PAGES.novelportal, "novelportal-bungakusyou.html"],
   [PAGES.narouManage, "narou-manage.html"],
+  [PAGES.kakuyomuPublish, "kakuyomu-publish.html"],
+  [PAGES.alphapolisSchedule, "alphapolis-schedule.html"],
+  [PAGES.narouNew, "narou-episode.html"],
+  [PAGES.narouEdit, "narou-episode.html"],
+  [PAGES.narouDraftView, "narou-draft-view.html"],
   [PAGES.noteEdit, "note-new.html"],
   [PAGES.noteNotes, "note-notes.html"],
   [PAGES.noteMagazines, "note-magazines.html"],

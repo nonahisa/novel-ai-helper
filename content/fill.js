@@ -12,7 +12,8 @@
  *    （6.79.2-2）。埋めるところで止め、投稿ボタンは作者が押す。
  * 3. **HTTPを1本も発しない**（6.79.2-1）。fetch / XMLHttpRequest / WebSocket は使わない。
  * 4. **ページから集めない**（6.79.2-3）。見るのは「埋める欄が在るか」「その欄が空か」だけで、
- *    中身を外（拡張の裏方・クリップボード・どこか）へ持ち出さない。
+ *    中身を外（拡張の裏方・クリップボード・どこか）へ持ち出さない。1.5.0 の公開日時の画面では、日時の欄の値・
+ *    丸が選ばれているか・画面の題・「作品詳細」のリンクの番号も見るが、これも比べるだけ。
  *    **例外は1つだけ**（0.20.0。作者の答え 2026-11-05「題も添える」）：話の編集画面の題の欄の字を、
  *    裏方に頼まれたときに返す（readEpisodeTitle。投稿したあとの話の番号の封筒に添える。本文は返さない）。
  * 7. **ページへ要素を差し込まない**（0.8.0）。結果は Chrome の知らせ（通知）で出す。
@@ -706,9 +707,325 @@
   }
 
   /**
+   * アドレスに作品の番号が無い画面（なろうの下書き。1.5.0）で、ページの「作品詳細」のリンクの番号と照らす。
+   * 行き先の数字を比べるだけで、外へは出さない（違うときの知らせにだけ、画面の番号を書く）
+   * @returns {null|object} 合っていれば null、止めるときは結果
+   */
+  function 作品の番号を照らす(site, workId) {
+    const { linkText, linkPattern } = site.workIdOnPage;
+    const 番号たち = new Set();
+    for (const a of Array.from(document.querySelectorAll("a"))) {
+      const m = String(a.textContent || "").trim() === linkText ? linkPattern.exec(String(a.getAttribute("href") || "")) : null;
+      if (m) {
+        番号たち.add(m[1]);
+      }
+    }
+    if (番号たち.size === 1 && 番号たち.has(workId)) {
+      return null;
+    }
+    const 結果 =
+      番号たち.size === 1
+        ? { ok: false, reason: "work-mismatch", expectedWorkId: workId, actualWorkId: [...番号たち][0] }
+        : { ok: false, reason: "work-id-not-found" };
+    return { ok: false, reason: `match-${結果.reason}`, message: Messages.messageForMatch(結果) };
+  }
+
+  /** 1回目（話の画面）の知らせに添える、公開日時と割り込みの番号のこと（1.5.0）。欄には触らない */
+  function この画面では入れない物の文(site, envelope, pageKind) {
+    if (envelope.publishAt === undefined && envelope.insertAt === undefined) {
+      return "";
+    }
+    const PublishAt = globalThis.NPHPublishAt;
+    const いま = new Date();
+    const 日時 = envelope.publishAt === undefined ? null : PublishAt.parsePublishAt(envelope.publishAt);
+    const パス = String((globalThis.location && globalThis.location.pathname) || "");
+    return Messages.laterFieldsNote({
+      siteId: site.id,
+      siteName: site.label,
+      hasSchedule: Boolean(site.schedule),
+      published: (site.publishedPagePatterns || []).some((re) => re.test(パス)),
+      edit: pageKind === "edit",
+      publishAt: 日時 ? 日時の様子(日時, いま, site.schedule) : undefined,
+      insertAt: envelope.insertAt,
+    });
+  }
+
+  /** 公開日時の、画面に出す字と、入れてよいか */
+  function 日時の様子(日時, いま, 決まり) {
+    const PublishAt = globalThis.NPHPublishAt;
+    const check = PublishAt.checkPublishAt(日時, いま, 決まり);
+    if (check.lastDate) {
+      check.lastLabel = PublishAt.dateLabel(check.lastDate);
+    }
+    return { label: PublishAt.labelOf(日時, いま), time: PublishAt.formatsOf(日時).time, check };
+  }
+
+  /* ---- 公開日時の画面（2回目。1.5.0）。題と本文の欄は探しもしない。丸の選択は、選ばれているかを見るだけ ---- */
+
+  /** 見えていて、書いてよい欄だけを返す。手で打てない欄は、表で名指しした物（readOnlyOk）だけを許す */
+  function 使える欄たち(selector, readOnlyOk) {
+    return Array.from(document.querySelectorAll(selector)).filter((el) => {
+      const 様子 = describeElement(el);
+      return isVisible(el) && Guard.isSafeTarget(readOnlyOk === true ? { ...様子, readOnly: false } : 様子);
+    });
+  }
+
+  const 題をならす = (v) => String(v || "").replace(/\s+/g, " ").trim();
+
+  /**
+   * その囲みの中に、題とちょうど同じ字の、見えている要素があるか。比べるだけで外へは出さない。
+   * なろうの下書きの画面は、「下書き」の印と同じ囲みに題が裸の字で置かれている（2026-12-27 に見た）ので、
+   * 囲みの字の全部だけでなく、囲みに直に置かれた字の1つずつとも比べる
+   */
+  function 題が出ているか(囲み, 題) {
+    const 目当て = 題をならす(題);
+    const 字でない = ["SCRIPT", "STYLE", "TEXTAREA", "OPTION", "SELECT"];
+    return (
+      目当て !== "" &&
+      Array.from(囲み.querySelectorAll("*")).some(
+        (el) =>
+          !字でない.includes(el.tagName) &&
+          (題をならす(el.textContent) === 目当て ||
+            Array.from(el.childNodes).some((n) => n.nodeType === 3 && 題をならす(n.data) === 目当て)) &&
+          isVisible(el)
+      )
+    );
+  }
+
+  /** 下書きの話ごとに欄が並ぶ画面で、その欄だけを含むいちばん大きい囲み（＝その話の行） */
+  function 話の行(欄, 欄たち) {
+    let 行 = 欄.parentElement;
+    while (行 && 行.tagName !== "FORM") {
+      const 上 = 行.parentElement;
+      if (!上 || ["MAIN", "BODY", "HTML"].includes(上.tagName) || 欄たち.some((e) => e !== 欄 && 含む(上, e))) {
+        break;
+      }
+      行 = 上;
+    }
+    return 行;
+  }
+
+  function 含む(囲み, el) {
+    for (let e = el; e; e = e.parentElement) {
+      if (e === 囲み) return true;
+    }
+    return false;
+  }
+
+  /**
+   * 日時の欄を探す。
+   * @returns {{els:Element[]}|{stop:string, count?:number}} stop は not-chosen・no-field・no-episode
+   */
+  function 日時の欄を探す(決まり, 題) {
+    if (決まり.rowPerEpisode) {
+      const 名が合う = (el) => 決まり.rowPerEpisode.test(String(el.getAttribute("name") || ""));
+      const 全部 = Array.from(document.querySelectorAll(決まり.parts[0].selector)).filter(名が合う);
+      const 使える = 使える欄たち(決まり.parts[0].selector).filter(名が合う);
+      if (使える.length === 0) {
+        return { stop: "no-field" };
+      }
+      const 合う行 = 使える.filter((el) => {
+        const 行 = 話の行(el, 全部);
+        return 行 !== null && 題が出ているか(行, 題);
+      });
+      return 合う行.length === 1 ? { els: 合う行 } : { stop: "no-episode", count: 合う行.length };
+    }
+    const 丸 = document.querySelector(決まり.chosen);
+    const 見つけた = 決まり.parts.map((p) => 使える欄たち(p.selector, p.readOnlyOk));
+    if (丸 && 丸.checked !== true) {
+      return { stop: "not-chosen" };
+    }
+    if (丸 && 見つけた.every((els) => els.length === 1)) {
+      return { els: 見つけた.map((els) => els[0]) };
+    }
+    const 出ていない = 見つけた.every((els) => els.length === 0);
+    return { stop: 決まり.opensInPage === true && 出ていない ? "not-chosen" : "no-field" };
+  }
+
+  /** 欄ごとに入れる値を決める。選択肢に無ければ null（1つも触らない） */
+  function 入れる値たち(決まり, els, 日時) {
+    const 形 = globalThis.NPHPublishAt.formatsOf(日時);
+    const 値 = 決まり.parts.map((p, i) => {
+      if (p.format) {
+        return { el: els[i], value: 形[p.format] };
+      }
+      // 選択肢の字は「8」のことも「08」のこともあるので、数で比べる。空の選択肢は 0 とみなさない
+      const 当たり = Array.from(els[i].options || [])
+        .map((o, index) => ({ value: String(o.value).trim(), index }))
+        .filter((o) => /^\d+$/.test(o.value) && Number(o.value) === 日時[p.number]);
+      return 当たり.length === 1 ? { el: els[i], index: 当たり[0].index } : null;
+    });
+    return 値.includes(null) ? null : 値;
+  }
+
+  const いまの値 = (x) => (x.index !== undefined ? x.el.selectedIndex : currentText(x.el));
+  const 入れたい値 = (x) => (x.index !== undefined ? x.index : x.value);
+  function 値を置く(x, v) {
+    if (x.index === undefined) {
+      setFieldValue(x.el, v);
+    } else if (v >= 0) {
+      setSelectIndex(x.el, v);
+    } else {
+      x.el.selectedIndex = -1;
+    }
+  }
+
+  /** 組の欄へ全部入れる。1つでも残らなければ、全部を入れる前の値へ戻して false */
+  function 組で入れる(組) {
+    for (const x of 組) {
+      x.前 = いまの値(x);
+    }
+    for (const x of 組) {
+      値を置く(x, 入れたい値(x));
+    }
+    if (組.every((x) => x.el.isConnected !== false && いまの値(x) === 入れたい値(x))) {
+      return true;
+    }
+    for (const x of 組) {
+      値を置く(x, x.前);
+    }
+    return false;
+  }
+
+  /** 1秒後に、入れる前の値か空へ戻っているか（ほかの違いは、作者が直したのかもしれないので言わない） */
+  function 組が戻ったか(組) {
+    return 組.some((x) => {
+      const いま = いまの値(x);
+      return 入れたい値(x) !== x.前 && (いま === x.前 || いま === "" || いま === -1);
+    });
+  }
+
+  /**
+   * 公開日時の画面で押したとき。日時（なろうは割り込みの番号も）だけを入れる。予約の確定は作者が押す
+   */
+  function fillSchedule(site, envelope, 照らした) {
+    const PublishAt = globalThis.NPHPublishAt;
+    const S = Messages.SCHEDULE;
+    const 決まり = site.schedule;
+    const 結果 = (ok, reason, message, 足す) => ({
+      ok,
+      ...(ok ? {} : { reason }),
+      message,
+      schedule: true,
+      workIdChecked: 照らした || undefined,
+      ...足す,
+    });
+    const 日時 = envelope.publishAt === undefined ? null : PublishAt.parsePublishAt(envelope.publishAt);
+    const 番号 = 決まり.insertAt ? envelope.insertAt : undefined;
+    if (!日時 && 番号 === undefined) {
+      return 結果(false, "schedule-nothing", S.nothing);
+    }
+
+    // 1. 欄を探し、いまの値を見る（まだ何も触らない）
+    const 欄 = 日時 ? 日時の欄を探す(決まり, envelope.title) : null;
+    const els = 欄 && 欄.els;
+    // 日付・時・分が別の欄（なろう）と、日付と時刻が別か1つの欄（ほか）
+    const 欄の字 = (els || []).map((el) => currentText(el).trim());
+    const いまの日時 = PublishAt.fromFields(欄の字.length === 3 ? 欄の字[0] : 欄の字.join(" "), 欄の字[1], 欄の字[2]);
+    const いまの日時の字 = 欄の字[0] || "";
+    const 日時が出ている = いまの日時の字 !== "";
+    const 決まりと欄 = { ...決まり };
+    決まり.parts.forEach((p, i) => {
+      if (els && p.maxFromField) {
+        決まりと欄.maxDate = els[i].getAttribute("max") || "";
+      }
+    });
+    const 日時を見る = () => 日時の様子(日時, new Date(), 決まりと欄);
+    const 値たち = els ? 入れる値たち(決まり, els, 日時) : null;
+    const 番号の欄 = 番号 === undefined ? [] : 使える欄たち(決まり.insertAt);
+
+    // 2. 日時を入れない理由（先に言うのは、過ぎた・刻みに合わない。選び直しても入らないため）
+    let 日時の失敗 = null;
+    const 日時を確かめる = () => {
+      if (!日時) return;
+      const 様子 = 日時を見る();
+      if (!様子.check.ok) {
+        日時の失敗 = ["schedule-bad-time", S.badTime(様子.check, site.label, 様子.label, 様子.time, 日時が出ている)];
+      } else if (欄.stop === "not-chosen") {
+        日時の失敗 = ["schedule-not-chosen", S.notChosen[site.id]];
+      } else if (欄.stop === "no-episode") {
+        日時の失敗 = ["schedule-no-episode", S.noEpisode(題をならす(envelope.title), 欄.count)];
+      } else if (欄.stop) {
+        日時の失敗 = ["fields-not-found", S.notPlaced(false)];
+      } else if (値たち === null) {
+        日時の失敗 = ["schedule-bad-time", S.badTime({ reason: "no-option" }, site.label, 様子.label, 様子.time, 日時が出ている)];
+      }
+    };
+    日時を確かめる();
+    const 番号を入れる = 番号 !== undefined && 番号の欄.length === 1;
+
+    // 3. 入れる物があるときだけ、確かめる
+    if ((日時 && !日時の失敗) || 番号を入れる) {
+      const いま = new Date();
+      const 訊く = {};
+      if (!決まり.rowPerEpisode && !題が出ているか(document, envelope.title)) {
+        訊く.title = 題をならす(envelope.title);
+      }
+      const 初めの値のまま = 決まり.startsAtNextHour === true && いまの日時 && PublishAt.isUntouchedNextHour(いまの日時, いま);
+      if (日時 && !日時の失敗 && 日時が出ている && !初めの値のまま && !(いまの日時 && いまの日時.time === 日時.time)) {
+        訊く.dateNow = いまの日時 ? PublishAt.labelOf(いまの日時, いま) : いまの日時の字.slice(0, 40);
+        訊く.dateNew = PublishAt.labelOf(日時, いま);
+      }
+      const いまの番号 = 番号を入れる ? currentText(番号の欄[0]).trim() : "";
+      if (いまの番号 !== "" && いまの番号 !== String(番号)) {
+        訊く.insertNow = いまの番号.slice(0, 20);
+        訊く.insertNew = 番号;
+      }
+      if (Object.keys(訊く).length > 0) {
+        if (!window.confirm(S.confirm(訊く))) {
+          return 結果(false, "canceled", Messages.PAGE.canceled);
+        }
+        // 窓を開いている間に過ぎることがあるので、入れる直前の時刻でもう一度見る
+        日時を確かめる();
+      }
+    }
+
+    // 4. 入れる。日時と番号は別々の組で、片方だけでも入る
+    const 文 = [];
+    const 失敗 = [];
+    const 入れた組 = [];
+    const 日時も = Boolean(日時) && !日時の失敗 && 組で入れる(値たち);
+    if (日時も) {
+      文.push(S.filled(日時を見る().label));
+      入れた組.push([値たち, S.lateDate]);
+    } else if (日時) {
+      失敗.push(日時の失敗 || ["not-kept", S.notPlaced(日時が出ている || currentText(els[0]).trim() !== "")]);
+    }
+    if (番号 !== undefined) {
+      const 組 = 番号を入れる ? [{ el: 番号の欄[0], value: String(番号) }] : null;
+      if (組 && 組で入れる(組)) {
+        文.push(S.insertFilled(番号));
+        入れた組.push([組, S.lateInsert]);
+      } else {
+        失敗.push(
+          組 ? ["not-kept", S.insertNotPlaced] : 番号の欄.length === 0 ? ["schedule-not-chosen", S.insertNotChosen] : ["fields-not-found", S.insertNotPlaced]
+        );
+      }
+    }
+    if (日時も && 入れた組.length === 2) {
+      文.push(S.bothFilled);
+    }
+    文.push(...失敗.map((x) => x[1]));
+    if (入れた組.length > 0) {
+      文.push(S.closing(日時も));
+    }
+
+    // 5. 1秒後に1回だけ見直す
+    const 貼った画面 = location.href;
+    const 見直す = () => {
+      const 戻った = location.href === 貼った画面 ? 入れた組.filter(([組]) => 組が戻ったか(組)).map((x) => x[1]) : [];
+      return 戻った.length > 0 ? 結果(false, "not-kept", 戻った.join(""), { late: true }) : null;
+    };
+    return 結果(失敗.length === 0, 失敗.length > 0 ? 失敗[0][0] : undefined, 文.join(""), 入れた組.length > 0 ? { 見直す } : {});
+  }
+
+  /** 題と本文のほかに、このサイトだけが持つ字の欄（1.5.0。なろうの前書き・後書き）。並びは画面の順 */
+  const 足す欄の名 = ["preface", "postscript"];
+
+  /**
    * 貼り込みの本体。拡張の裏方からのメッセージ1回につき1回だけ走る。
    */
-  function fill(envelope, pageKind) {
+  function fill(envelope, pageKind, 貼ったことがある) {
     // 1. ログイン画面なら、欄を探すまでもなく降りる。
     if (Guard.isLoginLikePage(collectInputDescriptors())) {
       return { ok: false, reason: "login-page", message: Messages.PAGE.loginPage };
@@ -723,12 +1040,24 @@
     //    クリップボードを読むあいだに同じタブが別の作品の画面へ移ることがある。画面の種類（新規作成／編集）も
     //    いまの画面のほうに合わせる（編集画面なら、置き換えの確認を毎回出す）
     const Match = globalThis.NPHMatch;
+    let ページで照らした = false;
     if (Match && typeof location !== "undefined" && location && location.href) {
       const いま = Match.checkTarget(envelope, location.href, Sites.SITES);
       if (!いま.ok) {
         return { ok: false, reason: "match-" + String(いま.reason || ""), message: Messages.messageForMatch(いま) };
       }
-      pageKind = いま.pageKind === "edit" ? "edit" : "post";
+      pageKind = いま.pageKind;
+      if (いま.workIdOnPage) {
+        const 違う = 作品の番号を照らす(site, envelope.workId);
+        if (違う) {
+          return 違う;
+        }
+        ページで照らした = true;
+      }
+      // 公開日時の画面（1.5.0）では、題と本文に触らず日時だけを入れる
+      if (pageKind === "schedule") {
+        return fillSchedule(site, envelope, ページで照らした);
+      }
     }
 
     // 字数の上限（表の limits を持つサイトだけ）。超えていたら欄を探す前に止める——入れずに止めて知らせる
@@ -742,10 +1071,18 @@
     //    本文欄が無ければ、ここが「話の作成画面」ではないということ。
     const scope = findScope(site);
     const scopeFound = scopeIsSure(site, scope);
+    if (site.scopeRequired === true && !scopeFound) {
+      return { ok: false, reason: "fields-not-found", message: Messages.PAGE.fieldsNotFound };
+    }
     const title = findField(site.fields.title, scope, scopeFound);
     const body = findField(site.fields.body, scope, scopeFound);
     if (!body) {
       return { ok: false, reason: "fields-not-found", message: Messages.PAGE.fieldsNotFound };
+    }
+
+    // 前に貼った原稿で、画面の本文がそのままなら、貼り直さない（1.5.0。受け口が、番号を渡す道へ回す）
+    if (貼ったことがある && 残らなかった欄(site.fields.body.label, body.el, envelope.body) === null) {
+      return { ok: false, reason: "same-body" };
     }
 
     // 2の2. 本文を貼り付けで渡すサイト（note。1.2.0）は、本文に字か画像があれば入れずに止める。
@@ -771,6 +1108,16 @@
       occupied: currentText(body.el).trim() !== "",
     });
 
+    // 前書き・後書き（1.5.0）。コピーしたデータにあり、このサイトが欄を持つときだけ
+    const 足す欄 = 足す欄の名
+      .filter((名) => site.fields[名] && typeof envelope[名] === "string" && envelope[名] !== "")
+      .map((名) => ({ label: site.fields[名].label, value: envelope[名], found: findField(site.fields[名], scope, scopeFound) }));
+    const 入れる足す欄 = 足す欄.filter((x) => x.found !== null);
+    for (const x of 入れる足す欄) {
+      x.前の字 = currentText(x.found.el);
+      targets.push({ label: x.label, matchKind: x.found.kind, occupied: x.前の字.trim() !== "" });
+    }
+
     // 中身がある欄（6.79.6-3。書きかけを黙って消さない）と、
     // 汎用セレクタで当たった欄（本当にその欄かを機械では確かめられない）は、確認してから。
     const 確認 = Guard.confirmationNeeded(targets);
@@ -789,6 +1136,8 @@
           newTitle: envelope.title,
           // 中身の入った欄でも、見当で当たっていれば一文を出す（2026-11-28）
           uncertain: 確認.guessed,
+          alsoReplaced: 入れる足す欄.filter((x) => x.前の字.trim() !== "").map((x) => x.label),
+          pastedBefore: 貼ったことがある,
         })
       );
       if (!agreed) {
@@ -821,21 +1170,30 @@
     }
     setFieldValue(body.el, envelope.body);
     filled.push(Messages.describeField(site.fields.body.label, elementSignature(body.el)));
+    for (const x of 足す欄) {
+      if (x.found === null) {
+        skipped.push(x.label);
+        continue;
+      }
+      setFieldValue(x.found.el, x.value);
+      filled.push(Messages.describeField(x.label, elementSignature(x.found.el)));
+    }
 
     // 4の2. 入れた字が欄に残っているか。残っていなければ「入れました」と言わない（2026-12-26）
     const 入れた欄 = (willFillTitle ? [[site.fields.title.label, title.el, envelope.title]] : []).concat([
       [site.fields.body.label, body.el, envelope.body],
+      ...入れる足す欄.map((x) => [x.label, x.found.el, x.value]),
     ]);
     const 違う欄 = 入れた欄.map((x) => 残らなかった欄(...x)).filter((x) => x !== null);
     if (違う欄.length > 0) {
-      return { ok: false, reason: "not-kept", message: Messages.messageForNotKept(違う欄) };
+      return { ok: false, reason: "not-kept", message: Messages.messageForNotKept(違う欄), workIdChecked: ページで照らした || undefined };
     }
     const 超えた欄 = 入れた欄.map((x) => 上限を超えた欄(...x)).filter((x) => x !== null);
 
     // 5. 章（0.15.0）。題と本文を入れられたときだけ。選べなくても題と本文はそのまま（知らせで言う）。
     const chapter = selectChapter(site, scope, scopeFound, envelope.chapter);
 
-    const message = Messages.messageForFilled(filled, skipped, chapter, 超えた欄);
+    const message = Messages.messageForFilled(filled, skipped, chapter, 超えた欄, この画面では入れない物の文(site, envelope, pageKind));
     // 6. 少しあとに1回だけ見直す（受け口が、結果を返す前に呼ぶ）。別の画面へ移っていたら見ない
     const 貼った画面 = typeof location !== "undefined" && location ? location.href : "";
     const 見直す = () => {
@@ -845,10 +1203,11 @@
       const 戻った = [
         willFillTitle ? 遅れて戻った欄(site.fields.title.label, title.el, envelope.title, 前の題) : null,
         遅れて戻った欄(site.fields.body.label, body.el, envelope.body, 前の本文),
+        ...入れる足す欄.map((x) => 遅れて戻った欄(x.label, x.found.el, x.value, x.前の字)),
       ].filter((x) => x !== null);
       return 戻った.length > 0 ? { ok: false, late: true, reason: "not-kept", message: Messages.messageForNotKept(戻った) } : null;
     };
-    return { ok: true, message, 見直す };
+    return { ok: true, message, 見直す, workIdChecked: ページで照らした || undefined };
   }
 
   /**
@@ -896,7 +1255,8 @@
         markersLeft: 貼った.markersLeft,
         textShort: 貼った.textShort,
       }) +
-      扉絵の文;
+      扉絵の文 +
+      この画面では入れない物の文(site, envelope, "post");
     return 貼った.textShort ? { ok: false, reason: "text-short", message } : { ok: true, message };
   }
 
@@ -916,7 +1276,8 @@
    */
   function readEpisodeTitle(siteId, episodeId) {
     const site = Sites.siteById(siteId);
-    if (!site || !site.supported || !Array.isArray(site.editPagePatterns)) {
+    // なろうの画面は読まない（作者の裁定 2026-09-05。貼り込みだけ。1.5.0）
+    if (!site || !site.supported || site.id === "narou" || !Array.isArray(site.editPagePatterns)) {
       return null;
     }
     const パス = String((globalThis.location && globalThis.location.pathname) || "");
@@ -941,6 +1302,9 @@
     const 字 = currentText(title.el).trim();
     return 字 === "" ? null : 字.slice(0, 題の上限);
   }
+
+  /** 前に貼った原稿のとき、貼らずに話の番号を渡す道へ回す理由（1.5.0） */
+  const 番号へ回す理由 = ["same-body", "canceled", "login-page", "fields-not-found", "over-limit"];
 
   // 受け口の登録だけを行う。ここではDOMを読まない（開いただけでは動かない）。
   chrome.runtime.onMessage.addListener((request, _sender, sendResponse) => {
@@ -978,7 +1342,13 @@
       try {
         chrome.runtime.sendMessage(
           // 押しの鍵（1.1.0）は、裏方が押しの記録の「結果待ち」を直すためにそのまま返す
-          { type: "fill-result", result, workIdChecked: request.workIdChecked === true, pressId: request.pressId },
+          // 作品の番号は、裏方がアドレスで照らしたときと、ページのリンクで照らしたとき（1.5.0）に「確かめた」になる
+          {
+            type: "fill-result",
+            result,
+            workIdChecked: request.workIdChecked === true || (result && result.workIdChecked === true),
+            pressId: request.pressId,
+          },
           () => void chrome.runtime.lastError
         );
       } catch (_e) {
@@ -988,7 +1358,13 @@
     setTimeout(() => {
       let result;
       try {
-        result = fill(request.envelope, request.pageKind === "edit" ? "edit" : "post");
+        const 貼ったことがある = request.pastedBefore === true;
+        result = fill(request.envelope, request.pageKind === "edit" ? "edit" : "post", 貼ったことがある);
+        // 前に貼った原稿で貼らなかった（本文が同じ・断った・貼れない画面だった）なら、話の番号を渡してもらう。
+        // 画面の字は返さない。別の話や作品へ移っていたとき（match-…）と、入れたが残らなかったときは、そのまま知らせる
+        if (貼ったことがある && 番号へ回す理由.includes(result.reason)) {
+          result = { ok: false, reason: result.reason, handNumber: true };
+        }
       } catch (e) {
         // 何が起きても、原稿の側は壊れない（埋める以外のことをしていないため）。
         結果を返す(例外の結果(e));

@@ -2025,7 +2025,38 @@ describe("ランキングの画面（0.19.0）", () => {
   });
 });
 
+/** 貼ったことのある原稿で、ページが「貼らずに番号を渡して」と返した（1.5.0。本文が同じか、貼り直しを断った） */
+const 番号へ = (受け口, tab, url) =>
+  受け口.message({ type: "fill-result", result: { ok: false, reason: "same-body", handNumber: true }, workIdChecked: true }, { id: "self", tab, url });
+
 describe("投稿したあとの話の番号（0.20.0）", () => {
+  it("貼ったことのある原稿を貼り直したら、控えも新しくし、番号は渡さない（1.5.0）", async () => {
+    const { 記録, 受け口, 貼った控え } = 作り物のChrome({ クリップボード: 原稿({ postRef: "r1" }), ページの返事: { fill: { accepted: true } } });
+    const 送り手 = { id: "self", tab: { id: 7, active: true }, url: 話の編集画面 };
+    for (let 回 = 0; 回 < 2; 回 += 1) {
+      受け口.clicked({ id: 7, url: 話の編集画面 });
+      await 片付くまで();
+      受け口.message({ type: "fill-result", result: { ok: true, message: "入れました。" }, workIdChecked: true }, 送り手);
+      await 片付くまで();
+    }
+    expect(記録.ページへ.map((r) => r.type)).toEqual(["fill", "fill"]);
+    expect(記録.置いた).toBeUndefined();
+    expect(Object.keys(貼った控え())).toHaveLength(1);
+  });
+
+  it("貼ったことのある原稿で、ページに頼めなければ、今までどおり番号を渡す（1.5.0）", async () => {
+    const 返事 = { fill: { accepted: true } };
+    const { 記録, 受け口 } = 作り物のChrome({ クリップボード: 原稿({ postRef: "r1" }), ページの返事: 返事 });
+    受け口.clicked({ id: 7, url: 話の編集画面 });
+    await 片付くまで();
+    受け口.message({ type: "fill-result", result: { ok: true, message: "" }, workIdChecked: true }, { id: "self", tab: { id: 7, active: true }, url: 話の編集画面 });
+    await 片付くまで();
+    delete 返事.fill;
+    受け口.clicked({ id: 7, url: 話の編集画面 });
+    await 片付くまで();
+    expect(JSON.parse(記録.置いた)).toMatchObject({ "novelai-posted": 1, episodeId: "16816927859000000123" });
+  });
+
   const 話の編集画面 = `https://kakuyomu.jp/my/works/${作品ID}/episodes/16816927859000000123`;
   const 原稿 = (extra) =>
     JSON.stringify(Object.assign({ "novelai-post": 1, site: "kakuyomu", workId: 作品ID, title: "第5話", body: "直した本文" }, extra));
@@ -2054,7 +2085,14 @@ describe("投稿したあとの話の番号（0.20.0）", () => {
     await 片付くまで();
     受け口.clicked({ id: 7, url: 話の編集画面 });
     await 片付くまで();
-    expect(記録.ページへ.map((r) => r.type)).toEqual(["fill", "read-episode-title"]);
+    // 1.5.0：貼ったことのある原稿でも、画面の本文が違えば貼り直せるように、先にページへ頼む
+    expect(記録.ページへ.map((r) => [r.type, r.pastedBefore])).toEqual([["fill", undefined], ["fill", true]]);
+    expect(記録.置いた).toBeUndefined();
+    const 知らせの数 = 記録.知らせ.length;
+    番号へ(受け口, { id: 7, active: true }, 話の編集画面);
+    await 片付くまで();
+    expect(記録.ページへ.map((r) => r.type)).toEqual(["fill", "fill", "read-episode-title"]);
+    expect(記録.知らせ).toHaveLength(知らせの数 + 1);
     const 封筒 = JSON.parse(記録.置いた);
     expect(封筒).toMatchObject({ "novelai-posted": 1, site: "kakuyomu", workId: 作品ID, episodeId: "16816927859000000123", postRef: "r1" });
     expect(封筒.readAt).toMatch(/\+09:00$/);
@@ -2092,6 +2130,8 @@ describe("投稿したあとの話の番号（0.20.0）", () => {
     // 作品Aの控えは残っている（同じ原稿でもう一度押すと番号を渡す）
     記録.次のクリップボード = 原稿({ postRef: "rA" });
     受け口.clicked({ id: 7, url: 話の編集画面 });
+    await 片付くまで();
+    番号へ(受け口, { id: 7, active: true }, 話の編集画面);
     await 片付くまで();
     expect(JSON.parse(記録.置いた)).toMatchObject({ "novelai-posted": 1, workId: 作品ID, postRef: "rA" });
   });
@@ -2407,6 +2447,7 @@ describe("note は押したときだけ係を入れてから貼り込む（1.2.0
       "common/messages.js",
       "common/guard.js",
       "common/match.js",
+      "common/publishAt.js",
       "common/richText.js",
       "content/sites.js",
       "content/fill.js",
@@ -2429,6 +2470,186 @@ describe("note は押したときだけ係を入れてから貼り込む（1.2.0
     await 片付くまで();
     expect(記録.入れた).toEqual([]);
     expect(記録.ページへ.map((r) => r.type)).toEqual(["fill"]);
+  });
+});
+
+describe("小説家になろうの貼り込みと、話の番号を渡す動きの見分け（1.5.0）", () => {
+  const 小説番号 = "1234567";
+  const 話の編集画面 = `https://syosetu.com/usernoveldatamanage/updateinput/ncode/${小説番号}/noveldataid/8765432/`;
+  const 新しい話 = `https://syosetu.com/draftepisode/input/ncode/${小説番号}/`;
+  const 下書き = "https://syosetu.com/draftepisode/updateinput/draftepisodeid/7654321/";
+  const 原稿 = (足す) => JSON.stringify({ "novelai-post": 2, site: "narou", title: "第1話", body: "本文", ...足す });
+  const 起こす = (クリップボード) => 作り物のChrome({ クリップボード, ページの返事: { fill: { accepted: true } } });
+  const 押す = async (受け口, url) => {
+    受け口.clicked({ id: 7, url });
+    await 片付くまで();
+  };
+  const 入れ終える = async (受け口, url, result = { ok: true, message: "" }) => {
+    受け口.message({ type: "fill-result", result, workIdChecked: false }, { id: "self", tab: { id: 7, active: true }, url });
+    await 片付くまで();
+  };
+  const 渡した番号 = { "novelai-posted": 1, site: "narou", novelNo: 小説番号, episodeId: "8765432" };
+
+  it("新しい話の画面：押したタブにだけ係を入れてから頼む", async () => {
+    const { 記録, 受け口 } = 起こす(原稿({ workId: 小説番号 }));
+    await 押す(受け口, 新しい話);
+    expect(記録.入れた.map((o) => o.target)).toEqual([{ tabId: 7 }]);
+    expect(記録.ページへ).toHaveLength(1);
+    expect(記録.ページへ[0]).toMatchObject({ type: "fill", pageKind: "post", workIdChecked: true });
+  });
+
+  it("話の編集画面で、まだ貼っていない原稿があれば貼り込み、番号は渡さない", async () => {
+    const { 記録, 受け口 } = 起こす(原稿({ workId: 小説番号 }));
+    await 押す(受け口, 話の編集画面);
+    expect(記録.ページへ.map((r) => [r.type, r.pageKind])).toEqual([["fill", "edit"]]);
+    expect(記録.置いた).toBeUndefined();
+  });
+
+  for (const [どこ, 貼った画面] of [["話の編集画面", 話の編集画面], ["新しい話の画面", 新しい話], ["下書きの画面", 下書き]]) {
+    for (const [名, 足す] of [["小説番号つき", { workId: 小説番号 }], ["番号なし", {}], ["札つき・Nコード", { workId: "n1234ab", postRef: "r1" }]]) {
+      it(`${どこ}に貼ったあと、話の編集画面で押すと番号を渡す（${名}の原稿）`, async () => {
+        const { 記録, 受け口 } = 起こす(原稿(足す));
+        await 押す(受け口, 貼った画面);
+        await 入れ終える(受け口, 貼った画面);
+        await 押す(受け口, 話の編集画面);
+        expect(記録.ページへ.map((r) => [r.type, r.pastedBefore])).toEqual([["fill", undefined], ["fill", true]]);
+        番号へ(受け口, { id: 7, active: true }, 話の編集画面);
+        await 片付くまで();
+        // 番号を渡すときに、題は頼まない（なろうの画面は読まない）
+        expect(記録.ページへ).toHaveLength(2);
+        const 渡した = JSON.parse(記録.置いた);
+        expect(渡した).toMatchObject(渡した番号);
+        // 受け手との約束：なろうでは題も札も付けない
+        expect("title" in 渡した || "postRef" in 渡した || "workId" in 渡した).toBe(false);
+      });
+    }
+  }
+
+  it("貼ったのと別の原稿をコピーしていれば、また貼り込む", async () => {
+    const { 記録, 受け口 } = 起こす(原稿({ workId: 小説番号 }));
+    await 押す(受け口, 話の編集画面);
+    await 入れ終える(受け口, 話の編集画面);
+    記録.次のクリップボード = 原稿({ workId: 小説番号, title: "第2話" });
+    await 押す(受け口, 話の編集画面);
+    expect(記録.ページへ.map((r) => r.type)).toEqual(["fill", "fill"]);
+    expect(記録.置いた).toBeUndefined();
+  });
+
+  it("手で貼って投稿したあと（コピーしてあるのは普通の文）は、0.20.0 と同じに番号を渡す。ページへは何も頼まない", async () => {
+    for (const 中身 of ["手で貼った本文", "", '{"ほかの":"データ"}']) {
+      const { 記録, 受け口 } = 起こす(中身);
+      await 押す(受け口, 話の編集画面);
+      expect(JSON.parse(記録.置いた), 中身).toMatchObject(渡した番号);
+      expect(記録.ページへ).toEqual([]);
+      expect(記録.入れた).toEqual([]);
+    }
+  });
+
+  it("別のサイト・別の作品の原稿なら、上書きせずに取り違えを言う", async () => {
+    for (const 足す of [{ site: "kakuyomu" }, { workId: "999" }]) {
+      const { 記録, 受け口 } = 起こす(原稿(足す));
+      await 押す(受け口, 話の編集画面);
+      expect(記録.置いた).toBeUndefined();
+      expect(記録.ページへ).toEqual([]);
+      expect(記録.知らせ.at(-1).title).toBe("入れられませんでした");
+    }
+  });
+
+  it("1秒後に欄が戻っていたら「貼った」控えを消し、次に押すとまた貼り込む", async () => {
+    for (const 足す of [{ workId: 小説番号 }, {}]) {
+      const { 記録, 受け口 } = 起こす(原稿(足す));
+      await 押す(受け口, 話の編集画面);
+      await 入れ終える(受け口, 話の編集画面);
+      await 入れ終える(受け口, 話の編集画面, { ok: false, late: true, reason: "not-kept", message: "" });
+      await 押す(受け口, 話の編集画面);
+      expect(記録.ページへ.map((r) => r.type)).toEqual(["fill", "fill"]);
+    }
+  });
+
+  it("作品の管理画面は、原稿をコピーしていても番号を渡すだけ", async () => {
+    const { 記録, 受け口 } = 起こす(原稿({ workId: 小説番号 }));
+    await 押す(受け口, `https://syosetu.com/usernovelmanage/top/ncode/${小説番号}/`);
+    expect(JSON.parse(記録.置いた)).toMatchObject({ "novelai-posted": 1, novelNo: 小説番号 });
+    expect(記録.ページへ).toEqual([]);
+  });
+});
+
+describe("公開日時の画面で押したとき（2回目。1.5.0）", () => {
+  const カクヨムの日時 = `https://kakuyomu.jp/my/works/${作品ID}/episodes/16816927859000000123/publish`;
+  const 話の編集画面 = `https://kakuyomu.jp/my/works/${作品ID}/episodes/16816927859000000123`;
+  const アルファの日時 = "https://www.alphapolis.co.jp/mypage/content/schedule/123456789";
+  const 原稿 = (足す) =>
+    JSON.stringify({ "novelai-post": 2, site: "kakuyomu", workId: 作品ID, title: "第5話", body: "本文", publishAt: "2026-12-28T18:00+09:00", ...足す });
+  const 起こす = (クリップボード) => 作り物のChrome({ クリップボード, ページの返事: { fill: { accepted: true } } });
+  const 押す = async (受け口, url) => {
+    受け口.clicked({ id: 7, url });
+    await 片付くまで();
+  };
+  const 結果が届く = async (受け口, url, result) => {
+    受け口.message({ type: "fill-result", result, workIdChecked: true }, { id: "self", tab: { id: 7, active: true }, url });
+    await 片付くまで();
+  };
+
+  it("カクヨムは manifest で入っているので、係を入れずに頼む", async () => {
+    const { 記録, 受け口 } = 起こす(原稿());
+    await 押す(受け口, カクヨムの日時);
+    expect(記録.入れた).toEqual([]);
+    expect(記録.ページへ).toHaveLength(1);
+    expect(記録.ページへ[0]).toMatchObject({ type: "fill", pageKind: "schedule", workIdChecked: true });
+    expect(記録.ページへ[0].envelope.publishAt).toBe("2026-12-28T18:00+09:00");
+  });
+
+  it("アルファポリスの予約の画面には、押したタブにだけ係を入れる。話の作成画面には入れない（manifest で入っている）", async () => {
+    const { 記録, 受け口 } = 起こす(原稿({ site: "alphapolis", workId: "123456789" }));
+    await 押す(受け口, アルファの日時);
+    expect(記録.入れた.map((o) => o.target)).toEqual([{ tabId: 7 }]);
+    expect(記録.入れた[0].files).toContain("common/publishAt.js");
+    await 結果が届く(受け口, アルファの日時, { ok: true, schedule: true, message: "" });
+    await 押す(受け口, "https://www.alphapolis.co.jp/mypage/novel/save_episode/123456789");
+    expect(記録.入れた).toHaveLength(1);
+    expect(記録.ページへ.map((r) => r.pageKind)).toEqual(["schedule", "post"]);
+  });
+
+  it("日時を入れても「貼った」控えにしない（本文はまだ貼っていないので、話の編集画面では貼り込む）", async () => {
+    const { 記録, 受け口, 貼った控え } = 起こす(原稿());
+    await 押す(受け口, カクヨムの日時);
+    await 結果が届く(受け口, カクヨムの日時, { ok: true, schedule: true, message: "" });
+    expect(貼った控え()).toEqual({});
+    await 押す(受け口, 話の編集画面);
+    expect(記録.ページへ.map((r) => r.pageKind)).toEqual(["schedule", "edit"]);
+  });
+
+  it("本文を貼った控えは、日時の結果（失敗・1秒後の戻り）では消えない", async () => {
+    const { 記録, 受け口 } = 起こす(原稿());
+    await 押す(受け口, 話の編集画面);
+    await 結果が届く(受け口, 話の編集画面, { ok: true, message: "" });
+    await 押す(受け口, カクヨムの日時);
+    await 結果が届く(受け口, カクヨムの日時, { ok: false, schedule: true, reason: "schedule-not-chosen", message: "選んでから" });
+    await 結果が届く(受け口, カクヨムの日時, { ok: false, late: true, schedule: true, reason: "not-kept", message: "戻った" });
+    await 押す(受け口, 話の編集画面);
+    expect(記録.ページへ.at(-1).pastedBefore).toBe(true);
+    番号へ(受け口, { id: 7, active: true }, 話の編集画面);
+    await 片付くまで();
+    expect(JSON.parse(記録.置いた)).toMatchObject({ "novelai-posted": 1, episodeId: "16816927859000000123" });
+  });
+
+  it("日時の画面で原稿がコピーされていなければ、そう言って止める", async () => {
+    const { 記録, 受け口 } = 起こす("ほかの文");
+    await 押す(受け口, カクヨムの日時);
+    expect(記録.ページへ).toEqual([]);
+    expect(記録.知らせ.at(-1).message).toContain("もう一度");
+    expect(記録.置いた).toBeUndefined();
+  });
+
+  it("止めた理由の札が、押した記録に残る", async () => {
+    const { 受け口, 診断, 記録 } = 起こす(原稿());
+    await 押す(受け口, カクヨムの日時);
+    受け口.message(
+      { type: "fill-result", result: { ok: false, schedule: true, reason: "schedule-bad-time", message: "" }, workIdChecked: true, pressId: 記録.ページへ[0].pressId },
+      { id: "self", tab: { id: 7, active: true }, url: カクヨムの日時 }
+    );
+    await 片付くまで();
+    expect(診断().entries.at(-1)).toMatchObject({ did: "fill", shape: "/my/works/#/episodes/#/publish", result: "stopped", reason: "schedule-bad-time" });
   });
 });
 
@@ -2900,6 +3121,8 @@ describe("できていないのに「できた」と言わない・渡した分�
     await 片付くまで();
     受け口.clicked({ id: 7, url: 前の話 });
     await 片付くまで();
+    番号へ(受け口, { id: 7, active: true }, 前の話);
+    await 片付くまで();
     const 封筒 = JSON.parse(記録.置いた);
     expect(封筒).toMatchObject({ episodeId: "16816927859000000111", title: "第12話 雨の日" });
     expect(封筒.postRef).toBeUndefined();
@@ -2916,6 +3139,8 @@ describe("できていないのに「できた」と言わない・渡した分�
     受け口.message({ type: "fill-result", result: { ok: true, message: "入れました。" }, workIdChecked: true }, { id: "self", tab: { id: 7, active: true }, url: 話の作成画面 });
     await 片付くまで();
     受け口.clicked({ id: 7, url: `https://kakuyomu.jp/my/works/${作品ID}/episodes/16816927859000000113` });
+    await 片付くまで();
+    番号へ(受け口, { id: 7, active: true }, `https://kakuyomu.jp/my/works/${作品ID}/episodes/16816927859000000113`);
     await 片付くまで();
     expect(JSON.parse(記録.置いた).postRef).toBe("r13");
   });

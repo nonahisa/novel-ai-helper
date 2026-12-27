@@ -65,11 +65,11 @@ describe("封筒の読み取り", () => {
     expect(parseEnvelope("null").reason).toBe("not-object");
   });
 
-  it("版数が1でなければ断る（知らない版を推測で読まない）", () => {
-    const result = parseEnvelope(正しい封筒({ "novelai-post": 2 }));
+  it("版数が1か2でなければ断る（知らない版を推測で読まない。2は 1.5.0 から）", () => {
+    const result = parseEnvelope(正しい封筒({ "novelai-post": 3 }));
     expect(result.ok).toBe(false);
     expect(result.reason).toBe("bad-version");
-    expect(result.detail).toBe("2");
+    expect(result.detail).toBe("3");
     // 文字列の "1" も版数としては認めない（形が変わったということなので）。
     expect(parseEnvelope(正しい封筒({ "novelai-post": "1" })).reason).toBe("bad-version");
   });

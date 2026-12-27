@@ -92,6 +92,16 @@ describe("自分の記事の一覧（https://note.com/notes）", () => {
       },
     });
   });
+
+  it("画面の頭の「52 記事」を読み、知らせのためだけに添える（data には入れない。1.5.0）。題の中の字や、数が2つに割れるときは添えない", () => {
+    const 一覧 = (...頭) =>
+      読む(要素("html", {}, [要素("main", {}, [...頭, 要素("ul", {}, [記事の行("n1f45b71f797f", "3 記事", "公開中", "2026年11月28日 16:16")])])]), "https://note.com/notes");
+    const r = 一覧(要素("div", {}, [要素("span", {}, [], "1,052"), 要素("span", {}, [], " 記事")]));
+    expect(r.screenTotal).toBe(1052);
+    expect(JSON.stringify(r.data)).not.toContain("1052");
+    expect("screenTotal" in 一覧()).toBe(false);
+    expect("screenTotal" in 一覧(要素("p", {}, [], "52 記事"), 要素("p", {}, [], "7 記事"))).toBe(false);
+  });
 });
 
 describe("マガジンの一覧（https://note.com/<アカウント>/magazines）", () => {

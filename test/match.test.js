@@ -91,11 +91,11 @@ describe("貼り込み先の照合", () => {
     expect(result.ok).toBe(true);
   });
 
-  it("枠だけ置いてあるサイト（なろう）には貼り込まない", () => {
+  it("枠だけ置いてあるサイトには貼り込まない（1.5.0 でなろうも対応したので、枠だけに戻した表で確かめる）", () => {
     const result = checkTarget(
       封筒({ site: "narou" }),
       "https://syosetu.com/usernovelmanage/top/",
-      SITES
+      SITES.map((s) => (s.id === "narou" ? { ...s, supported: false } : s))
     );
     expect(result.ok).toBe(false);
     expect(result.reason).toBe("unsupported-site");

@@ -106,12 +106,28 @@
           return "貼り込みデータに 10MB を超える画像があります（note に載せられる画像は1枚 10MB まで）。画像を小さくしてから、もう一度コピーし直してください。";
         }
         return "貼り込みデータの画像の形が合っていません（JPEG・PNG・GIF だけを渡せます）。VS Code の拡張機能「統合小説執筆環境」を新しくしてから、もう一度コピーし直してください。";
+      case "bad-publishAt":
+      case "bad-preface":
+      case "bad-postscript":
+      case "bad-insertAt": {
+        // 1.5.0。送る側の作りの崩れなので、コピーし直すだけでは直らない
+        const 欄の名 = {
+          "bad-publishAt": "公開日時",
+          "bad-preface": "前書き",
+          "bad-postscript": "後書き",
+          "bad-insertAt": "割り込み投稿の番号",
+        }[result.reason];
+        if (typeof result.detail === "string" && result.detail.startsWith("too-long")) {
+          return `貼り込もうとしている${欄の名}が長すぎます（${Number(result.detail.split(":")[1]).toLocaleString("ja-JP")}字。2万字まで）。短くしてから、もう一度コピーし直してください。`;
+        }
+        return `貼り込みデータの${欄の名}の形が合っていないので、何もしませんでした。コピーした側のアプリを新しくしてから、もう一度コピーし直してください。`;
+      }
       case "bad-version":
         // どちらが古いかはここでは決められない（データが新しすぎても古すぎても
         // 同じ失敗になる）ので、両方を新しくしてもらう
         return `この貼り込みデータの版（${result.detail}）には対応していません。統合小説執筆環境ヘルパーと、VS Code の拡張機能「統合小説執筆環境」の片方が古いようです。両方を新しくしてから、もう一度コピーし直してください。`;
       case "unknown-site":
-        return `知らないサイト（${result.detail}）宛てのデータです。統合小説執筆環境ヘルパーが貼り込めるのはカクヨム・アルファポリス・note です。`;
+        return `知らないサイト（${result.detail}）宛てのデータです。統合小説執筆環境ヘルパーが貼り込めるのはカクヨム・アルファポリス・小説家になろう・note です。`;
       default:
         return "クリップボードに貼り込み用のデータがありません。";
     }
@@ -132,7 +148,7 @@
           result.expectedSite
         )}の話の作成画面を開いてから押してください。`;
       case "unsupported-site":
-        // なろうのように、表に枠だけ置いてあるサイト。
+        // 表に枠だけ置いてあるサイト（いまは無い）。
         return `${siteLabel(
           result.expectedSite
         )}への貼り込みには、まだ対応していません。統合小説執筆環境で本文をコピーして、投稿画面の欄へご自分で貼り付けてください。`;
@@ -730,10 +746,138 @@
       .join("");
   }
 
-  function messageForFilled(filled, skipped, chapter, 超えた欄) {
+  /** 公開日時を入れなかった理由（1.5.0。common/publishAt.js の checkPublishAt の結果）。（）の中に入れる短い文 */
+  function publishAtReason(check, siteName, label, time) {
+    switch (check.reason) {
+      case "no-option":
+        return `${siteName}の選べる時刻に ${time} がありません`;
+      case "past":
+        return `${label} は過ぎています`;
+      case "soon":
+        return `${label} まで、もう5分もありません`;
+      case "step":
+        return `${siteName}は${check.stepMinutes}分刻みです。コピーした日時は ${time}`;
+      default:
+        return `${siteName}で選べるのは${check.lastLabel}までです。コピーした日時は ${label}`;
+    }
+  }
+
+  const すぐ公開 = "このまま投稿すると、すぐ公開されます。";
+  const 画面の日時を確かめて = "画面に出ている日時をご自分で確かめてください。";
+
+  /**
+   * 公開日時の画面で押したとき（2回目。1.5.0）の文言。入れた物と入れなかった物を分けて言う。
+   * 日時が空のまま投稿するとすぐ公開されるので、入れなかったときは必ずそれを言う。すでに日時が出ている欄では
+   * 「すぐ公開される」が正しくないので、画面の日時を確かめてもらう
+   */
+  const SCHEDULE = {
+    nothing: "コピーしたデータに公開日時がありません。何もしませんでした。公開日時を決めてコピーし直すか、日時をご自分で入れてください。",
+    filled: (label) => `公開日時：${label} を欄に入れました。`,
+    insertFilled: (n) =>
+      `割り込み投稿の番号：${n} を欄に入れました（この番号の話として入り、あとの話は1つずつ後ろへずれます）。割り込み投稿が「する」になっているかを確かめてください。`,
+    /** 両方を入れたとき（公式ヘルプ51） */
+    bothFilled: "掲載済みの話の間には、予約では入れられません。",
+    closing: (日時も) => (日時も ? "日時を確かめて、予約のボタンはご自分で押してください。" : "番号を確かめて、投稿のボタンはご自分で押してください。"),
+    badTime: (check, siteName, label, time, 日時が出ている) =>
+      `公開日時は入れていません（${publishAtReason(check, siteName, label, time)}）。${日時が出ている ? 画面の日時を確かめて : すぐ公開}`,
+    notPlaced: (日時が出ている) =>
+      `公開日時は入れられませんでした。${日時が出ている ? 画面の日時を確かめて : "日時はご自分で入れてください。入れずに投稿すると、すぐ公開されます。"}`,
+    notChosen: {
+      kakuyomu: "公開日時は入れていません。「時間を指定」を選んでから、もう一度押してください。選ばずに投稿すると、すぐ公開されます。",
+      narou:
+        "公開日時は入れていません。［投稿］を押して予約掲載設定を「する」にしてから、もう一度押してください。選ばずに投稿すると、すぐ公開されます。",
+    },
+    /** 下書きの話が並ぶ画面で、コピーした題の話がちょうど1つに決まらなかった */
+    noEpisode: (title, count) =>
+      `公開日時は入れていません。${
+        title === ""
+          ? "コピーした題が空なので、どの話か決められません。"
+          : count > 1
+            ? `題「${title.slice(0, 80)}」の話が ${count}つあり、どれか決められません。`
+            : `題「${title.slice(0, 80)}」の話が、この画面に見つかりません。`
+      }日時はご自分で入れてください。入れずに投稿すると、すぐ公開されます。`,
+    insertNotChosen:
+      "割り込み投稿の番号は入れていません。［投稿］を押して割り込み投稿を「する」にしてから、もう一度押してください。選ばずに投稿すると、最新話として入ります。",
+    insertNotPlaced: "割り込み投稿の番号は入れられませんでした。番号はご自分で入れてください。入れずに投稿すると、最新話として入ります。",
+    lateDate: "公開日時を入れましたが、そのあとページが欄を戻したようです。画面に出ている日時をご自分で確かめてください。",
+    lateInsert: "割り込み投稿の番号を入れましたが、そのあとページが欄を戻したようです。番号をご自分で確かめてください。",
+    /**
+     * 入れる前の確認。当てはまるものだけを並べて1回で訊く
+     * @param {{title?:string, dateNow?:string, dateNew?:string, insertNow?:string, insertNew?:number}} r
+     */
+    confirm: (r) => {
+      const 行 = [];
+      if (r.title !== undefined) {
+        行.push(
+          r.title === ""
+            ? "コピーした題が空なので、この話でよいかを機械では確かめられません。"
+            : `コピーした題「${r.title.slice(0, 80)}」が、この画面に見つかりません。別の話の画面でないか確かめてください。`
+        );
+      }
+      if (r.dateNow !== undefined) {
+        行.push(`すでに公開日時が入っています。いまの日時：${r.dateNow}／入れる日時：${r.dateNew}`);
+      }
+      if (r.insertNow !== undefined) {
+        行.push(`すでに割り込み投稿の番号が入っています。いまの番号：${r.insertNow}／入れる番号：${r.insertNew}`);
+      }
+      return 行.concat(["入れますか？", "", "［キャンセル］を選ぶと、何もしません。"]).join("\n");
+    },
+  };
+
+  /** 話の画面で入れたあと、公開日時の画面までに作者がすること（1.5.0。サイトごと） */
+  const 日時までの手 = {
+    kakuyomu: () => "［公開に進む］で「時間を指定」を選んでから、もう一度押してください。",
+    alphapolis: () =>
+      "［下書きで保存する］のあと、「予約公開の設定」を開いて、もう一度押してください。［保存して公開する］を押すと、すぐ公開されます。",
+    narou: (日時も, 番号も) =>
+      `［下書き保存］のあと、［投稿］を押して${[日時も ? "予約掲載設定を「する」" : "", 番号も ? "割り込み投稿を「する」" : ""]
+        .filter((x) => x !== "")
+        .join("、")}にしてから、もう一度押してください。`,
+  };
+
+  /**
+   * 1回目（話の画面）の知らせに添える、公開日時と割り込みの番号のこと（1.5.0）。この画面では入れていないので、必ず言う。
+   *
+   * @param {{siteId:string, siteName:string, hasSchedule:boolean, published:boolean, edit:boolean,
+   *          publishAt?:{label:string, time:string, check:object}, insertAt?:number}} r
+   */
+  function laterFieldsNote(r) {
+    const 日時 = r.publishAt;
+    if (!日時 && r.insertAt === undefined) {
+      return "";
+    }
+    if (!r.hasSchedule) {
+      return `公開日時は入れていません（${r.siteName} の公開日時には対応していません）。${すぐ公開}`;
+    }
+    if (r.published) {
+      return 日時
+        ? `公開済みの話なので、公開日時には触っていません。${r.insertAt === undefined ? "" : "割り込み投稿の番号も入れていません。"}`
+        : "公開済みの話なので、割り込み投稿の番号は入れていません。";
+    }
+    const 行 = [];
+    const 日時も = Boolean(日時) && 日時.check.ok;
+    if (日時も) {
+      行.push(`公開日時（${日時.label}）はまだ入っていません。`);
+    } else if (日時) {
+      行.push(`公開日時は入れていません（${publishAtReason(日時.check, r.siteName, 日時.label, 日時.time)}）。${すぐ公開}`);
+    }
+    if (r.insertAt !== undefined) {
+      行.push(`割り込み投稿の番号（${r.insertAt}）はまだ入っていません。`);
+    }
+    if (日時も || r.insertAt !== undefined) {
+      行.push(日時までの手[r.siteId](日時も, r.insertAt !== undefined));
+      // 直しの画面は、下書きか公開済みかをアドレスで見分けられないサイトがある
+      if (r.edit && r.siteId !== "narou") {
+        行.push("公開済みの話なら、公開日時は変わりません。");
+      }
+    }
+    return 行.join("");
+  }
+
+  function messageForFilled(filled, skipped, chapter, 超えた欄, 日時の文) {
     // 6.79.2-2：送信は必ず作者の手であることを、成功時に毎回伝える。
     // note は締めを pasteFilledNote の1文にする（作者の答え 2026-12-07「note だけの文1つにする」）
-    return `${filledFieldsPart(filled, skipped)}${overMaxLengthNote(超えた欄 || [])}${chapterNote(chapter)}内容を確かめてから、投稿ボタンはご自分で押してください。`;
+    return `${filledFieldsPart(filled, skipped)}${overMaxLengthNote(超えた欄 || [])}${chapterNote(chapter)}${日時の文 || ""}内容を確かめてから、投稿ボタンはご自分で押してください。`;
   }
 
   /**
@@ -765,7 +909,8 @@
    * 保存済みの本文を置き換えるので、字数を並べ、サイトにはまだ保存されないことと、戻し方を言う。
    * 画面の題とコピーした題が違えば、両方を並べる（同じ作品の別の話へ貼っていないか、作者が気づけるように）。
    *
-   * @param {{currentLength:number, newLength:number, screenTitle?:string, newTitle?:string, uncertain?:string[]}} r
+   * @param {{currentLength:number, newLength:number, screenTitle?:string, newTitle?:string, uncertain?:string[], alsoReplaced?:string[], pastedBefore?:boolean}} r
+   *   pastedBefore は、前に貼ったことのある原稿（1.5.0。断ると話の番号を渡す）
    */
   function confirmReplace(r) {
     const 字数 = (n) => `${Number(n || 0).toLocaleString("ja-JP")}字`;
@@ -778,6 +923,11 @@
     if (画面 !== "" && 新 !== "" && 画面 !== 新) {
       行.push(`題が違います。画面の題「${画面.slice(0, 80)}」／コピーした題「${新.slice(0, 80)}」。別の話の編集画面でないか確かめてください。`);
     }
+    // 1.5.0：前書き・後書き（なろう）に入っている文も、同じ押しで置き換わる
+    const ほかの欄 = r.alsoReplaced || [];
+    if (ほかの欄.length > 0) {
+      行.push(`${ほかの欄.join("と")}に入っている文も置き換えます。`);
+    }
     const uncertain = r.uncertain || [];
     if (uncertain.length > 0) {
       行.push(`${uncertain.join("と")}は、ページの形から見当を付けた欄です。投稿の欄でないかもしれません。`);
@@ -785,7 +935,7 @@
     行.push("サイトにはまだ保存されません。やめたいときは［更新］［保存］を押さずにページを読み直せば、元に戻ります。");
     行.push("置き換えますか？");
     行.push("");
-    行.push("［キャンセル］を選ぶと、何もしません。");
+    行.push(r.pastedBefore ? "［キャンセル］を選ぶと、貼らずに話の番号を渡します。" : "［キャンセル］を選ぶと、何もしません。");
     return 行.join("\n");
   }
 
@@ -986,14 +1136,22 @@
   /**
    * 置けたときの文。何をいくつ置いたかを言う。
    * @param {object} envelope 置いた封筒（common/noteBackup.js の makeBackupEnvelope）
-   * @param {{partial?:boolean, registered?:string}} extra
+   * @param {{partial?:boolean, registered?:string, screenTotal?:number}} extra screenTotal は、記事の一覧の画面に出ている数
    */
   function messageForNoteBackupCopied(envelope, extra) {
     const e = envelope || {};
     const x = extra || {};
     const 数 = (list) => (Array.isArray(list) ? list.length : 0);
+    // 1.5.0：画面の「52 記事」より少なければ、お知らせの後ろが切れても見えるよう、いちばん先に言う
+    const 画面の数 = e.kind === "list" && Number.isInteger(x.screenTotal) ? x.screenTotal : null;
+    const 足りない = 画面の数 !== null && 数(e.articles) < 画面の数;
+    const 頭 = 足りない
+      ? `公開中の記事 ${数(e.articles)}件（画面では全部で ${画面の数}記事）。残りが下書きでなければ、下まで送ってからもう一度押してください。\n`
+      : "";
     let 何;
-    if (e.kind === "list") {
+    if (足りない) {
+      何 = "一覧";
+    } else if (e.kind === "list") {
       何 = `公開中の記事 ${数(e.articles)}件の一覧`;
     } else if (e.kind === "magazines") {
       何 = `マガジン ${数(e.magazines)}件の一覧`;
@@ -1009,14 +1167,15 @@
     const 断り =
       e.kind === "article"
         ? "有料の記事は、いま画面に出ている分だけです。"
-        : e.kind === "list" || e.kind === "magazines"
+        : (e.kind === "list" && 画面の数 === null) || e.kind === "magazines"
           ? "いま画面に出ている分だけです。"
           : "";
     let 文 =
-      x.handed === true
+      頭 +
+      (x.handed === true
         ? `${何}を統合小説執筆環境へ渡しました。${断り}${もう一度押す}` +
           `前に出ても何も始まらないときは、統合小説執筆環境を${NOTE_BACKUP.importVersion ? ` ${NOTE_BACKUP.importVersion} 以上` : "最新のバージョン"}に更新してください（クリップボードに入っています）。`
-        : `${何}をクリップボードへコピーしました。${断り}`;
+        : `${何}をクリップボードへコピーしました。${断り}`);
     if (x.partial === true) {
       文 += `\n${NOTE_BACKUP.partial}`;
     }
@@ -1359,6 +1518,8 @@
     messageForNotKept,
     overMaxLengthNote,
     messageForFilled,
+    laterFieldsNote,
+    SCHEDULE,
     filledFieldsPart,
     pasteFilledNote,
     coverRejectedNote,

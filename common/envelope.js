@@ -8,6 +8,7 @@
  *    "workId"?:string, "title":string, "body":string, "chapter"?:string, "postRef"?:string}
  *   postRef（0.20.0）：受け手がどの話の貼り込みかを後で見分ける札。英数字と - _ で1〜64字。
  *   中身はヘルパーには意味が無い（読まずに持ち、話の番号を送り返す封筒 novelai-posted でそのまま返す）
+ *   publishAt・なろうの preface・postscript・insertAt（1.5.0）は設計書4.5
  *   html・images（1.2.0）・cover（1.3.0。note の扉絵）は設計書4.5。cover だけは崩れていても封筒ごとは断らない
  *
  * 方針：
@@ -50,8 +51,14 @@
     "image/webp": [0x52, 0x49, 0x46, 0x46, null, null, null, null, 0x57, 0x45, 0x42, 0x50],
   };
 
-  /** 母艦と揃える封筒の版。将来1以外が来たら、読まずに断る。 */
+  /** 母艦と揃える封筒の版。ここに無い版が来たら、読まずに断る。 */
   const ENVELOPE_VERSION = 1;
+  /**
+   * 読み飛ばされると困る欄（publishAt・なろうの insertAt）が付いた封筒の版（1.5.0。統合の相談 2026-12-27）。
+   * 1.4.0 までは知らない欄を黙って読み飛ばすので、版が1のままだと、日時が入らないまま投稿してすぐ公開される。
+   * 2 なら古いヘルパーが封筒ごと断る
+   */
+  const ENVELOPE_VERSION_SCHEDULED = 2;
 
   /**
    * 本文の上限（字）。
@@ -71,6 +78,13 @@
    * 超えたら受け手の取り違え（本文を題の欄に詰めたなど）とみなして断る（セキュリティチェック 2026-11-20、作者の答え 11-21）。
    */
   const MAX_TITLE_LENGTH = 1000;
+
+  /** 前書き・後書きの上限（字。1.5.0。なろうの公式ヘルプ32） */
+  const MAX_NOTE_LENGTH = 20000;
+
+  /** 公開日時の読み方は common/publishAt.js の1か所（先に読み込んでおく） */
+  const PublishAt =
+    typeof module !== "undefined" && typeof module.exports !== "undefined" ? require("./publishAt.js") : global.NPHPublishAt;
 
   function fail(reason, detail) {
     return { ok: false, reason, detail };
@@ -106,7 +120,7 @@
     }
 
     const version = raw["novelai-post"];
-    if (version !== ENVELOPE_VERSION) {
+    if (version !== ENVELOPE_VERSION && version !== ENVELOPE_VERSION_SCHEDULED) {
       return fail("bad-version", String(version));
     }
 
@@ -236,6 +250,54 @@
       }
     }
 
+    /*
+      publishAt は任意（1.5.0。公開日時。形は YYYY-MM-DDTHH:MM+09:00 だけ）。形が崩れていれば封筒ごと断る。
+      過ぎた日時・刻みに合わない日時は形の崩れではないので、ここでは断らない（題と本文は入れ、日時だけ入れない）
+    */
+    let publishAt;
+    if (raw.publishAt !== undefined && raw.publishAt !== null) {
+      if (PublishAt.parsePublishAt(raw.publishAt) === null) {
+        return fail("bad-publishAt");
+      }
+      if (version !== ENVELOPE_VERSION_SCHEDULED) {
+        return fail("bad-publishAt", "needs-version-2");
+      }
+      publishAt = raw.publishAt;
+    }
+
+    /*
+      前書き・後書き・割り込みの番号は、なろう宛てだけの任意の欄（1.5.0）。ほかのサイト宛てでは形も見ずに読み飛ばす
+      （同じ原稿をいくつかのサイトへ貼るため）。insertAt は「その番号の話として入る」1以上の整数
+    */
+    let preface;
+    let postscript;
+    let insertAt;
+    if (raw.site === "narou") {
+      if (raw.preface !== undefined && raw.preface !== null) {
+        const 合わない = checkNote(raw.preface);
+        if (合わない) {
+          return fail("bad-preface", 合わない);
+        }
+        preface = raw.preface.trim() === "" ? undefined : raw.preface;
+      }
+      if (raw.postscript !== undefined && raw.postscript !== null) {
+        const 合わない = checkNote(raw.postscript);
+        if (合わない) {
+          return fail("bad-postscript", 合わない);
+        }
+        postscript = raw.postscript.trim() === "" ? undefined : raw.postscript;
+      }
+      if (raw.insertAt !== undefined && raw.insertAt !== null) {
+        if (!Number.isSafeInteger(raw.insertAt) || raw.insertAt < 1) {
+          return fail("bad-insertAt");
+        }
+        if (version !== ENVELOPE_VERSION_SCHEDULED) {
+          return fail("bad-insertAt", "needs-version-2");
+        }
+        insertAt = raw.insertAt;
+      }
+    }
+
     // 知っている欄だけを取り出して返す（余分な欄はここで落ちる）。
     const envelope = {
       site: raw.site,
@@ -263,7 +325,21 @@
     if (coverRejected !== undefined) {
       envelope.coverRejected = coverRejected;
     }
+    for (const [欄, 値] of Object.entries({ publishAt, preface, postscript, insertAt })) {
+      if (値 !== undefined) {
+        envelope[欄] = 値;
+      }
+    }
     return { ok: true, envelope };
+  }
+
+  /** 前書き・後書きの形が合わなければ、その理由を返す（字はコードポイントで数える） */
+  function checkNote(value) {
+    if (typeof value !== "string") {
+      return "not-string";
+    }
+    const 字数 = Array.from(value).length;
+    return 字数 > MAX_NOTE_LENGTH ? `too-long:${字数}` : null;
   }
 
   /** base64 の字数から元の大きさ（バイト）を出す（詰めの = は数えない） */
@@ -389,6 +465,7 @@
   const api = {
     KNOWN_SITES,
     ENVELOPE_VERSION,
+    ENVELOPE_VERSION_SCHEDULED,
     MAX_BODY_LENGTH,
     MAX_CHAPTER_LENGTH,
     MAX_TITLE_LENGTH,
@@ -397,6 +474,7 @@
     MAX_IMAGE_BYTES,
     MAX_IMAGES_TOTAL_BYTES,
     MAX_COVER_BYTES,
+    MAX_NOTE_LENGTH,
     parseEnvelope,
   };
 

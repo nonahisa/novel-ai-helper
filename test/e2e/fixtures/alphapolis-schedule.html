@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="ja">
+<head><meta charset="utf-8"><title>予約公開の設定（見本）| アルファポリス</title></head>
+<body>
+<!--
+  見本（架空）。アルファポリスの作品の「予約公開の設定」。下書きの話ごとに欄が1つ並ぶ。欄の class・name は
+  docs/設計案_公開日時の貼り込み.md の2章（2026-12-27）のとおり。題の置き場は仮で、本物の写しではない
+-->
+<main>
+  <h1>見本の作品</h1>
+  <form action="#" method="post" onsubmit="window.送られた = true; return false">
+    <table>
+      <tr><td>第5話 雨の日</td><td><input type="text" class="datepicker" name="data[700000001][scheduled]" value=""></td></tr>
+      <tr><td>第6話 晴れの日</td><td><input type="text" class="datepicker" name="data[700000002][scheduled]" value=""></td></tr>
+      <tr><td>幕間</td><td><input type="text" class="datepicker" name="data[700000003][scheduled]" value=""></td></tr>
+      <tr><td>幕間</td><td><input type="text" class="datepicker" name="data[700000004][scheduled]" value=""></td></tr>
+    </table>
+    <input type="submit" value="設定を確定する">
+  </form>
+</main>
+</body>
+</html>
