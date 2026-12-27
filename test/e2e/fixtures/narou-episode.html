@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="ja">
+<head><meta charset="utf-8"><title>話の入力（見本）- 小説家になろう</title></head>
+<body>
+<!--
+  見本（架空）。なろうの新しい話の画面と、話の直しの画面（フォームの id だけが違う。アドレスで替える）。
+  フォームの id と欄の name は docs/設計案_公開日時の貼り込み.md の2章（2026-12-27）のとおり。並び方は仮で、本物の写しではない
+-->
+<main>
+  <a href="/usernovelmanage/top/ncode/1234567/">作品詳細</a>
+  <form id="usernoveldatainputForm" action="#" method="post" onsubmit="window.送られた = true; return false">
+    <input type="text" name="subtitle">
+    <textarea name="preface"></textarea>
+    <textarea id="novel" name="novel"></textarea>
+    <textarea name="postscript"></textarea>
+    <input type="submit" value="下書き保存">
+  </form>
+</main>
+<script>
+  if (!location.pathname.startsWith("/draftepisode/input/")) {
+    document.querySelector("form").id = "usernoveldatamangeForm"; // 綴りはサイトのまま
+    document.querySelector('[name="subtitle"]').value = "第5話 雨の日";
+    document.getElementById("novel").value = "保存してある本文（見本）";
+  }
+</script>
+</body>
+</html>
