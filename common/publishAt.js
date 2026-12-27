@@ -114,7 +114,13 @@
     return `${年}${d.month}月${d.day}日（${曜}）${formatsOf(d).time}`;
   }
 
-  const api = { TOO_SOON_MINUTES, parsePublishAt, formatsOf, fromFields, checkPublishAt, isUntouchedNextHour, labelOf };
+  /** 日付の字（YYYY-MM-DD）を画面に出す字にする。「2027年5月6日」 */
+  function dateLabel(isoDate) {
+    const [年, 月, 日付] = isoDate.split("-").map(Number);
+    return `${年}年${月}月${日付}日`;
+  }
+
+  const api = { TOO_SOON_MINUTES, parsePublishAt, formatsOf, fromFields, checkPublishAt, isUntouchedNextHour, labelOf, dateLabel };
 
   if (typeof module !== "undefined" && typeof module.exports !== "undefined") {
     module.exports = api;

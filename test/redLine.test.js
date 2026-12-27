@@ -867,14 +867,26 @@ describe("ページから集めない（6.79.7 の枠に言い直した一線）
 describe("サイトの表", () => {
   const { SITES, siteById } = require("../content/sites.js");
 
-  it("対応サイトはカクヨム・アルファポリス・note、なろうは枠だけ", () => {
+  it("対応サイトはカクヨム・アルファポリス・note・なろう。なろうは押したときだけ入り、投稿の画面のほかには何もしない", () => {
     // note は 1.2.0（作者の答え 2026-12-06「規約を確かめた上で作ってください」。規約の原文は設計書3章）
     expect(SITES.map((s) => s.id)).toEqual(["kakuyomu", "alphapolis", "note", "narou"]);
     expect(siteById("kakuyomu").supported).toBe(true);
     expect(siteById("alphapolis").supported).toBe(true);
     expect(siteById("note").supported).toBe(true);
-    // なろうの貼り込みは作ってよいと決まった（作者の決定 2026-11-17）が、作る時期は別。それまでは枠だけ（設計書3章）。
-    expect(siteById("narou").supported).toBe(false);
+    // 1.5.0 で、なろうの貼り込みを作った（作者の決定 2026-12-27。それまでは supported: false の枠だけだった。設計書3章）。
+    // 枠を外した代わりに、入り方と範囲をここで固定する
+    const なろう = siteById("narou");
+    expect(なろう.supported).toBe(true);
+    expect(なろう.injectOnPress).toBe(true);
+    expect(なろう.scopeRequired).toBe(true);
+    // 読者のページ（ncode）・ランキング（yomou）など、下位のドメインは含めない
+    expect(なろう.hosts).toEqual(["syosetu.com"]);
+    expect(なろう.exactHost).toBe(true);
+    // どのページにもありそうな形の見当を持たない
+    expect(Object.values(なろう.fields).flatMap((f) => f.selectors.generic)).toEqual([]);
+    // 開いただけで入る範囲には足さない。読み取りの表にも無い
+    expect(JSON.stringify(manifestを読む().content_scripts)).not.toContain("syosetu.com");
+    expect(JSON.stringify(require("../content/statsSites.js").STATS_SITES.map((s) => s.hosts))).not.toContain("syosetu.com");
   });
 
   it("対応サイトには本文欄の指定が要る（欄の指定漏れで黙って違う欄に入れない）", () => {

@@ -2407,6 +2407,7 @@ describe("note は押したときだけ係を入れてから貼り込む（1.2.0
       "common/messages.js",
       "common/guard.js",
       "common/match.js",
+      "common/publishAt.js",
       "common/richText.js",
       "content/sites.js",
       "content/fill.js",
@@ -2429,6 +2430,103 @@ describe("note は押したときだけ係を入れてから貼り込む（1.2.0
     await 片付くまで();
     expect(記録.入れた).toEqual([]);
     expect(記録.ページへ.map((r) => r.type)).toEqual(["fill"]);
+  });
+});
+
+describe("小説家になろうの貼り込みと、話の番号を渡す動きの見分け（1.5.0）", () => {
+  const 小説番号 = "1234567";
+  const 話の編集画面 = `https://syosetu.com/usernoveldatamanage/updateinput/ncode/${小説番号}/noveldataid/8765432/`;
+  const 新しい話 = `https://syosetu.com/draftepisode/input/ncode/${小説番号}/`;
+  const 下書き = "https://syosetu.com/draftepisode/updateinput/draftepisodeid/7654321/";
+  const 原稿 = (足す) => JSON.stringify({ "novelai-post": 1, site: "narou", title: "第1話", body: "本文", ...足す });
+  const 起こす = (クリップボード) => 作り物のChrome({ クリップボード, ページの返事: { fill: { accepted: true } } });
+  const 押す = async (受け口, url) => {
+    受け口.clicked({ id: 7, url });
+    await 片付くまで();
+  };
+  const 入れ終える = async (受け口, url, result = { ok: true, message: "" }) => {
+    受け口.message({ type: "fill-result", result, workIdChecked: false }, { id: "self", tab: { id: 7, active: true }, url });
+    await 片付くまで();
+  };
+  const 渡した番号 = { "novelai-posted": 1, site: "narou", novelNo: 小説番号, episodeId: "8765432" };
+
+  it("新しい話の画面：押したタブにだけ係を入れてから頼む", async () => {
+    const { 記録, 受け口 } = 起こす(原稿({ workId: 小説番号 }));
+    await 押す(受け口, 新しい話);
+    expect(記録.入れた.map((o) => o.target)).toEqual([{ tabId: 7 }]);
+    expect(記録.ページへ).toHaveLength(1);
+    expect(記録.ページへ[0]).toMatchObject({ type: "fill", pageKind: "post", workIdChecked: true });
+  });
+
+  it("話の編集画面で、まだ貼っていない原稿があれば貼り込み、番号は渡さない", async () => {
+    const { 記録, 受け口 } = 起こす(原稿({ workId: 小説番号 }));
+    await 押す(受け口, 話の編集画面);
+    expect(記録.ページへ.map((r) => [r.type, r.pageKind])).toEqual([["fill", "edit"]]);
+    expect(記録.置いた).toBeUndefined();
+  });
+
+  for (const [どこ, 貼った画面] of [["話の編集画面", 話の編集画面], ["新しい話の画面", 新しい話], ["下書きの画面", 下書き]]) {
+    for (const [名, 足す] of [["小説番号つき", { workId: 小説番号 }], ["番号なし", {}], ["札つき・Nコード", { workId: "n1234ab", postRef: "r1" }]]) {
+      it(`${どこ}に貼ったあと、話の編集画面で押すと番号を渡す（${名}の原稿）`, async () => {
+        const { 記録, 受け口 } = 起こす(原稿(足す));
+        await 押す(受け口, 貼った画面);
+        await 入れ終える(受け口, 貼った画面);
+        await 押す(受け口, 話の編集画面);
+        expect(記録.ページへ.map((r) => r.type)).toEqual(["fill"]);
+        const 渡した = JSON.parse(記録.置いた);
+        expect(渡した).toMatchObject(渡した番号);
+        // 受け手との約束：なろうでは題も札も付けない
+        expect("title" in 渡した || "postRef" in 渡した || "workId" in 渡した).toBe(false);
+      });
+    }
+  }
+
+  it("貼ったのと別の原稿をコピーしていれば、また貼り込む", async () => {
+    const { 記録, 受け口 } = 起こす(原稿({ workId: 小説番号 }));
+    await 押す(受け口, 話の編集画面);
+    await 入れ終える(受け口, 話の編集画面);
+    記録.次のクリップボード = 原稿({ workId: 小説番号, title: "第2話" });
+    await 押す(受け口, 話の編集画面);
+    expect(記録.ページへ.map((r) => r.type)).toEqual(["fill", "fill"]);
+    expect(記録.置いた).toBeUndefined();
+  });
+
+  it("手で貼って投稿したあと（コピーしてあるのは普通の文）は、0.20.0 と同じに番号を渡す。ページへは何も頼まない", async () => {
+    for (const 中身 of ["手で貼った本文", "", '{"ほかの":"データ"}']) {
+      const { 記録, 受け口 } = 起こす(中身);
+      await 押す(受け口, 話の編集画面);
+      expect(JSON.parse(記録.置いた), 中身).toMatchObject(渡した番号);
+      expect(記録.ページへ).toEqual([]);
+      expect(記録.入れた).toEqual([]);
+    }
+  });
+
+  it("別のサイト・別の作品の原稿なら、上書きせずに取り違えを言う", async () => {
+    for (const 足す of [{ site: "kakuyomu" }, { workId: "999" }]) {
+      const { 記録, 受け口 } = 起こす(原稿(足す));
+      await 押す(受け口, 話の編集画面);
+      expect(記録.置いた).toBeUndefined();
+      expect(記録.ページへ).toEqual([]);
+      expect(記録.知らせ.at(-1).title).toBe("入れられませんでした");
+    }
+  });
+
+  it("1秒後に欄が戻っていたら「貼った」控えを消し、次に押すとまた貼り込む", async () => {
+    for (const 足す of [{ workId: 小説番号 }, {}]) {
+      const { 記録, 受け口 } = 起こす(原稿(足す));
+      await 押す(受け口, 話の編集画面);
+      await 入れ終える(受け口, 話の編集画面);
+      await 入れ終える(受け口, 話の編集画面, { ok: false, late: true, reason: "not-kept", message: "" });
+      await 押す(受け口, 話の編集画面);
+      expect(記録.ページへ.map((r) => r.type)).toEqual(["fill", "fill"]);
+    }
+  });
+
+  it("作品の管理画面は、原稿をコピーしていても番号を渡すだけ", async () => {
+    const { 記録, 受け口 } = 起こす(原稿({ workId: 小説番号 }));
+    await 押す(受け口, `https://syosetu.com/usernovelmanage/top/ncode/${小説番号}/`);
+    expect(JSON.parse(記録.置いた)).toMatchObject({ "novelai-posted": 1, novelNo: 小説番号 });
+    expect(記録.ページへ).toEqual([]);
   });
 });
 

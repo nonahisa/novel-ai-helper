@@ -127,7 +127,7 @@
         // 同じ失敗になる）ので、両方を新しくしてもらう
         return `この貼り込みデータの版（${result.detail}）には対応していません。統合小説執筆環境ヘルパーと、VS Code の拡張機能「統合小説執筆環境」の片方が古いようです。両方を新しくしてから、もう一度コピーし直してください。`;
       case "unknown-site":
-        return `知らないサイト（${result.detail}）宛てのデータです。統合小説執筆環境ヘルパーが貼り込めるのはカクヨム・アルファポリス・note です。`;
+        return `知らないサイト（${result.detail}）宛てのデータです。統合小説執筆環境ヘルパーが貼り込めるのはカクヨム・アルファポリス・小説家になろう・note です。`;
       default:
         return "クリップボードに貼り込み用のデータがありません。";
     }
@@ -148,7 +148,7 @@
           result.expectedSite
         )}の話の作成画面を開いてから押してください。`;
       case "unsupported-site":
-        // なろうのように、表に枠だけ置いてあるサイト。
+        // 表に枠だけ置いてあるサイト（いまは無い）。
         return `${siteLabel(
           result.expectedSite
         )}への貼り込みには、まだ対応していません。統合小説執筆環境で本文をコピーして、投稿画面の欄へご自分で貼り付けてください。`;
@@ -746,10 +746,76 @@
       .join("");
   }
 
-  function messageForFilled(filled, skipped, chapter, 超えた欄) {
+  /** 公開日時を入れなかった理由（1.5.0。common/publishAt.js の checkPublishAt の結果）。（）の中に入れる短い文 */
+  function publishAtReason(check, siteName, label, time) {
+    switch (check.reason) {
+      case "past":
+        return `${label} は過ぎています`;
+      case "soon":
+        return `${label} まで、もう5分もありません`;
+      case "step":
+        return `${siteName}は${check.stepMinutes}分刻みです。コピーした日時は ${time}`;
+      default:
+        return `${siteName}で選べるのは${check.lastLabel}までです。コピーした日時は ${label}`;
+    }
+  }
+
+  const すぐ公開 = "このまま投稿すると、すぐ公開されます。";
+
+  /** 話の画面で入れたあと、公開日時の画面までに作者がすること（1.5.0。サイトごと） */
+  const 日時までの手 = {
+    kakuyomu: () => "［公開に進む］で「時間を指定」を選んでから、もう一度押してください。",
+    alphapolis: () =>
+      "［下書きで保存する］のあと、「予約公開の設定」を開いて、もう一度押してください。［保存して公開する］を押すと、すぐ公開されます。",
+    narou: (日時も, 番号も) =>
+      `［下書き保存］のあと、［投稿］を押して${[日時も ? "予約掲載設定を「する」" : "", 番号も ? "割り込み投稿を「する」" : ""]
+        .filter((x) => x !== "")
+        .join("、")}にしてから、もう一度押してください。`,
+  };
+
+  /**
+   * 1回目（話の画面）の知らせに添える、公開日時と割り込みの番号のこと（1.5.0）。この画面では入れていないので、必ず言う。
+   *
+   * @param {{siteId:string, siteName:string, hasSchedule:boolean, published:boolean, edit:boolean,
+   *          publishAt?:{label:string, time:string, check:object}, insertAt?:number}} r
+   */
+  function laterFieldsNote(r) {
+    const 日時 = r.publishAt;
+    if (!日時 && r.insertAt === undefined) {
+      return "";
+    }
+    if (!r.hasSchedule) {
+      return `公開日時は入れていません（${r.siteName}の公開日時には対応していません）。${すぐ公開}`;
+    }
+    if (r.published) {
+      return 日時
+        ? `公開済みの話なので、公開日時には触っていません。${r.insertAt === undefined ? "" : "割り込み投稿の番号も入れていません。"}`
+        : "公開済みの話なので、割り込み投稿の番号は入れていません。";
+    }
+    const 行 = [];
+    const 日時も = Boolean(日時) && 日時.check.ok;
+    if (日時も) {
+      行.push(`公開日時（${日時.label}）はまだ入っていません。`);
+    } else if (日時) {
+      行.push(`公開日時は入れていません（${publishAtReason(日時.check, r.siteName, 日時.label, 日時.time)}）。${すぐ公開}`);
+    }
+    if (r.insertAt !== undefined) {
+      行.push(`割り込み投稿の番号（${r.insertAt}）はまだ入っていません。`);
+    }
+    if (日時も || r.insertAt !== undefined) {
+      行.push(日時までの手[r.siteId](日時も, r.insertAt !== undefined));
+      // 直しの画面は、下書きか公開済みかをアドレスで見分けられないサイトがある
+      if (r.edit && r.siteId !== "narou") {
+        行.push("公開済みの話なら、公開日時は変わりません。");
+      }
+    }
+    return 行.join("");
+  }
+
+  function messageForFilled(filled, skipped, chapter, 超えた欄, 日時の文) {
     // 6.79.2-2：送信は必ず作者の手であることを、成功時に毎回伝える。
     // note は締めを pasteFilledNote の1文にする（作者の答え 2026-12-07「note だけの文1つにする」）
-    return `${filledFieldsPart(filled, skipped)}${overMaxLengthNote(超えた欄 || [])}${chapterNote(chapter)}内容を確かめてから、投稿ボタンはご自分で押してください。`;
+    return `${filledFieldsPart(filled, skipped)}${overMaxLengthNote(超えた欄 || [])}${chapterNote(chapter)}${日時の文 || ""}内容を確かめてから、投稿ボタンはご自分で押してください。`;
   }
 
   /**
@@ -781,7 +847,7 @@
    * 保存済みの本文を置き換えるので、字数を並べ、サイトにはまだ保存されないことと、戻し方を言う。
    * 画面の題とコピーした題が違えば、両方を並べる（同じ作品の別の話へ貼っていないか、作者が気づけるように）。
    *
-   * @param {{currentLength:number, newLength:number, screenTitle?:string, newTitle?:string, uncertain?:string[]}} r
+   * @param {{currentLength:number, newLength:number, screenTitle?:string, newTitle?:string, uncertain?:string[], alsoReplaced?:string[]}} r
    */
   function confirmReplace(r) {
     const 字数 = (n) => `${Number(n || 0).toLocaleString("ja-JP")}字`;
@@ -793,6 +859,11 @@
     const 新 = String(r.newTitle || "").trim();
     if (画面 !== "" && 新 !== "" && 画面 !== 新) {
       行.push(`題が違います。画面の題「${画面.slice(0, 80)}」／コピーした題「${新.slice(0, 80)}」。別の話の編集画面でないか確かめてください。`);
+    }
+    // 1.5.0：前書き・後書き（なろう）に入っている文も、同じ押しで置き換わる
+    const ほかの欄 = r.alsoReplaced || [];
+    if (ほかの欄.length > 0) {
+      行.push(`${ほかの欄.join("と")}に入っている文も置き換えます。`);
     }
     const uncertain = r.uncertain || [];
     if (uncertain.length > 0) {
@@ -1375,6 +1446,7 @@
     messageForNotKept,
     overMaxLengthNote,
     messageForFilled,
+    laterFieldsNote,
     filledFieldsPart,
     pasteFilledNote,
     coverRejectedNote,

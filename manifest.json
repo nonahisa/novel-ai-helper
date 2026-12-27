@@ -52,6 +52,7 @@
         "common/messages.js",
         "common/guard.js",
         "common/match.js",
+        "common/publishAt.js",
         "content/sites.js",
         "content/statsSites.js",
         "content/fill.js",

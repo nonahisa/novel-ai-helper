@@ -167,6 +167,8 @@
     "updateinput", "noveldataid", "content", "chapter", "page", "history", "measurements", "reader",
     "annual", "completed", "hot", "posting", "rank", "list", "daily", "weekly", "monthly", "quarter",
     "yearly", "total", "genre", "all", "bungakusyou", "kobo", "read", "index", "save", "genrelist", "type",
+    // 1.5.0：なろうの話の画面と、公開日時の画面
+    "draftepisode", "input", "draftepisodeid", "view", "publish", "schedule",
   ]);
   const MASKED_WORD = "〈語〉";
 
