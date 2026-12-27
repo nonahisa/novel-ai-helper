@@ -115,6 +115,11 @@
     "text-short": "文の一部しか入らなかった（note）",
     "paste-not-accepted": "ページが貼り付けを受けなかった（note）",
     canceled: "確認の窓で取りやめた",
+    // 1.5.0：公開日時の画面
+    "schedule-nothing": "公開日時の無い原稿",
+    "schedule-bad-time": "入れられない公開日時",
+    "schedule-not-chosen": "日時の指定が選ばれていない",
+    "schedule-no-episode": "公開日時を入れる話が決まらない",
     "page-exception": "ページの中で思わぬ失敗",
     "posted-not-here": "話の番号を読めない画面",
     "nothing-to-hand": "渡すものが無い",

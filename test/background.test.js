@@ -2530,6 +2530,82 @@ describe("小説家になろうの貼り込みと、話の番号を渡す動き�
   });
 });
 
+describe("公開日時の画面で押したとき（2回目。1.5.0）", () => {
+  const カクヨムの日時 = `https://kakuyomu.jp/my/works/${作品ID}/episodes/16816927859000000123/publish`;
+  const 話の編集画面 = `https://kakuyomu.jp/my/works/${作品ID}/episodes/16816927859000000123`;
+  const アルファの日時 = "https://www.alphapolis.co.jp/mypage/content/schedule/123456789";
+  const 原稿 = (足す) =>
+    JSON.stringify({ "novelai-post": 1, site: "kakuyomu", workId: 作品ID, title: "第5話", body: "本文", publishAt: "2026-12-28T18:00+09:00", ...足す });
+  const 起こす = (クリップボード) => 作り物のChrome({ クリップボード, ページの返事: { fill: { accepted: true } } });
+  const 押す = async (受け口, url) => {
+    受け口.clicked({ id: 7, url });
+    await 片付くまで();
+  };
+  const 結果が届く = async (受け口, url, result) => {
+    受け口.message({ type: "fill-result", result, workIdChecked: true }, { id: "self", tab: { id: 7, active: true }, url });
+    await 片付くまで();
+  };
+
+  it("カクヨムは manifest で入っているので、係を入れずに頼む", async () => {
+    const { 記録, 受け口 } = 起こす(原稿());
+    await 押す(受け口, カクヨムの日時);
+    expect(記録.入れた).toEqual([]);
+    expect(記録.ページへ).toHaveLength(1);
+    expect(記録.ページへ[0]).toMatchObject({ type: "fill", pageKind: "schedule", workIdChecked: true });
+    expect(記録.ページへ[0].envelope.publishAt).toBe("2026-12-28T18:00+09:00");
+  });
+
+  it("アルファポリスの予約の画面には、押したタブにだけ係を入れる。話の作成画面には入れない（manifest で入っている）", async () => {
+    const { 記録, 受け口 } = 起こす(原稿({ site: "alphapolis", workId: "123456789" }));
+    await 押す(受け口, アルファの日時);
+    expect(記録.入れた.map((o) => o.target)).toEqual([{ tabId: 7 }]);
+    expect(記録.入れた[0].files).toContain("common/publishAt.js");
+    await 結果が届く(受け口, アルファの日時, { ok: true, schedule: true, message: "" });
+    await 押す(受け口, "https://www.alphapolis.co.jp/mypage/novel/save_episode/123456789");
+    expect(記録.入れた).toHaveLength(1);
+    expect(記録.ページへ.map((r) => r.pageKind)).toEqual(["schedule", "post"]);
+  });
+
+  it("日時を入れても「貼った」控えにしない（本文はまだ貼っていないので、話の編集画面では貼り込む）", async () => {
+    const { 記録, 受け口, 貼った控え } = 起こす(原稿());
+    await 押す(受け口, カクヨムの日時);
+    await 結果が届く(受け口, カクヨムの日時, { ok: true, schedule: true, message: "" });
+    expect(貼った控え()).toEqual({});
+    await 押す(受け口, 話の編集画面);
+    expect(記録.ページへ.map((r) => r.pageKind)).toEqual(["schedule", "edit"]);
+  });
+
+  it("本文を貼った控えは、日時の結果（失敗・1秒後の戻り）では消えない", async () => {
+    const { 記録, 受け口 } = 起こす(原稿());
+    await 押す(受け口, 話の編集画面);
+    await 結果が届く(受け口, 話の編集画面, { ok: true, message: "" });
+    await 押す(受け口, カクヨムの日時);
+    await 結果が届く(受け口, カクヨムの日時, { ok: false, schedule: true, reason: "schedule-not-chosen", message: "選んでから" });
+    await 結果が届く(受け口, カクヨムの日時, { ok: false, late: true, schedule: true, reason: "not-kept", message: "戻った" });
+    await 押す(受け口, 話の編集画面);
+    expect(JSON.parse(記録.置いた)).toMatchObject({ "novelai-posted": 1, episodeId: "16816927859000000123" });
+  });
+
+  it("日時の画面で原稿がコピーされていなければ、そう言って止める", async () => {
+    const { 記録, 受け口 } = 起こす("ほかの文");
+    await 押す(受け口, カクヨムの日時);
+    expect(記録.ページへ).toEqual([]);
+    expect(記録.知らせ.at(-1).message).toContain("もう一度");
+    expect(記録.置いた).toBeUndefined();
+  });
+
+  it("止めた理由の札が、押した記録に残る", async () => {
+    const { 受け口, 診断, 記録 } = 起こす(原稿());
+    await 押す(受け口, カクヨムの日時);
+    受け口.message(
+      { type: "fill-result", result: { ok: false, schedule: true, reason: "schedule-bad-time", message: "" }, workIdChecked: true, pressId: 記録.ページへ[0].pressId },
+      { id: "self", tab: { id: 7, active: true }, url: カクヨムの日時 }
+    );
+    await 片付くまで();
+    expect(診断().entries.at(-1)).toMatchObject({ did: "fill", shape: "/my/works/#/episodes/#/publish", result: "stopped", reason: "schedule-bad-time" });
+  });
+});
+
 describe("note のバックアップ（1.4.0。作者の直の一言 2026-12-13「私が開いた画面で押したときだけ既存の記事とマガジンの一覧を読む」）", () => {
   const 一覧 = "https://note.com/notes";
   const 記事 = "https://note.com/project_hisa/n/n1f45b71f797f";

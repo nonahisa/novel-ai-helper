@@ -257,6 +257,58 @@ describe("越えない一線（コードで強制する）", () => {
     検体で自己検査(検体);
   });
 
+  it("ページの丸の選択・チェックを変えず、ボタンの類を欄として扱わない（1.5.0。公開日時の画面）", () => {
+    /*
+      公開日時の画面には「時間を指定」「予約する」の丸と、「完結にする」などのチェック、予約のボタンがある。
+      丸は**選ばれているかを見るだけ**で、選ぶのは作者。ページへ入る係（content/）はどれも変えない。
+      （拡張の説明のページの options.js は、自分の設定のチェックを書くので対象にしない）
+    */
+    const 検体 = [
+      [/\.checked\s*=(?!=)/, "radio.checked = true;"],
+      [/\.defaultChecked\s*=(?!=)/, "radio.defaultChecked = true;"],
+      [/\.selected\s*=(?!=)/, "option.selected = true;"],
+      [/["']checked["']\s*[,\])]/, 'Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "checked");'],
+      [/setAttribute|toggleAttribute/, 'radio.setAttribute("checked", "");'],
+      [/showPicker/, "date.showPicker();"],
+    ];
+    const 係 = 拡張機能のソース().filter((f) => f.相対.startsWith("content/"));
+    expect(係.map((f) => f.相対)).toContain("content/fill.js");
+    expect(違反を探す(係, 規則だけ(検体))).toEqual([]);
+    検体で自己検査(検体);
+
+    // 表が「値を入れる欄」として指す物は、丸・チェック・ボタンを指していない。丸を指すのは、見るだけの chosen だけ
+    const { SITES } = require("../content/sites.js");
+    const 日時の画面 = SITES.filter((s) => s.schedule).map((s) => s.schedule);
+    expect(日時の画面).toHaveLength(3);
+    for (const s of 日時の画面) {
+      const 入れる欄 = s.parts.map((p) => p.selector).concat(s.insertAt || []);
+      for (const 選択子 of 入れる欄) {
+        expect(選択子).toMatch(/^(?:input|select)[.[]/);
+        expect(選択子).not.toMatch(/radio|checkbox|submit|button|scheduleMethod|name="reserve"|name="end"/);
+      }
+    }
+    // chosen を使うのは fill.js の1か所で、選ばれているかを見るだけ
+    const 貼り込み = 係.find((f) => f.相対 === "content/fill.js").中身;
+    expect(貼り込み.match(/決まり\.chosen/g)).toHaveLength(1);
+    expect(貼り込み).toMatch(/const 丸 = document\.querySelector\(決まり\.chosen\);/);
+    for (const 行 of 貼り込み.split("\n").filter((l) => /丸(?![ぁ-ん])/.test(l) && !/const 丸 =/.test(l))) {
+      expect(行.trim()).toMatch(/^if \(丸 && (?:丸\.checked !== true|見つけた\.every\(\(els\) => els\.length === 1\))\) \{$/);
+    }
+    // 欄に値を入れる前の最後の関門が、丸・チェック・ボタンを断る
+    const { isSafeTarget } = require("../common/guard.js");
+    for (const type of ["radio", "checkbox", "submit", "button", "image", "reset", "hidden", "password"]) {
+      expect(isSafeTarget({ type }), type).toBe(false);
+    }
+  });
+
+  it("手で打てない（読み取り専用の）欄へ値を入れてよいのは、なろうの予約の日付だけ（1.5.0）", () => {
+    // 読み取り専用の欄には書かない、という関門（guard.js）は変えていない。日付を選ぶ部品の欄だけを、表で名指しして許す
+    const { SITES } = require("../content/sites.js");
+    const 許す = SITES.flatMap((s) => (s.schedule ? s.schedule.parts : [])).filter((p) => p.readOnlyOk);
+    expect(許す.map((p) => p.selector)).toEqual(['input[name="reserve_date"]']);
+    expect(require("../common/guard.js").isSafeTarget({ type: "text", readOnly: true })).toBe(false);
+  });
+
   it("画像を落とす出来事（DragEvent）は、note の扉絵の1か所（content/fill.js の placeCover）だけ（1.3.0）", () => {
     /*
       1.3.0 の note の扉絵（作者の答え 2026-12-12「その形で作る」）。題の上の絵のボタンへ画像を「落とし」、

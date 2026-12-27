@@ -43,6 +43,11 @@
     return Array.isArray(site.editPagePatterns) && site.editPagePatterns.some((re) => re.test(pathname));
   }
 
+  /** パスが「公開日時の画面」の形かどうか（1.5.0）。話の画面とは別の画面で、日時だけを入れる */
+  function isSchedulePage(pathname, site) {
+    return Boolean(site.schedule) && site.schedule.pagePatterns.some((re) => re.test(pathname));
+  }
+
   /** 作品の番号を、アドレスでなくページのリンクで照らす画面か（1.5.0。なろうの下書き） */
   function workIdIsOnPage(pathname, site) {
     return Boolean(site.workIdOnPage) && site.workIdOnPage.pagePatterns.some((re) => re.test(pathname));
@@ -97,7 +102,14 @@
     }
 
     // 0.20.0：話の編集画面も貼り込み先にする。どちらの画面かは pageKind で持ち回る（編集なら置き換えの確認を毎回出す）
-    const pageKind = isPostPage(parsed.pathname, site) ? "post" : isEditPage(parsed.pathname, site) ? "edit" : null;
+    // 1.5.0：公開日時の画面（schedule）。題と本文には触らず、日時だけを入れる
+    const pageKind = isPostPage(parsed.pathname, site)
+      ? "post"
+      : isEditPage(parsed.pathname, site)
+        ? "edit"
+        : isSchedulePage(parsed.pathname, site)
+          ? "schedule"
+          : null;
     if (pageKind === null) {
       return fail("not-post-page", { expectedSite: envelope.site });
     }
@@ -142,7 +154,7 @@
     };
   }
 
-  const api = { hostMatches, siteForHost, isPostPage, isEditPage, workIdIsOnPage, extractWorkId, checkTarget };
+  const api = { hostMatches, siteForHost, isPostPage, isEditPage, isSchedulePage, workIdIsOnPage, extractWorkId, checkTarget };
 
   if (typeof module !== "undefined" && typeof module.exports !== "undefined") {
     module.exports = api;

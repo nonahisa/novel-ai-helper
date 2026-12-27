@@ -857,7 +857,9 @@ async function 貼り込む(tab, url, 読んだもの) {
   // 1.2.0：manifest で入らないサイト（note。1.5.0 から なろうも）は、押したこのタブにだけ係を入れてから頼む（activeTab＋scripting。
   // 作者の答え 2026-12-06「押したときだけ入る形」）。入れられなければ頼まない
   const サイト = Sites.siteById(envelope.site);
-  if (サイト && サイト.injectOnPress === true) {
+  // 1.5.0：公開日時の画面は、サイトの中でもその画面だけが manifest の外のことがある（アルファポリス）
+  const 日時の画面 = target.pageKind === "schedule";
+  if (サイト && (サイト.injectOnPress === true || (日時の画面 && サイト.schedule.injectOnPress === true))) {
     const 入れた = await 押したタブへ係を入れる(tab.id, "貼り込み");
     if (!入れた) {
       知らせる("fill", false, Messages.PAGE.notReady, "page-not-ready");
@@ -866,7 +868,10 @@ async function 貼り込む(tab, url, 読んだもの) {
   }
 
   // 0.20.0：貼り込めたら控える封筒（本文は持たない）。結果が届いたときに、作品ごとの最後の1件へ移す
-  await 貼る前の控えを置く(tab.id, envelope, url);
+  // 公開日時の画面では本文を貼らないので控えない（控えると、次に話の編集画面で押したときに貼らずに番号を渡してしまう）
+  if (!日時の画面) {
+    await 貼る前の控えを置く(tab.id, envelope, url);
+  }
 
   // 結果は、ページ側が終わったあとに "fill-result" で届く（下の受け口）。
   // ここで待たないのは、確認のダイアログのあいだに裏方が止められても、結果を取りこぼさないため
@@ -878,7 +883,8 @@ async function 貼り込む(tab, url, 読んだもの) {
     pressId,
     workIdChecked: target.workIdChecked === true,
     // 0.20.0：話の編集画面なら、ページ側が置き換えの確認を毎回出す
-    pageKind: target.pageKind === "edit" ? "edit" : "post",
+    // 1.5.0：公開日時の画面（schedule）なら、日時だけを入れる
+    pageKind: target.pageKind,
   });
   if (!受けた || 受けた.accepted !== true) {
     知らせる("fill", false, Messages.PAGE.notReady, "page-not-ready");
@@ -2577,7 +2583,9 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
     // （残すと、話の編集画面でもう一度押したときに、貼り直さず話の番号を渡してしまう）
     お知らせを出す("fill", false, String(request.result.message || ""));
     押した記録の結果を直す(request.pressId, false, 札だけ(request.result.reason));
-    貼った控えを捨てる(sender.url || (sender.tab && sender.tab.url));
+    if (request.result.schedule !== true) {
+      貼った控えを捨てる(sender.url || (sender.tab && sender.tab.url));
+    }
     return false;
   }
   if (request.type === "fill-result" && request.result) {
@@ -2590,7 +2598,7 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
     お知らせを出す("fill", request.result.ok === true, 但し書き + (request.result.message || ""));
     // 1.1.0：押しの記録の「結果待ち」を直す。札はページが返した表のものだけ（ほかは「そのほか」）
     押した記録の結果を直す(request.pressId, request.result.ok === true, 札だけ(request.result.reason));
-    if (request.result.ok === true) {
+    if (request.result.ok === true && request.result.schedule !== true) {
       貼った控えへ移す(sender.tab && sender.tab.id);
     } else {
       // 断られた・入れられなかった貼り込みの控えは残さない（PRIVACY の「作品ごとに最後の1件」を保つ）

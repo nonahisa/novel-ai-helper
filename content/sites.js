@@ -39,6 +39,13 @@
  * - schedule         : 公開日時を入れる画面（任意。1.5.0）。話の画面とは別の画面で、2回目に押したときに日時だけを入れる
  *   - pagePatterns   : その画面のパス
  *   - injectOnPress  : その画面が manifest の入る範囲に無く、押したときだけ係を入れるなら true
+ *   - chosen         : 作者が選ぶ丸（「時間を指定」「する」）。**選ばれているかを見るだけで、選ばない**
+ *   - opensInPage    : 欄が、作者が画面のボタンを押してから出るなら true（欄が無くても、形が変わったとはみなさない）
+ *   - parts          : 日時の欄。selector と、入れる形（format は common/publishAt.js の formatsOf の名、number は選択肢の数）。
+ *                      maxFromField は欄の max も上限に使う印。readOnlyOk は、手では打てない（読み取り専用の）欄だが値を入れてよい印
+ *   - rowPerEpisode  : 下書きの話ごとに欄が並ぶなら、欄の name の形。題がちょうど1つ合った行にだけ入れる
+ *   - startsAtNextHour : 初めから次のちょうどの時刻が入っているなら true（その値のままなら、置き換えを訊かない）
+ *   - insertAt       : 割り込みの番号の欄（なろう）
  *   - stepMinutes・maxDays : 時刻の刻み（分）と、何日先まで選べるか（分からなければ書かない）
  * - workIdOnPage     : アドレスに作品の番号が無い画面で、番号を照らすリンク（1.5.0。なろうの下書き）。
  *                      pagePatterns の画面で、字が linkText のリンクの行き先から linkPattern で取り出す
@@ -57,6 +64,12 @@
       // 2026-12-27 作者の Chrome で見た。［公開に進む］の先の画面。刻みは1分、1年先まで（欄の max でも見る）
       schedule: {
         pagePatterns: [/^\/my\/works\/\d+\/episodes\/\d+\/publish\/?$/],
+        chosen: 'input[name="scheduleMethod"][value="pickDateTime"]',
+        parts: [
+          { selector: 'input[type="date"][name="scheduleDate"]', format: "isoDate", maxFromField: true },
+          { selector: 'input[type="text"][name="scheduleTime"]', format: "time" },
+        ],
+        startsAtNextHour: true,
         stepMinutes: 1,
         maxDays: 365,
       },
@@ -113,6 +126,8 @@
       // 2026-12-27 作者の Chrome で見た。作品の「予約公開の設定」。何日先まで選べるかは見ていない
       schedule: {
         pagePatterns: [/^\/mypage\/content\/schedule\/\d+\/?$/],
+        parts: [{ selector: "input.datepicker", format: "dateTime" }],
+        rowPerEpisode: /^data\[\d+\]\[scheduled\]$/,
         injectOnPress: true,
         stepMinutes: 10,
       },
@@ -289,6 +304,14 @@
       // ［投稿］を押すと出る窓。130日先はカレンダーの上限
       schedule: {
         pagePatterns: [/^\/draftepisode\/view\/draftepisodeid\/\d+\/?$/],
+        chosen: 'input[name="reserve"][value="on"]',
+        opensInPage: true,
+        parts: [
+          { selector: 'input[name="reserve_date"]', format: "slashDate", readOnlyOk: true },
+          { selector: 'select[name="reserve_hour"]', number: "hour" },
+          { selector: 'select[name="reserve_minutes"]', number: "minute" },
+        ],
+        insertAt: 'input[type="number"][name="interrupt_no"]',
         injectOnPress: true,
         stepMinutes: 10,
         maxDays: 130,

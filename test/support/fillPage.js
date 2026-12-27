@@ -109,12 +109,15 @@ export function 押す(ページ, 封筒, { url, 確認の答え = true, いま 
   const 知らせ = [];
   const 確認の文 = [];
   const あとで = [];
+  // いま・確認の答えは、関数でも渡せる（確認の窓のあいだに時が進む場面のため）
+  const 読む値 = (v) => (typeof v === "function" ? v() : v);
   class 止めた時計 extends Date {
     constructor(...a) {
-      super(...(a.length === 0 ? [いま] : a));
+      const 今 = 読む値(いま);
+      super(...(a.length === 0 ? [今] : a));
     }
     static now() {
-      return new Date(いま).getTime();
+      return new Date(読む値(いま)).getTime();
     }
   }
   const 場 = {
@@ -125,7 +128,7 @@ export function 押す(ページ, 封筒, { url, 確認の答え = true, いま 
     setTimeout: (f, ms) => (ms > 0 ? あとで.push(f) : f()),
     document: ページ,
     location: new URL(url),
-    window: { confirm: (文) => (確認の文.push(文), 確認の答え) },
+    window: { confirm: (文) => (確認の文.push(文), 読む値(確認の答え)) },
     HTMLInputElement: class {},
     HTMLTextAreaElement: class {},
     HTMLSelectElement: class {},
