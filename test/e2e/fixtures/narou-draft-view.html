@@ -4,11 +4,14 @@
 <body>
 <!--
   見本（架空）。なろうの下書きの画面と、［投稿］を押すと出る窓。欄の name・値の形は docs/設計案_公開日時の貼り込み.md の2章と
-  3の2（2026-12-27）のとおり。題の置き場・窓の作りは仮で、本物の写しではない
+  3の2（2026-12-27）のとおり。題の置き場（印と同じ囲みの裸の字）は 2026-12-27 に見た形。
+  窓の作りは仮で、本物の写しではない
 -->
 <main>
   <a href="https://syosetu.com/usernovelmanage/top/ncode/1234567/">作品詳細</a>
-  <h2>第5話 雨の日</h2>
+  <div><span>下書き</span>
+第5話 雨の日
+</div>
   <button type="button" id="open">投稿</button>
   <form id="window" hidden action="#" method="post" onsubmit="window.送られた = true; return false">
     <label><input type="radio" name="reserve" value="off" checked> しない</label>

@@ -82,6 +82,12 @@ describe("カクヨムの公開日時（1.5.0）", () => {
     expect(知らせ[0].workIdChecked).toBe(true);
   });
 
+  it("本物の初めの値（21:36 に開くと 23:00）のままなら訊かない", () => {
+    const 画面 = カクヨム({ 時刻: "23:00" });
+    expect(カクヨムへ(画面, {}, { いま: "2026-12-27T12:36:00.000Z" }).確認の文).toEqual([]);
+    expect(画面.time.value).toBe("18:10");
+  });
+
   it("1分刻みを受ける", () => {
     const 画面 = カクヨム();
     expect(カクヨムへ(画面, { publishAt: "2026-12-28T18:05+09:00" }).結果.ok).toBe(true);
@@ -250,14 +256,15 @@ describe("アルファポリスの公開日時（1.5.0）", () => {
 
 /* ---------------- 小説家になろう ---------------- */
 const なろうのURL = "https://syosetu.com/draftepisode/view/draftepisodeid/7654321/";
-function なろう({ 予約 = true, 割り込み = true, 日付 = "", 時 = 24, 分 = [0, 10, 20, 30, 40, 50], 番号 = "", 窓 = true, 小説番号 = "1234567" } = {}) {
+function なろう({ 予約 = true, 割り込み = true, 日付 = "", 時 = 24, 分 = [0, 10, 20, 30, 40, 50], 番号 = "", 窓 = true, 小説番号 = "1234567", 画面の題 = 題 } = {}) {
   const date = 要素("input", { type: "text", name: "reserve_date", value: 日付, readonly: true, hidden: !予約 });
   const hour = 要素("select", { name: "reserve_hour", hidden: !予約 }, [選択肢(""), ...Array.from({ length: 時 }, (_, i) => 選択肢(String(i)))]);
   const minute = 要素("select", { name: "reserve_minutes", hidden: !予約 }, [選択肢(""), ...分.map((n) => 選択肢(String(n).padStart(2, "0")))]);
   const no = 要素("input", { type: "number", name: "interrupt_no", value: 番号, hidden: !割り込み });
   const ページ = 要素("html", {}, [
     要素("a", { href: `https://syosetu.com/usernovelmanage/top/ncode/${小説番号}/` }, [], "作品詳細"),
-    要素("h2", {}, [], 題),
+    // 本物（2026-12-27）は「下書き」の印と同じ囲みの中に、題が裸の字で置かれている
+    要素("div", {}, [要素("span", {}, [], "下書き")], `\n${画面の題}\n`),
     ...(窓
       ? [
           要素("form", {}, [
@@ -286,6 +293,11 @@ describe("なろうの公開日時と割り込みの番号（1.5.0）", () => {
     触っていない(画面.ページ, [画面.date, 画面.hour, 画面.minute]);
     expect(結果.ok).toBe(true);
     expect(知らせ[0].workIdChecked).toBe(true);
+  });
+
+  it("題が「下書き」の印と同じ囲みの裸の字でも、見つける。違う題なら訊く", () => {
+    expect(なろうへ(なろう()).確認の文).toEqual([]);
+    expect(なろうへ(なろう({ 画面の題: `${題}の続き` })).確認の文[0]).toContain("この画面に見つかりません");
   });
 
   it("0時0分も選べる（空の選択肢を0と取り違えない）", () => {

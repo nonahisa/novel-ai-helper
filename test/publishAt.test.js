@@ -80,7 +80,11 @@ describe("サイトの欄の形にする・欄の形から読む", () => {
     expect(P.fromFields("あした", "18", "10")).toBeNull();
   });
 
-  it("次のちょうどの時刻まで（カクヨムの初めの値）を見分ける", () => {
+  it("1時間より先で最初のちょうどの時刻まで（カクヨムの初めの値）を見分ける", () => {
+    // 2026-12-27 21:36 に、本物の画面で 23:00 が入っていた
+    const 夜 = new Date("2026-12-27T12:36:00.000Z");
+    expect(P.isUntouchedNextHour(日時("2026-12-27T23:00"), 夜)).toBe(true);
+    expect(P.isUntouchedNextHour(日時("2026-12-28T00:00"), 夜)).toBe(false);
     expect(P.isUntouchedNextHour(日時("2026-12-27T13:00"), いま)).toBe(true);
     // 画面を開いたあとに時がまたいだとき
     expect(P.isUntouchedNextHour(日時("2026-12-27T12:00"), いま)).toBe(true);

@@ -772,14 +772,22 @@
 
   const 題をならす = (v) => String(v || "").replace(/\s+/g, " ").trim();
 
-  /** その囲みの中に、題とちょうど同じ字の、見えている要素があるか。比べるだけで外へは出さない */
+  /**
+   * その囲みの中に、題とちょうど同じ字の、見えている要素があるか。比べるだけで外へは出さない。
+   * なろうの下書きの画面は、「下書き」の印と同じ囲みに題が裸の字で置かれている（2026-12-27 に見た）ので、
+   * 囲みの字の全部だけでなく、囲みに直に置かれた字の1つずつとも比べる
+   */
   function 題が出ているか(囲み, 題) {
     const 目当て = 題をならす(題);
     const 字でない = ["SCRIPT", "STYLE", "TEXTAREA", "OPTION", "SELECT"];
     return (
       目当て !== "" &&
       Array.from(囲み.querySelectorAll("*")).some(
-        (el) => !字でない.includes(el.tagName) && 題をならす(el.textContent) === 目当て && isVisible(el)
+        (el) =>
+          !字でない.includes(el.tagName) &&
+          (題をならす(el.textContent) === 目当て ||
+            Array.from(el.childNodes).some((n) => n.nodeType === 3 && 題をならす(n.data) === 目当て)) &&
+          isVisible(el)
       )
     );
   }

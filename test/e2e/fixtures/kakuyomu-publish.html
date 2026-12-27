@@ -20,9 +20,9 @@
   </form>
 </main>
 <script>
-  // 初めの値は次のちょうどの時刻、上限は1年先（日本時間）
+  // 初めの値は1時間より先で最初のちょうどの時刻（21:36 に 23:00）、上限は1年先（日本時間）
   const 日本 = (ms) => new Date(ms + 9 * 3600e3).toISOString();
-  const 次 = 日本(Math.floor(Date.now() / 3600e3) * 3600e3 + 3600e3);
+  const 次 = 日本(Math.floor(Date.now() / 3600e3) * 3600e3 + 2 * 3600e3);
   const 日 = document.querySelector('[name="scheduleDate"]');
   日.value = 次.slice(0, 10);
   日.max = 日本(Date.now() + 365 * 24 * 3600e3).slice(0, 10);

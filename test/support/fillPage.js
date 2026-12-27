@@ -35,8 +35,10 @@ function 合う(el, 単純) {
 export function 要素(tag, attrs = {}, 子たち = [], 字 = "") {
   let 選ばれている = attrs.checked === true;
   const el = {
+    nodeType: 1,
     tagName: tag.toUpperCase(),
     children: 子たち,
+    childNodes: [...(字 === "" ? [] : [{ nodeType: 3, data: 字 }]), ...子たち],
     parentElement: null,
     value: attrs.value !== undefined ? attrs.value : "",
     id: attrs.id || "",

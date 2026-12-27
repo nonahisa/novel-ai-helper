@@ -44,7 +44,7 @@
  *   - parts          : 日時の欄。selector と、入れる形（format は common/publishAt.js の formatsOf の名、number は選択肢の数）。
  *                      maxFromField は欄の max も上限に使う印。readOnlyOk は、手では打てない（読み取り専用の）欄だが値を入れてよい印
  *   - rowPerEpisode  : 下書きの話ごとに欄が並ぶなら、欄の name の形。題がちょうど1つ合った行にだけ入れる
- *   - startsAtNextHour : 初めから次のちょうどの時刻が入っているなら true（その値のままなら、置き換えを訊かない）
+ *   - startsAtNextHour : 初めから、1時間より先で最初のちょうどの時刻が入っているなら true（その値のままなら、置き換えを訊かない）
  *   - insertAt       : 割り込みの番号の欄（なろう）
  *   - stepMinutes・maxDays : 時刻の刻み（分）と、何日先まで選べるか（分からなければ書かない）
  * - workIdOnPage     : アドレスに作品の番号が無い画面で、番号を照らすリンク（1.5.0。なろうの下書き）。
