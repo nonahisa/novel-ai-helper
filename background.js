@@ -49,6 +49,7 @@
  */
 importScripts(
   "common/messages.js",
+  "common/publishAt.js",
   "common/envelope.js",
   "common/match.js",
   "content/sites.js",

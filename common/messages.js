@@ -106,6 +106,22 @@
           return "貼り込みデータに 10MB を超える画像があります（note に載せられる画像は1枚 10MB まで）。画像を小さくしてから、もう一度コピーし直してください。";
         }
         return "貼り込みデータの画像の形が合っていません（JPEG・PNG・GIF だけを渡せます）。VS Code の拡張機能「統合小説執筆環境」を新しくしてから、もう一度コピーし直してください。";
+      case "bad-publishAt":
+      case "bad-preface":
+      case "bad-postscript":
+      case "bad-insertAt": {
+        // 1.5.0。送る側の作りの崩れなので、コピーし直すだけでは直らない
+        const 欄の名 = {
+          "bad-publishAt": "公開日時",
+          "bad-preface": "前書き",
+          "bad-postscript": "後書き",
+          "bad-insertAt": "割り込み投稿の番号",
+        }[result.reason];
+        if (typeof result.detail === "string" && result.detail.startsWith("too-long")) {
+          return `貼り込もうとしている${欄の名}が長すぎます（${Number(result.detail.split(":")[1]).toLocaleString("ja-JP")}字。2万字まで）。短くしてから、もう一度コピーし直してください。`;
+        }
+        return `貼り込みデータの${欄の名}の形が合っていないので、何もしませんでした。コピーした側のアプリを新しくしてから、もう一度コピーし直してください。`;
+      }
       case "bad-version":
         // どちらが古いかはここでは決められない（データが新しすぎても古すぎても
         // 同じ失敗になる）ので、両方を新しくしてもらう
