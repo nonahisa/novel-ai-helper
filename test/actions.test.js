@@ -608,6 +608,16 @@ describe("note のバックアップの合図（1.4.0。統合と決めた形 20
     expect(Messages.messageForNoteBackupCopied(封, { unknownTotal: true })).toContain(Messages.NOTE_BACKUP.unknownTotal);
     expect(Messages.messageForNoteBackupCopied(封, {})).toBe("公開中の記事 2件の一覧をクリップボードへコピーしました。いま画面に出ている分だけです。");
   });
+
+  it("画面の「52 記事」より少なければ、知らせの後ろが切れても見えるよう、頭で数と次の手を言う（1.5.0）", () => {
+    const 封 = { kind: "list", articles: [{}, {}] };
+    expect(Messages.messageForNoteBackupCopied(封, { screenTotal: 52, handed: true })).toMatch(
+      /^公開中の記事 2件（画面では全部で 52記事）。残りが下書きでなければ、下まで送ってからもう一度押してください。\n一覧を統合小説執筆環境へ渡しました。/
+    );
+    expect(Messages.messageForNoteBackupCopied(封, { screenTotal: 52 })).toMatch(/\n一覧をクリップボードへコピーしました。$/);
+    // 全部出ているなら、足りないとは言わない
+    expect(Messages.messageForNoteBackupCopied(封, { screenTotal: 2 })).toBe("公開中の記事 2件の一覧をクリップボードへコピーしました。");
+  });
 });
 
 describe("note の画面（1.4.0）", () => {

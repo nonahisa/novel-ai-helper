@@ -1529,6 +1529,7 @@ async function noteを読んで渡す(tab, 画面, 渡す) {
     Messages.messageForNoteBackupCopied(封.envelope, {
       partial: 画面.kind === "magazine" && 読んだ.partial === true,
       unknownTotal: 画面.kind === "magazine" && 読んだ.unknownTotal === true,
+      screenTotal: 画面.kind === "list" ? 読んだ.screenTotal : undefined,
       dropped: 読んだ.dropped,
       registered: 登録.name,
       registerFailed: 登録.failed === true,

@@ -62,6 +62,21 @@
     return undefined;
   }
 
+  /**
+   * 記事の一覧の画面に出ている「52 記事」の数（2026-12-28 に作者の画面で見た字。下書きも入るのかは分からない）。知らせに使うだけで、
+   * 封筒には入れない。字がちょうど「N 記事」の要素だけを見て、違う数が2つあれば読まない
+   */
+  function 画面の記事数() {
+    const 数 = new Set();
+    for (const e of Array.from(document.querySelectorAll("*"))) {
+      const m = /^(\d[\d,]{0,8}) ?記事$/.exec(字(e));
+      if (m && !題の中(e)) {
+        数.add(Number(m[1].replace(/,/g, "")));
+      }
+    }
+    return 数.size === 1 ? Array.from(数)[0] : undefined;
+  }
+
   /** 自分の記事の一覧：公開中の記事だけ（下書きは画面に番号が無い。作者の答え「一覧では公開中だけ渡す」） */
   function 記事の一覧() {
     const articles = [];
@@ -95,7 +110,8 @@
     if (account) {
       data.account = account;
     }
-    return { ok: true, kind: "list", data };
+    const 全部 = 画面の記事数();
+    return 全部 === undefined ? { ok: true, kind: "list", data } : { ok: true, kind: "list", data, screenTotal: 全部 };
   }
 
   /**

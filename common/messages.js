@@ -1136,14 +1136,22 @@
   /**
    * 置けたときの文。何をいくつ置いたかを言う。
    * @param {object} envelope 置いた封筒（common/noteBackup.js の makeBackupEnvelope）
-   * @param {{partial?:boolean, registered?:string}} extra
+   * @param {{partial?:boolean, registered?:string, screenTotal?:number}} extra screenTotal は、記事の一覧の画面に出ている数
    */
   function messageForNoteBackupCopied(envelope, extra) {
     const e = envelope || {};
     const x = extra || {};
     const 数 = (list) => (Array.isArray(list) ? list.length : 0);
+    // 1.5.0：画面の「52 記事」より少なければ、お知らせの後ろが切れても見えるよう、いちばん先に言う
+    const 画面の数 = e.kind === "list" && Number.isInteger(x.screenTotal) ? x.screenTotal : null;
+    const 足りない = 画面の数 !== null && 数(e.articles) < 画面の数;
+    const 頭 = 足りない
+      ? `公開中の記事 ${数(e.articles)}件（画面では全部で ${画面の数}記事）。残りが下書きでなければ、下まで送ってからもう一度押してください。\n`
+      : "";
     let 何;
-    if (e.kind === "list") {
+    if (足りない) {
+      何 = "一覧";
+    } else if (e.kind === "list") {
       何 = `公開中の記事 ${数(e.articles)}件の一覧`;
     } else if (e.kind === "magazines") {
       何 = `マガジン ${数(e.magazines)}件の一覧`;
@@ -1159,14 +1167,15 @@
     const 断り =
       e.kind === "article"
         ? "有料の記事は、いま画面に出ている分だけです。"
-        : e.kind === "list" || e.kind === "magazines"
+        : (e.kind === "list" && 画面の数 === null) || e.kind === "magazines"
           ? "いま画面に出ている分だけです。"
           : "";
     let 文 =
-      x.handed === true
+      頭 +
+      (x.handed === true
         ? `${何}を統合小説執筆環境へ渡しました。${断り}${もう一度押す}` +
           `前に出ても何も始まらないときは、統合小説執筆環境を${NOTE_BACKUP.importVersion ? ` ${NOTE_BACKUP.importVersion} 以上` : "最新のバージョン"}に更新してください（クリップボードに入っています）。`
-        : `${何}をクリップボードへコピーしました。${断り}`;
+        : `${何}をクリップボードへコピーしました。${断り}`);
     if (x.partial === true) {
       文 += `\n${NOTE_BACKUP.partial}`;
     }
