@@ -135,6 +135,11 @@ describe("受け手の HTML を、決めたタグだけで組み直す（sanitiz
     );
   });
 
+  it("箇条書きの階層（入れ子の ul・ol）は、そのまま残す（受け手が次のバージョンで送る形。2026-12-27）", () => {
+    const html = "<ul><li>親<ul><li>子<ol><li>孫</li></ol></li></ul></li><li>次</li></ul>";
+    expect(RichText.sanitizeToSegments(html).segments).toEqual([{ kind: "html", html }]);
+  });
+
   it("リンクは https の href だけを残す（ほかの属性は落とす）", () => {
     const r = RichText.sanitizeToSegments('<p><a href="https://example.com/a?b=1&amp;c=2" target="_blank" onclick="x">字</a></p>');
     expect(r.segments[0].html).toBe('<p><a href="https://example.com/a?b=1&amp;c=2">字</a></p>');
