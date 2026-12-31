@@ -723,6 +723,16 @@ describe("ページから集めない（6.79.7 の枠に言い直した一線）
     検体で自己検査(検体);
   });
 
+  it("自分の作品の一覧の封筒を組み立てるのは1か所だけで、なろう本体・ネオページは読まない（D0215）", () => {
+    const 検体 = [[/novelai-own-works/, 'const e = { "novelai-own-works": 1 };']];
+    // messages.js は説明の注記だけ、background.js は案内の注記だけ（組み立ては common/ownWorks.js）
+    expect(違反を探す(許したファイルを外す(拡張機能のソース(), ["common/ownWorks.js", "common/actions.js", "background.js"]), 規則だけ(検体))).toEqual([]);
+    検体で自己検査(検体);
+    // 一覧を読める画面は、本人しか開けないアルファポリスの作品管理の一覧だけ
+    const 一覧 = require("../content/statsSites.js").STATS_SITES.flatMap((s) => (s.readPages || []).filter((p) => p.multiWork).map((p) => [s.id, p.kind, p.ownerOnly]));
+    expect(一覧).toEqual([["alphapolis", "list", true]]);
+  });
+
   it("章立ての読み取り係は、カクヨムの作品管理の画面にだけ入り、数（PV・応援）を封筒へ入れない（0.13.0）", () => {
     const manifest = manifestを読む();
     const 入る = manifest.content_scripts.filter((c) => (c.js || []).includes("content/chapterRead.js"));

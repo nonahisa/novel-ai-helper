@@ -3194,3 +3194,43 @@ describe("「入れました」のあとで、ページが欄を戻したとき�
     expect(記録.ページへ.map((r) => r.type)).toEqual(["fill", "fill"]);
   });
 });
+
+describe("自分の作品の一覧（D0215）", () => {
+  const 一覧 = "https://www.alphapolis.co.jp/mypage/content";
+  const 読めた一覧 = { ok: true, siteId: "alphapolis", hasMore: false, works: [{ workId: "600000001", title: "霧の港" }] };
+  const 登録 = { helperState: { items: [], ownWorks: [{ siteId: "kakuyomu", workId: "11", how: "owner-page", addedAt: "2026-12-01T00:00:00.000Z" }], pending: null, handed: null } };
+
+  it("右クリックの項目は、アルファポリスの作品管理の一覧と、アイコンのほうにだけ作る", () => {
+    const { 記録, 受け口 } = 作り物のChrome();
+    受け口.installed({ reason: "update" });
+    const 項目 = (id) => 記録.作った項目たち.find((o) => o.id === id);
+    expect(項目("novelai-helper-own-works").documentUrlPatterns).toEqual([一覧, `${一覧}?*`]);
+    for (const s of ["kakuyomu", "alphapolis", "narouFun"]) {
+      expect(項目(`novelai-helper-registered-${s}`)).toMatchObject({ parentId: "novelai-helper-registered", contexts: ["action"] });
+    }
+  });
+
+  it("一覧で選ぶと読んで置き、VS Code を呼ぶ。読めなければ何も置かない", async () => {
+    const 良い = 作り物のChrome({ ページの返事: { "read-own-works": 読めた一覧 } });
+    良い.受け口.menu({ menuItemId: "novelai-helper-own-works" }, { id: 7, url: 一覧 });
+    await 片付くまで();
+    expect(JSON.parse(良い.記録.置いた)).toMatchObject({ "novelai-own-works": 1, site: "alphapolis", source: "list", works: 読めた一覧.works });
+    expect(良い.記録.向けたURL).toEqual(["vscode://nonahisa.novel-ai-assistant/import-own-works"]);
+    expect(良い.状態().items).toEqual([]);
+
+    const 悪い = 作り物のChrome({ ページの返事: { "read-own-works": { ok: false, reason: "no-works" } } });
+    悪い.受け口.menu({ menuItemId: "novelai-helper-own-works" }, { id: 7, url: 一覧 });
+    await 片付くまで();
+    expect(悪い.記録.置いた).toBeUndefined();
+    expect(悪い.記録.向けたURL).toEqual([]);
+  });
+
+  it("登録した作品はページに頼まずに並べる。題が分からなければ、置かずにそう言う", async () => {
+    const { 記録, 受け口 } = 作り物のChrome({ 保存: 登録 });
+    受け口.menu({ menuItemId: "novelai-helper-registered-kakuyomu" }, { id: 7, url: "https://example.com/" });
+    await 片付くまで();
+    expect(記録.ページへ).toEqual([]);
+    expect(記録.置いた).toBeUndefined();
+    expect(記録.知らせ.at(-1).message).toContain("題が分からない");
+  });
+});

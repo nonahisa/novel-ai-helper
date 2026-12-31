@@ -1099,6 +1099,59 @@
   }
 
   /**
+   * 自分の作品の一覧の画面（multiWork。いまはアルファポリスの作品管理の一覧だけ）から、作品の番号・題・読者向けのページを読む。
+   * 右クリックの「作品一覧取得」を選んだときに、開いている1ページだけを1回読む。数は読まない。次のページへは進まない。
+   * @returns {{ok:true, siteId:string, works:object[], page?:number, hasMore:boolean}|{ok:false, reason:"not-list"|"login-page"|"no-works"}}
+   */
+  function readOwnWorks(doc, url) {
+    const { Stats, Guard } = 部品();
+    const 場所 = Stats.matchReadPage(url, Stats.STATS_SITES);
+    if (!場所.ok || !場所.page || 場所.page.multiWork !== true || 場所.page.ownerOnly !== true) {
+      return { ok: false, reason: "not-list" };
+    }
+    if (Guard && Guard.isLoginLikePage(入力欄の素性(doc))) {
+      return { ok: false, reason: "login-page" };
+    }
+    const site = Stats.statsSiteById(場所.siteId);
+    const 指定 = site.workBlocks;
+    const works = [];
+    for (const selector of 指定.containers) {
+      for (const 枠 of 要素たち(doc, selector)) {
+        if (指定.containers.some((c) => 要素たち(枠, c).length > 0)) {
+          continue;
+        }
+        const workId = 枠の作品ID(枠, 指定);
+        if (!workId || works.some((w) => w.workId === workId)) {
+          continue;
+        }
+        const 題の枡 = 最初の要素(枠, 指定.title);
+        const 題 = 題の枡 ? Stats.cleanWorkTitle(短いテキスト(題の枡, Stats.MAX_WORK_TITLE) || "", { workId }) : null;
+        const 行 = { workId };
+        if (題) {
+          行.title = 題;
+        }
+        for (const a of 指定.publicPage ? 指定.publicPage.selectors.flatMap((s) => 要素たち(枠, s)) : []) {
+          const m = 指定.publicPage.pattern.exec(String((a.getAttribute && a.getAttribute("href")) || ""));
+          if (m && m[2] === workId) {
+            行.pageUrl = 指定.publicPage.origin + m[1];
+            break;
+          }
+        }
+        works.push(行);
+      }
+    }
+    if (works.length === 0) {
+      return { ok: false, reason: "no-works" };
+    }
+    // 一覧がページに分かれるかは、本物の画面で確かめていない。アドレスとページ自身の「次」の印で分かるときだけ添える
+    const ページ = /^[1-9]\d{0,3}$/.exec(new URL(url).searchParams.get("page") || "");
+    return Object.assign(
+      { ok: true, siteId: 場所.siteId, works, hasMore: 要素たち(doc, 'a[rel="next"]').length > 0 },
+      ページ ? { page: Number(ページ[0]) } : {}
+    );
+  }
+
+  /**
    * 封筒の記録の日時を決める（0.7.0。作者の裁定 2026-09-23）。
    *
    * 表に readAtFrom があるサイト（Narou.fun）は、**ページの「データ取得」の日付**を使う（0.14.2。日付だけなので、その日の 0:00）。
@@ -1386,6 +1439,16 @@
         sendResponse(結果);
         return false;
       }
+      if (request && request.type === "read-own-works") {
+        let 一覧;
+        try {
+          一覧 = readOwnWorks(document, location.href);
+        } catch (e) {
+          一覧 = { ok: false, reason: "failed", detail: e && e.message };
+        }
+        sendResponse(一覧);
+        return false;
+      }
       if (!request || request.type !== "read") {
         return false;
       }
@@ -1412,7 +1475,7 @@
     });
   }
 
-  const api = { MARKER, ENVELOPE_VERSION, readStats, readRankings };
+  const api = { MARKER, ENVELOPE_VERSION, readStats, readRankings, readOwnWorks };
 
   if (typeof module !== "undefined" && typeof module.exports !== "undefined") {
     module.exports = api;

@@ -65,7 +65,8 @@ importScripts(
   "common/posted.js",
   "common/pressLog.js",
   "common/issueReport.js",
-  "common/noteBackup.js"
+  "common/noteBackup.js",
+  "common/ownWorks.js"
 );
 
 const Envelope = globalThis.NPHEnvelope;
@@ -78,6 +79,7 @@ const ContestSites = globalThis.NPHContestSites;
 const Actions = globalThis.NPHActions;
 const Stash = globalThis.NPHStash;
 const History = globalThis.NPHHistory;
+const OwnWorks = globalThis.NPHOwnWorks;
 const Settings = globalThis.NPHSettings;
 const AutoRead = globalThis.NPHAutoRead;
 const Rankings = globalThis.NPHRankings;
@@ -228,6 +230,14 @@ const REPORT_MENU_ID = "novelai-helper-report";
  * 毎回するものでもないので、アイコンには載せず、ページの右クリックの項目を1つ足す。
  */
 const CHAPTERS_MENU_ID = "novelai-helper-chapters";
+
+/**
+ * アルファポリスの作品管理の一覧の右クリックにだけ出す「作品一覧取得」。章立てと同じく、アイコンの行い（読者の反応）とは分ける。
+ * REGISTERED_MENU_ID はアイコンの右クリックに出す「登録した作品の一覧を渡す」で、下にサイトごとの項目が並ぶ（封筒は1サイトずつ）
+ */
+const OWN_WORKS_MENU_ID = "novelai-helper-own-works";
+const REGISTERED_MENU_ID = "novelai-helper-registered";
+const OWN_WORKS_PAGES = ["https://www.alphapolis.co.jp/mypage/content", "https://www.alphapolis.co.jp/mypage/content?*"];
 
 /**
  * 章立ての項目を出すページ。**作品管理の画面だけ**（manifest の3つ目の content_scripts と同じ範囲）。
@@ -1575,6 +1585,62 @@ function noteのアカウントを登録する(name) {
 }
 
 /**
+ * 自分の作品の一覧を、封筒 novelai-own-works にしてクリップボードへ置く（common/ownWorks.js）。
+ * siteId が無ければ、いま開いている作品管理の一覧（アルファポリス）を1ページだけ読む。あれば、この拡張に登録してある
+ * そのサイトの作品を並べる（ページは読まない）。渡せないときは何も置かない。拡張の中に新しく残す物は無い
+ */
+async function 作品の一覧を渡す(tab, siteId) {
+  if (処理中) {
+    お知らせを出す("busy", false, Messages.busy);
+    return;
+  }
+  const W = Messages.OWN_WORKS;
+  const 断る = (文) => 知らせる("ownWorks", false, 文);
+  if (!tab || typeof tab.id !== "number") {
+    断る(W.notHere);
+    return;
+  }
+  処理中 = true;
+  try {
+    const 状態 = await 書く前の状態();
+    let 元;
+    if (siteId === undefined) {
+      const 読んだ = await ページへ頼む(tab.id, { type: "read-own-works" });
+      if (!読んだ || !読んだ.ok) {
+        断る(!読んだ ? W.notReady : 読んだ.reason === "not-list" ? W.notHere : 読んだ.reason === "login-page" ? Messages.PAGE.loginPage : W.noWorks);
+        return;
+      }
+      // タグと連載の状態は一覧に出ていない。前に作品の設定の画面で読んで覚えた分だけを足す
+      const works = 読んだ.works.map((w) => Stash.withFacts(w, 状態.workFacts, 読んだ.siteId, w.workId));
+      元 = { siteId: 読んだ.siteId, source: "list", works, page: 読んだ.page, hasMore: 読んだ.hasMore };
+    } else {
+      元 = { siteId, source: "registered", works: OwnWorks.registeredWorks(siteId, 状態, await 書く前の記録(), Stash) };
+    }
+    const サイト = OwnWorks.REGISTERED_SITES.find((s) => s.siteId === 元.siteId);
+    const 封 = OwnWorks.makeOwnWorks({ ...元, site: サイト.site }, new Date());
+    if (!封.ok) {
+      断る(封.reason === "too-many" ? W.tooMany(封.count) : 封.untitled > 0 ? W.noTitles : W.noneRegistered(サイト.label));
+      return;
+    }
+    const 置けた = await クリップボードに頼む({ type: "write", text: 封.text });
+    if (!置けた.ok) {
+      断る(W.clipboardFailed(置けた.detail));
+      return;
+    }
+    // 書きかけの原稿があるかもしれない投稿の画面からは、VS Code を呼ばない（設計書4.3）。アドレスが分からないタブでも呼ばない
+    const 呼ぶ = (await 渡すか()) && typeof tab.url === "string" && 見立てる(tab.url).canFill !== true;
+    知らせる("ownWorks", true, Messages.messageForOwnWorksHanded(封, サイト.label, 呼ぶ));
+    if (呼ぶ) {
+      VSCodeを呼ぶ(tab.id, Actions.vscodeLinkAfter({ kind: "ownWorks", copied: true }));
+    }
+  } catch (e) {
+    知らせる("error", false, Messages.unexpected(e && e.message));
+  } finally {
+    処理中 = false;
+  }
+}
+
+/**
  * カクヨムの作品管理の画面で「章立てを取得」を選んだとき（0.13.0）：
  * 大見出しと話の並びを読んで、クリップボードへ置く。
  *
@@ -1768,6 +1834,15 @@ chrome.contextMenus.onClicked.addListener((info, tab) => {
   }
   if (info.menuItemId === CHAPTERS_MENU_ID) {
     章立てを読んで渡す(tab);
+    return;
+  }
+  if (info.menuItemId === OWN_WORKS_MENU_ID) {
+    作品の一覧を渡す(tab);
+    return;
+  }
+  const 登録した = OwnWorks.REGISTERED_SITES.find((s) => info.menuItemId === `${REGISTERED_MENU_ID}-${s.siteId}`);
+  if (登録した) {
+    作品の一覧を渡す(tab, 登録した.siteId);
     return;
   }
   if (info.menuItemId !== MENU_ID) {
@@ -2718,6 +2793,25 @@ chrome.runtime.onInstalled.addListener((details) => {
       },
       () => void chrome.runtime.lastError
     );
+    chrome.contextMenus.create(
+      {
+        id: OWN_WORKS_MENU_ID,
+        title: Messages.OWN_WORKS_MENU_TITLE,
+        contexts: ["page", "selection", "link"],
+        documentUrlPatterns: OWN_WORKS_PAGES,
+      },
+      () => void chrome.runtime.lastError
+    );
+    chrome.contextMenus.create(
+      { id: REGISTERED_MENU_ID, title: Messages.REGISTERED_MENU_TITLE, contexts: ["action"] },
+      () => void chrome.runtime.lastError
+    );
+    for (const s of OwnWorks.REGISTERED_SITES) {
+      chrome.contextMenus.create(
+        { id: `${REGISTERED_MENU_ID}-${s.siteId}`, parentId: REGISTERED_MENU_ID, title: s.label, contexts: ["action"] },
+        () => void chrome.runtime.lastError
+      );
+    }
   });
   // 「はじめに」（自分の作品の画面を開く → 作品を覚える → 集計を見る）と「この拡張がしないこと」は、
   // 入れた直後に1回だけ見せる（更新のたびには開かない）
