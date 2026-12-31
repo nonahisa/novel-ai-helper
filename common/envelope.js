@@ -90,6 +90,65 @@
     return { ok: false, reason, detail };
   }
 
+  /** 作品の登録画面へ入れる封筒（novelai-work）の版 */
+  const WORK_VERSION = 1;
+  const WORK_SITES = ["neopage"];
+  /** 受け手の取り違え（作品まるごと等）とみなす長さ。サイトの上限（表の newWork.limits）はもっと短く、超えたらページ側で止める */
+  const MAX_SYNOPSIS_LENGTH = 20000;
+  const MAX_TAGS = 100;
+  const MAX_TAG_LENGTH = 100;
+
+  /**
+   * 作品の情報の封筒（ネオページの作品の登録画面。統合との約束 2026-12-07）を読む。
+   *   {"novelai-work":1, "site":"neopage", "title":"…", "synopsis":"…", "tags":["…"]}
+   * title は必ず。synopsis・tags は省いてよい。形が崩れていれば封筒ごと断る。
+   * @returns {{ok:true, work:{site:string, title:string, synopsis?:string, tags?:string[]}}|{ok:false, reason:string, detail?:string}}
+   *   reason が not-work なら、作品の情報の封筒ではない（話の原稿・ただの文など）
+   */
+  function parseWorkEnvelope(text) {
+    let raw = null;
+    try {
+      raw = typeof text === "string" ? JSON.parse(text) : null;
+    } catch (_e) {
+      raw = null;
+    }
+    if (raw === null || typeof raw !== "object" || Array.isArray(raw) || !Object.prototype.hasOwnProperty.call(raw, "novelai-work")) {
+      return fail("not-work");
+    }
+    if (raw["novelai-work"] !== WORK_VERSION) {
+      return fail("bad-version", String(raw["novelai-work"]));
+    }
+    if (typeof raw.site !== "string" || !WORK_SITES.includes(raw.site)) {
+      return fail("unknown-site", String(raw.site));
+    }
+    if (typeof raw.title !== "string" || raw.title.trim() === "" || raw.title.length > MAX_TITLE_LENGTH || /[\r\n]/.test(raw.title)) {
+      return fail("bad-title");
+    }
+    const work = { site: raw.site, title: raw.title };
+    if (raw.synopsis !== undefined && raw.synopsis !== null) {
+      if (typeof raw.synopsis !== "string" || raw.synopsis.length > MAX_SYNOPSIS_LENGTH) {
+        return fail("bad-synopsis");
+      }
+      if (raw.synopsis.trim() !== "") {
+        work.synopsis = raw.synopsis;
+      }
+    }
+    if (raw.tags !== undefined && raw.tags !== null) {
+      if (!Array.isArray(raw.tags) || raw.tags.length > MAX_TAGS) {
+        return fail("bad-tags");
+      }
+      // 「、」「,」はサイトがタグの区切りに使う。中に入っていると1つのタグが割れるので断る（統合も作らない約束）
+      if (raw.tags.some((t) => typeof t !== "string" || t.length > MAX_TAG_LENGTH || /[、,\r\n]/.test(t))) {
+        return fail("bad-tags");
+      }
+      const tags = [...new Set(raw.tags.map((t) => t.trim()).filter((t) => t !== ""))];
+      if (tags.length > 0) {
+        work.tags = tags;
+      }
+    }
+    return { ok: true, work };
+  }
+
   /**
    * クリップボードの文字列を封筒として読む。
    *
@@ -475,7 +534,7 @@
     MAX_IMAGES_TOTAL_BYTES,
     MAX_COVER_BYTES,
     MAX_NOTE_LENGTH,
-    parseEnvelope,
+    parseEnvelope, parseWorkEnvelope,
   };
 
   if (typeof module !== "undefined" && typeof module.exports !== "undefined") {

@@ -833,6 +833,42 @@ async function 押したタブへ係を入れる(tabId, 種類) {
   }
 }
 
+/** 作品を登録する画面（ネオページ）か */
+function 作品の登録画面か(url, siteId) {
+  try {
+    const u = new URL(String(url));
+    const サイト = Match.siteForHost(u.hostname, Sites.SITES);
+    return Boolean(サイト && サイト.supported) && (siteId === undefined || サイト.id === siteId) && Match.isNewWorkPage(u.pathname, サイト);
+  } catch (_e) {
+    return false;
+  }
+}
+
+/** 作品の登録画面へ、作品名・あらすじ・タグを入れるよう、押したタブに頼む。話を貼った控えは作らない */
+async function 作品の情報を入れる(tab, url, 読めた作品) {
+  const 止める = (文, 札) => {
+    知らせる("fill", false, 文, 札);
+    return false;
+  };
+  if (!読めた作品.ok) {
+    return 止める(読めた作品.reason === "not-work" ? Messages.NEW_WORK.noWork : Messages.NEW_WORK.badWork, 封筒の札(読めた作品));
+  }
+  if (!作品の登録画面か(url, 読めた作品.work.site)) {
+    return 止める(Messages.NEW_WORK.wrongPage(読めた作品.work.site), "work-wrong-page");
+  }
+  const pressId = PressLog.newPressId();
+  const 受けた =
+    (await 押したタブへ係を入れる(tab.id, "貼り込み")) && (await ページへ頼む(tab.id, { type: "fill-work", work: 読めた作品.work, pressId }));
+  if (!受けた || 受けた.accepted !== true) {
+    return 止める(Messages.PAGE.notReady, "page-not-ready");
+  }
+  確認待ちのタブ.set(tab.id, Date.now());
+  if (いまの押し) {
+    いまの押し.待ち = pressId;
+  }
+  return true;
+}
+
 /**
  * @param {object} [読んだもの] すでに読んだクリップボード
  * @param {boolean} [貼ったことがある] 前に貼った原稿か（1.5.0）。ページは、画面の本文が同じか、作者が貼り直しを断ったら、
@@ -845,6 +881,12 @@ async function 貼り込む(tab, url, 読んだもの, 貼ったことがある)
   if (!読めた.ok) {
     知らせる("fill", false, Messages.clipboardReadFailed(読めた.detail), "clipboard-read");
     return false;
+  }
+
+  // 作品の登録画面（ネオページ）と、作品の情報の封筒。話の原稿とは別の道
+  const 作品 = Envelope.parseWorkEnvelope(読めた.text);
+  if (作品の登録画面か(url) || 作品.reason !== "not-work") {
+    return 作品の情報を入れる(tab, url, 作品);
   }
 
   const parsed = Envelope.parseEnvelope(読めた.text);
@@ -2622,11 +2664,11 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
     }
     // 作品IDを突き合わせられなかったときは、結果の前に但し書きを付ける
     // （「照合したうえで貼り込んだ」と受け取られると、取り違えに気づけない）
-    const 但し書き = request.workIdChecked === true ? "" : Messages.PAGE.workIdUnchecked;
+    const 但し書き = request.workIdChecked === true || request.result.newWork === true ? "" : Messages.PAGE.workIdUnchecked;
     お知らせを出す("fill", request.result.ok === true, 但し書き + (request.result.message || ""));
     // 1.1.0：押しの記録の「結果待ち」を直す。札はページが返した表のものだけ（ほかは「そのほか」）
     押した記録の結果を直す(request.pressId, request.result.ok === true, 札だけ(request.result.reason));
-    if (request.result.ok === true && request.result.schedule !== true) {
+    if (request.result.ok === true && request.result.schedule !== true && request.result.newWork !== true) {
       貼った控えへ移す(sender.tab && sender.tab.id);
     } else {
       // 断られた・入れられなかった貼り込みの控えは残さない（PRIVACY の「作品ごとに最後の1件」を保つ）

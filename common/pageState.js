@@ -136,7 +136,9 @@
     const 編集画面 = 貼り込めるサイト && !作成画面 && typeof Match.isEditPage === "function" && Match.isEditPage(parsed.pathname, 貼り込み先);
     // 1.5.0：公開日時の画面。コピーした原稿の日時だけを入れる
     const 日時の画面 = 貼り込めるサイト && typeof Match.isSchedulePage === "function" && Match.isSchedulePage(parsed.pathname, 貼り込み先);
-    const canFill = 作成画面 || 編集画面 || 日時の画面;
+    // 作品を登録する画面（ネオページ）。作品名・あらすじ・タグだけを入れる
+    const 登録画面 = 貼り込めるサイト && typeof Match.isNewWorkPage === "function" && Match.isNewWorkPage(parsed.pathname, 貼り込み先);
+    const canFill = 作成画面 || 編集画面 || 日時の画面 || 登録画面;
 
     // 読み取りは、押したときと**同じ関数**に当てさせる（写しを作らない）。
     const 読み取り = StatsSites.matchReadPage(url, statsSites);
@@ -165,8 +167,8 @@
         canReadStats,
         statsSupported,
         // 表示名は表から取る（sites.js の postPageLabel）。ここへ書き写さない
-        pageLabel: (日時の画面 ? "公開日時の画面" : 編集画面 ? 貼り込み先.editPageLabel : 貼り込み先.postPageLabel) || null,
-        pageKind: 日時の画面 ? "schedule" : 編集画面 ? "edit" : "post",
+        pageLabel: (登録画面 ? 貼り込み先.newWork.label : 日時の画面 ? "公開日時の画面" : 編集画面 ? 貼り込み先.editPageLabel : 貼り込み先.postPageLabel) || null,
+        pageKind: 登録画面 ? "newWork" : 日時の画面 ? "schedule" : 編集画面 ? "edit" : "post",
         kind: "fill",
       };
     }

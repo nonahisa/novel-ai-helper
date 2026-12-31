@@ -166,6 +166,24 @@
     }
   }
 
+  /** 作品の登録画面（ネオページ）の文言 */
+  const NEW_WORK = {
+    /** その画面で押したが、クリップボードが作品の情報でない */
+    noWork:
+      "ここは作品の登録画面です。クリップボードに、この画面へ入れる作品の情報（作品名・あらすじ・タグ）がありません。話の原稿は、作品を作ったあと、話を書く画面で押してください。",
+    badWork: "コピーされた作品の情報の形が合いません。統合小説執筆環境ヘルパーと、VS Code の拡張機能「統合小説執筆環境」の片方が古いようです。両方を新しくしてから、もう一度コピーしてください。",
+    wrongPage: (siteId) => `コピーされているのは、作品の情報です。${siteLabel(siteId)}の、新しい作品を作る画面を開いてから押してください。`,
+    tooManyTags: (n, max) => `タグは${max}個までですが、コピーした作品には${n}個あります。何もしませんでした。減らしてから、もう一度コピーして押してください。`,
+    confirm: (欄たち) => `${欄たち.join("と")}には、すでに字が入っています。置き換えますか？`,
+    tagsDone: "タグも決まりました。",
+    tagsTyped:
+      "タグは欄に字を入れましたが、まだ決まっていません。タグの欄を押し、最後に Enter を押すなどして、1つずつに分かれたかを見てください。分かれないときは、ご自分で入れ直してください。",
+    tagsExist: "タグはもう付いているので、触っていません。",
+    tagsLost: (tags) => `タグは入れられませんでした。ご自分で入れてください（${tags.join("、")}）。`,
+    shortSynopsis: (min) => `あらすじが${min}字より短いので、このままでは登録できません。`,
+    closing: "ジャンル・作品形式・セルフレーティング・表紙は、ご自分で選んでください。中身を確かめてから、登録のボタンもご自分で押してください。",
+  };
+
   /** ページ側（content script）から返る結果の文言。 */
   const PAGE = {
     /** 6.79.6-1：認証情報には触れない。ログイン画面では即座に何もしない。 */
@@ -715,8 +733,8 @@
    * @param {string} siteName サイトの名前（表の label）
    * @param {{field:string, length:number, max:number}[]} over guard.js の overLimits の結果
    */
-  function messageForOverLimit(siteName, over) {
-    const 欄の名 = { title: "題", body: "本文" };
+  function messageForOverLimit(siteName, over, 名前) {
+    const 欄の名 = { title: "題", body: "本文", ...名前 };
     const 数 = (n) => Number(n).toLocaleString("en-US");
     const 内訳 = (over || [])
       .map((o) => `${欄の名[o.field] || o.field}は${数(o.max)}字までですが、コピーした${欄の名[o.field] || o.field}は${数(o.length)}字です`)
@@ -1521,6 +1539,7 @@
     displayWorkId,
     workLabel,
     messageForEnvelope,
+    NEW_WORK,
     messageForMatch,
     messageForNotKept,
     overMaxLengthNote,

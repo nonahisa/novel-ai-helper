@@ -196,7 +196,7 @@
     if (!limits || typeof limits !== "object" || !envelope) {
       return 超え;
     }
-    for (const field of ["title", "body"]) {
+    for (const field of ["title", "synopsis", "body"]) {
       const max = limits[field];
       const 字 = envelope[field];
       if (typeof max !== "number" || !Number.isFinite(max) || typeof 字 !== "string") {

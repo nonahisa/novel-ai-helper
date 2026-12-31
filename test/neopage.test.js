@@ -5,7 +5,7 @@ import { 要素, 押す } from "./support/fillPage.js";
 const require = createRequire(import.meta.url);
 const { checkTarget } = require("../common/match.js");
 const { SITES } = require("../content/sites.js");
-const { parseEnvelope } = require("../common/envelope.js");
+const { parseEnvelope, parseWorkEnvelope } = require("../common/envelope.js");
 const { describePage } = require("../common/pageState.js");
 const { STATS_SITES } = require("../content/statsSites.js");
 
@@ -104,5 +104,26 @@ describe("ネオページの話の欄へ入れる", () => {
       expect(押してみる(画面, 封筒(足す), { url: 新しい話 }).結果.reason).toBe("over-limit");
       expect(画面.ページ.渡した).toEqual([]);
     }
+  });
+});
+
+describe("作品の情報の封筒（novelai-work）", () => {
+  const 読む = (足す) => parseWorkEnvelope(JSON.stringify({ "novelai-work": 1, site: "neopage", title: "霧の港", ...足す }));
+  it("作品名は必ず。あらすじ・タグは省いてよく、空と重なりのタグは落とす", () => {
+    expect(読む().work).toEqual({ site: "neopage", title: "霧の港" });
+    expect(読む({ synopsis: "あ\nい", tags: [" 海 ", "", "海", "旅"] }).work).toEqual({ site: "neopage", title: "霧の港", synopsis: "あ\nい", tags: ["海", "旅"] });
+    expect(読む({ synopsis: null, tags: null }).ok).toBe(true);
+  });
+  it("形が崩れていれば断る。話の原稿やただの文は「作品の情報ではない」", () => {
+    const 理由 = (足す) => 読む(足す).reason;
+    expect(理由({ "novelai-work": 2 })).toBe("bad-version");
+    expect(理由({ site: "kakuyomu" })).toBe("unknown-site");
+    for (const title of ["", "  ", 5, "一\n二"]) expect(理由({ title })).toBe("bad-title");
+    expect(理由({ synopsis: 5 })).toBe("bad-synopsis");
+    for (const tags of ["海", ["海、山"], ["a,b"], [1]]) expect(理由({ tags })).toBe("bad-tags");
+    for (const t of ["", "ただの文", "null", JSON.stringify({ "novelai-post": 1, ...封筒() })]) expect(parseWorkEnvelope(t).reason).toBe("not-work");
+  });
+  it("登録画面は「押せる」と見立て、話の貼り込み先にはしない", () => {
+    expect(describePage("https://www.neopage.com/author/author-new-book", SITES, STATS_SITES)).toMatchObject({ kind: "fill", pageKind: "newWork", pageLabel: "作品の登録画面" });
   });
 });

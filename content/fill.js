@@ -1308,6 +1308,116 @@
     return 貼った.textShort ? { ok: false, reason: "text-short", message } : { ok: true, message };
   }
 
+  /** タグの欄へ字を入れてから、ページがタグを決めるまで待つ間（ミリ秒） */
+  const タグを見るまでms = 500;
+
+  /** タグの欄の手前に並ぶ、決まったタグの字（ネオページは、欄の囲みの前に1つずつ並べる） */
+  function 決まったタグ(欄) {
+    const 並び = 欄.parentElement && 欄.parentElement.parentElement;
+    return 並び
+      ? Array.from(並び.children)
+          .filter((c) => c !== 欄.parentElement)
+          .map((c) => String(c.textContent || "").trim())
+          .filter((v) => v !== "")
+      : [];
+  }
+
+  /**
+   * 作品の登録画面（ネオページ）へ、作品名・あらすじ・タグを入れる。登録・選択のボタンは押さない。
+   * タグは「、」で区切って欄に入れ、欄から離れるところまで。1つずつに分かれたかを見て、分かれていなければそう言う。
+   * ジャンルは画面の部品が選択の中身を自分で持っていて、字を入れても選んだことにならないので、作者に選んでもらう
+   */
+  async function fillNewWork(work) {
+    const N = Messages.NEW_WORK;
+    const 結果 = (ok, reason, message) => ({ ok, ...(ok ? {} : { reason }), message, newWork: true });
+    if (Guard.isLoginLikePage(collectInputDescriptors())) {
+      return 結果(false, "login-page", Messages.PAGE.loginPage);
+    }
+    const site = Sites.siteById(work.site);
+    const 決まり = site && site.supported ? site.newWork : null;
+    const 開いている = new URL(location.href);
+    // クリップボードを読むあいだに、同じタブが別の画面へ移ることがある
+    if (!決まり || !site.hosts.includes(開いている.hostname) || !globalThis.NPHMatch.isNewWorkPage(開いている.pathname, site)) {
+      return 結果(false, "work-wrong-page", N.wrongPage(work.site));
+    }
+    const 名前 = { title: "作品名", synopsis: "あらすじ" };
+    const 超え = Guard.overLimits(work, 決まり.limits);
+    if (超え.length > 0) {
+      return 結果(false, "over-limit", Messages.messageForOverLimit(site.label, 超え, 名前));
+    }
+    const tags = work.tags || [];
+    if (tags.length > 決まり.limits.tags) {
+      return 結果(false, "over-limit", N.tooManyTags(tags.length, 決まり.limits.tags));
+    }
+
+    const scope = document.querySelector(決まり.formScope);
+    const 探す = (名) => (scope ? findField(決まり.fields[名], scope, true) : null);
+    const 欄 = { title: 探す("title"), synopsis: 探す("synopsis"), tags: 探す("tags") };
+    // 入れる物の欄が1つでも無ければ、画面の形が変わっている。どれにも触らない
+    if (!欄.title || (work.synopsis !== undefined && !欄.synopsis) || (tags.length > 0 && !欄.tags)) {
+      return 結果(false, "fields-not-found", Messages.PAGE.fieldsNotFound);
+    }
+
+    const タグがある = tags.length > 0 && 決まったタグ(欄.tags.el).length > 0;
+    const タグを入れる = tags.length > 0 && !タグがある;
+    const 入れる = ["title", "synopsis"]
+      .filter((名) => work[名] !== undefined)
+      .map((名) => ({ label: 決まり.fields[名].label, el: 欄[名].el, value: work[名], 前: currentText(欄[名].el) }));
+    const 字のある欄 = 入れる.filter((x) => x.前.trim() !== "" && x.前 !== x.value).map((x) => x.label);
+    if (タグを入れる && currentText(欄.tags.el).trim() !== "") {
+      字のある欄.push(決まり.fields.tags.label);
+    }
+    if (字のある欄.length > 0 && !window.confirm(N.confirm(字のある欄))) {
+      return 結果(false, "canceled", Messages.PAGE.canceled);
+    }
+
+    for (const x of 入れる) {
+      setFieldValue(x.el, x.value);
+    }
+    if (タグを入れる) {
+      const el = 欄.tags.el;
+      try {
+        el.focus();
+      } catch (_e) {
+        // 合わせられなくても、字は欄へ直に入れる
+      }
+      setFieldValue(el, tags.join("、"));
+      try {
+        el.blur();
+      } catch (_e) {
+        // 離れられなければ、下で「まだ決まっていない」と言う
+      }
+    }
+    const 入れた画面 = location.href;
+    await new Promise((resolve) => setTimeout(resolve, タグを見るまでms));
+    if (location.href !== 入れた画面) {
+      return 結果(false, "not-kept", "入れたあとで別の画面へ移ったので、欄に残ったかを確かめられませんでした。");
+    }
+
+    const 違う欄 = 入れる.map((x) => 残らなかった欄(x.label, x.el, x.value)).filter((x) => x !== null);
+    if (違う欄.length > 0) {
+      return 結果(false, "not-kept", Messages.messageForNotKept(違う欄));
+    }
+    const 文 = [Messages.filledFieldsPart(入れる.map((x) => x.label), [])];
+    let タグの失敗 = false;
+    if (タグがある) {
+      文.push(N.tagsExist);
+    } else if (タグを入れる) {
+      const 決まった = 決まったタグ(欄.tags.el);
+      if (tags.every((t) => 決まった.includes(t)) && 決まった.length === tags.length) {
+        文.push(N.tagsDone);
+      } else {
+        タグの失敗 = true;
+        文.push(決まった.length === 0 && currentText(欄.tags.el) === tags.join("、") ? N.tagsTyped : N.tagsLost(tags));
+      }
+    }
+    if (work.synopsis !== undefined && Array.from(work.synopsis.trim()).length < 決まり.minSynopsis) {
+      文.push(N.shortSynopsis(決まり.minSynopsis));
+    }
+    文.push(N.closing);
+    return 結果(!タグの失敗, "work-tags", 文.join(""));
+  }
+
   /** 題の上限（字）。受け手の封筒の title と揃える */
   const 題の上限 = 200;
 
@@ -1366,7 +1476,7 @@
       sendResponse({ title });
       return false;
     }
-    if (!request || request.type !== "fill") {
+    if (!request || (request.type !== "fill" && request.type !== "fill-work")) {
       return false;
     }
     /*
@@ -1407,7 +1517,7 @@
       let result;
       try {
         const 貼ったことがある = request.pastedBefore === true;
-        result = fill(request.envelope, request.pageKind === "edit" ? "edit" : "post", 貼ったことがある);
+        result = request.type === "fill-work" ? fillNewWork(request.work) : fill(request.envelope, request.pageKind === "edit" ? "edit" : "post", 貼ったことがある);
         // 前に貼った原稿で貼らなかった（本文が同じ・断った・貼れない画面だった）なら、話の番号を渡してもらう。
         // 画面の字は返さない。別の話や作品へ移っていたとき（match-…）と、入れたが残らなかったときは、そのまま知らせる
         if (貼ったことがある && 番号へ回す理由.includes(result.reason)) {
