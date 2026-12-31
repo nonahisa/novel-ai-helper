@@ -158,6 +158,11 @@ function 作り物のChrome({
     notifications: {
       // 知らせは create(内容, cb)、問いは create(ID, 内容, cb) で呼ばれる
       create: (a, b, c) => {
+        if (typeof a === "string" && a.startsWith("novelai-helper-xpost|")) {
+          記録.知らせ.push(Object.assign({ id: a }, b)); // 答えを待つ問いではなく、ボタン付きのお知らせ
+          if (c) c();
+          return;
+        }
         if (typeof a === "string") {
           記録.問い.push(Object.assign({ id: a }, b));
           if (c) c();
@@ -175,6 +180,7 @@ function 作り物のChrome({
         cb(返事を作る(依頼, tabId));
       },
       update: (tabId, 変更, cb) => (記録.向けたURL.push(変更.url), cb && cb()),
+      create: (中身, cb) => ((記録.開いたタブ = 記録.開いたタブ || []).push(中身), cb && cb()),
       get: async () => ({}),
       query: (_q, cb) => cb([]),
       onUpdated: 足す("updated"),
@@ -2105,6 +2111,45 @@ describe("投稿したあとの話の番号（0.20.0）", () => {
     expect(記録.ページへ[0].pageKind).toBe("edit");
     expect(記録.ページへ[0].envelope.postRef).toBe("r1");
     expect(記録.置いた).toBeUndefined();
+  });
+
+  describe("［Xで告知］（設計書11.3。作者の決定 2026-12-25）", () => {
+    const 作品の記録 = { readerHistory: { works: [{ siteId: "kakuyomu", workId: 作品ID, title: "霧の港", titleAt: "2026-12-01T00:00:00.000Z", firstReadAt: "2026-12-01T00:00:00.000Z", lastReadAt: "2026-12-01T00:00:00.000Z" }] } };
+    const 渡す = async (足す, url = 話の編集画面) => {
+      const 場 = 作り物のChrome({ ページの返事: { "read-episode-title": { title: "第5話 雨の日" } }, ...足す });
+      番号へ(場.受け口, { id: 7, active: true }, url);
+      await 片付くまで();
+      return 場;
+    };
+
+    it("カクヨムの話の番号のお知らせにボタンが付き、押したときだけ、文の入った X の投稿画面を1つ開く", async () => {
+      const { 記録, 受け口 } = await 渡す({ 保存: 作品の記録 });
+      const 知らせ = 記録.知らせ.at(-1);
+      expect(知らせ.title).toBe("話の番号を読みました");
+      expect(知らせ.buttons).toEqual([{ title: "Xで告知" }]);
+      expect(知らせ.message).toContain("公開したあとなら");
+      expect(記録.開いたタブ).toBeUndefined();
+      受け口.button(知らせ.id, 0);
+      await 片付くまで();
+      expect(記録.開いたタブ).toHaveLength(1);
+      const u = new URL(記録.開いたタブ[0].url);
+      expect(u.host).toBe("x.com");
+      expect(u.searchParams.get("text")).toBe(`霧の港\n第5話 雨の日\nhttps://kakuyomu.jp/works/${作品ID}`);
+    });
+
+    it("作品名の記録が無い・読めないときも番号は渡し、作品名の行だけを省く", async () => {
+      const { 記録, 受け口 } = await 渡す({});
+      受け口.button(記録.知らせ.at(-1).id, 0);
+      expect(new URL(記録.開いたタブ[0].url).searchParams.get("text")).toBe(`第5話 雨の日\nhttps://kakuyomu.jp/works/${作品ID}`);
+    });
+
+    it("なろうの画面と、題も作品名も分からないときは、ボタンを出さない", async () => {
+      const なろう = await 渡す({}, "https://syosetu.com/usernoveldatamanage/top/ncode/1234567/noveldataid/890/");
+      expect(なろう.記録.知らせ.every((n) => n.buttons === undefined)).toBe(true);
+      const 題なし = await 渡す({ ページの返事: {} });
+      expect(題なし.記録.知らせ.at(-1).title).toBe("話の番号を読みました");
+      expect(題なし.記録.知らせ.at(-1).buttons).toBeUndefined();
+    });
   });
 
   it("貼り込めたあとにもう一度押すと、同じ原稿なので話の番号を渡す（札つき）。受け手の /import-posted を呼ぶ", async () => {
