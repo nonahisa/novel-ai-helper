@@ -63,6 +63,7 @@ importScripts(
   "common/autoRead.js",
   "common/rankings.js",
   "common/posted.js",
+  "common/xPost.js",
   "common/pressLog.js",
   "common/issueReport.js",
   "common/noteBackup.js"
@@ -82,6 +83,7 @@ const Settings = globalThis.NPHSettings;
 const AutoRead = globalThis.NPHAutoRead;
 const Rankings = globalThis.NPHRankings;
 const Posted = globalThis.NPHPosted;
+const XPost = globalThis.NPHXPost;
 const PressLog = globalThis.NPHPressLog;
 const IssueReport = globalThis.NPHIssueReport;
 const NoteBackup = globalThis.NPHNoteBackup;
@@ -668,31 +670,40 @@ async function 全体の印を合わせる(状態) {
  * 押した結果を、Chrome の知らせで出す（作者の裁定、2026-09-23「終わったら通知」）。
  * ページの中には何も出さない——ページへHTMLを差し込まないのが約束だから。
  */
-function 知らせる(kind, ok, message, 理由) {
+function 知らせる(kind, ok, message, 理由, 告知の文) {
   if (いまの押し && ok === false && いまの押し.理由 === null) {
     いまの押し.理由 = typeof 理由 === "string" ? 理由 : "other";
   }
-  お知らせを出す(kind, ok, message);
+  お知らせを出す(kind, ok, message, 告知の文);
 }
 
 /**
  * お知らせを出すだけ（いまの押しの記録には書かない）。押しの外から届く知らせ——前の処理の途中の2回目の押し・
  * 別のタブの貼り込みの結果——が、進んでいる押しを「止めた」にしないため（1.1.0）
+ *
+ * @param {string|null} [告知の文] あれば［Xで告知］のボタンを付ける（文は ID に入れる。common/xPost.js）
  */
-function お知らせを出す(kind, ok, message) {
+function お知らせを出す(kind, ok, message, 告知の文) {
   const 知らせ = Messages.notificationFor(kind, ok, message);
+  const 中身 = {
+    type: "basic",
+    iconUrl: chrome.runtime.getURL("icons/icon128.png"),
+    title: 知らせ.title,
+    message: 知らせ.message,
+    contextMessage: Messages.APP_NAME,
+    priority: 0,
+  };
+  const 済み = () => void chrome.runtime.lastError;
   try {
-    chrome.notifications.create(
-      {
-        type: "basic",
-        iconUrl: chrome.runtime.getURL("icons/icon128.png"),
-        title: 知らせ.title,
-        message: 知らせ.message,
-        contextMessage: Messages.APP_NAME,
-        priority: 0,
-      },
-      () => void chrome.runtime.lastError
-    );
+    if (typeof 告知の文 === "string") {
+      chrome.notifications.create(
+        XPost.notificationId(告知の文, new Date()),
+        Object.assign(中身, { buttons: [{ title: Messages.X_POST.button }] }),
+        済み
+      );
+    } else {
+      chrome.notifications.create(中身, 済み);
+    }
   } catch (_e) {
     // 知らせが出せなくても、貼り込み・読み取りそのものは済んでいる（画面で確かめられる）
   }
@@ -1090,6 +1101,21 @@ function この話の番号の封筒か(text, 投稿後) {
   }
 }
 
+/** ［Xで告知］の文（設計書11.3）。作品名は集計の記録から。読めなくても番号は渡すので、失敗は「文なし」にする */
+async function 告知の文を作る(投稿後, 題) {
+  if (XPost.workUrl(投稿後.site, 投稿後.workId) === null) {
+    return null;
+  }
+  let 作品名 = null;
+  try {
+    const 作品 = (await 書く前の記録()).works.find((w) => w.siteId === 投稿後.site && String(w.workId) === String(投稿後.workId));
+    作品名 = (作品 && 作品.title) || null;
+  } catch (_e) {
+    // 記録を読めなければ、作品名の行を省く
+  }
+  return XPost.composeText({ site: 投稿後.site, workId: 投稿後.workId, workTitle: 作品名, episodeTitle: 題 });
+}
+
 /**
  * 投稿したあとの画面で押したとき（0.20.0）：URL の数字だけを読んで、封筒 novelai-posted をクリップボードへ置く。
  * 「統合小説執筆環境へ渡す」が入っていれば、置いたあと受け手を呼ぶ。切っていれば置くだけ。画面の中は読まない
@@ -1117,7 +1143,8 @@ async function 話の番号を渡す(tab, 投稿後, 渡す) {
     知らせる("posted", false, Messages.POSTED.clipboardFailed(置けた.detail), "clipboard-write");
     return;
   }
-  知らせる("posted", true, Messages.POSTED.handed(封筒, 渡す));
+  const 告知の文 = await 告知の文を作る(投稿後, 題);
+  知らせる("posted", true, Messages.POSTED.handed(封筒, 渡す) + (告知の文 ? Messages.X_POST.hint : ""), undefined, 告知の文);
   const リンク = 渡す ? Actions.vscodeLinkAfter({ kind: "posted", copied: true }) : null;
   if (リンク) {
     VSCodeを呼ぶ(tab.id, リンク);
@@ -1343,6 +1370,13 @@ function 覚えない(siteId, workId) {
 }
 
 chrome.notifications.onButtonClicked.addListener((id, buttonIndex) => {
+  // ［Xで告知］（設計書11.3）：文の入った X の公式の投稿画面を開く。この拡張が外の画面を開くのは、ここだけ
+  const 告知の文 = XPost.textFromId(id);
+  if (告知の文 !== null) {
+    chrome.tabs.create({ url: XPost.composeUrl(告知の文) }, () => void chrome.runtime.lastError);
+    chrome.notifications.clear(id, () => void chrome.runtime.lastError);
+    return;
+  }
   // 0.14.0：「開いたときに自動で取得しますか？」の答え（吹き出しを出せなかったときのお知らせ）
   const 自動取得の問い = 自動取得の問いのIDを読む(id);
   if (自動取得の問い) {

@@ -418,7 +418,21 @@ describe("越えない一線（コードで強制する）", () => {
       [/chrome\s*\.\s*windows\s*\.\s*create/, "chrome.windows.create({ url });"],
       [/window\s*\.\s*open\s*\(/, "window.open(url);"],
     ];
-    expect(違反を探す(拡張機能のソース(), 規則だけ(検体))).toEqual([]);
+    /*
+      1つだけの例外（作者の決定 2026-12-25「ヘルパーにも付ける」「お知らせにボタンを付ける」、決定の台帳 D0031・D0032。設計書11.3）：
+      作者がお知らせの［Xで告知］を押したとき、文の入った X の公式の投稿画面を開く。広げないよう、その1行を字のまま名指しで外す。
+    */
+    const 許した行 = "chrome.tabs.create({ url: XPost.composeUrl(告知の文) }, () => void chrome.runtime.lastError);";
+    const 裏方 = 拡張機能のソース().find((f) => f.相対 === "background.js").中身;
+    expect(裏方.split(許した行)).toHaveLength(2);
+    // その行は、お知らせのボタンを押したときの受け口の中にだけある
+    const 受け口の中 = 裏方.slice(裏方.indexOf("chrome.notifications.onButtonClicked.addListener("));
+    expect(受け口の中.slice(0, 受け口の中.indexOf("\n});"))).toContain(許した行);
+    // 開く先は X の投稿画面だけ（組み立てる所は1か所）
+    const 告知の係 = 拡張機能のソース().find((f) => f.相対 === "common/xPost.js").中身;
+    expect([...告知の係.matchAll(/"https:\/\/[^"]*"/g)].map((m) => m[0])).toEqual(['"https://x.com/intent/tweet"']);
+    const 外した = 拡張機能のソース().map((f) => (f.相対 === "background.js" ? { ...f, 中身: f.中身.replace(許した行, "") } : f));
+    expect(違反を探す(外した, 規則だけ(検体))).toEqual([]);
     検体で自己検査(検体);
   });
 
