@@ -188,12 +188,38 @@ describe("記事の編集画面の本文を、貼り込みと同じタグの HTM
     expect(数('<p>a</p><audio src="https://x.example/a.mp3"></audio>')).toBe(1);
     expect(数("<p>a</p><video></video>")).toBe(1);
     expect(数("<p>a<math><mi>x</mi></math></p>")).toBe(1);
-    expect(数('<p>a</p><figure data-src="https://example.com/x" embedded-service="x"></figure>')).toBe(1);
+    // アドレスの読めない埋め込みは写せない（https のアドレスがあればリンクにする。下の件）
+    expect(数('<p>a</p><figure data-src="http://example.com/x" embedded-service="x"></figure>')).toBe(1);
+    expect(数('<p>a</p><figure embedded-service="x"><iframe src="https://example.com"></iframe></figure>')).toBe(1);
     expect(数('<p>a</p><figure><iframe src="https://example.com"></iframe></figure>')).toBe(1);
     expect(数('<p>a</p><figure><img src="https://assets.st-note.com/a.png"></figure><figure><blockquote><p>引用</p></blockquote></figure>')).toBe(0);
     const 表 = B.articleHtmlFromEditor("<table><tr><td>甲</td><td>乙</td></tr><tr><td>丙</td><td>丁</td></tr></table>");
     expect(表.dropped).toBe(1);
     expect(表.html).toBe("甲 乙 <br>丙 丁 <br>");
+  });
+
+  it("埋め込みリンクは、その場所にアドレスのリンクとして残す（D0189。統合の知らせ 2026-12-30）", () => {
+    const 読む = (html) => B.articleHtmlFromEditor(html);
+    const リンク = '<p><a href="https://example.com/x">https://example.com/x</a></p>';
+    // 中身がまだ無い枠・カード（絵と字）・別のページの枠。どれもリンク1つになり、写せなかった数にも画像にも入れない
+    for (const 中身 of ["", '<div><a href="https://example.com/x"><strong>題</strong><img src="https://example.com/t.png"></a></div>', '<iframe src="https://example.com/e"></iframe>']) {
+      const r = 読む(`<p>前</p><figure name="f" data-src="https://example.com/x" embedded-service="external-article">${中身}</figure><p>後</p>`);
+      expect(r, 中身).toEqual({ html: `<p>前</p>${リンク}<p>後</p>`, images: [], dropped: 0 });
+    }
+    // 名札が無くても、中身の無い枠にアドレスがあればリンクにする
+    expect(読む('<figure data-src="https://example.com/x"></figure>').html).toBe(リンク);
+    // アドレスの & は崩さず、説明の字は残す
+    expect(読む("<figure embedded-service='youtube' data-src='https://example.com/w?a=1&amp;b=2'><figcaption>説明</figcaption></figure>").html).toBe(
+      '<p><a href="https://example.com/w?a=1&amp;b=2">https://example.com/w?a=1&amp;b=2</a></p><p>説明</p>'
+    );
+    // javascript: などはリンクにしない。画像・引用の枠はそのまま
+    expect(読む('<p>a</p><figure data-src="javascript:alert(1)" embedded-service="x"></figure>').html).not.toContain("javascript");
+    expect(読む('<figure data-src="https://example.com/x"><blockquote><p>引用</p></blockquote></figure>').html).toBe("<figure><blockquote><p>引用</p></blockquote></figure>");
+  });
+
+  it("埋め込みリンクだけの記事も渡せる", () => {
+    const r = B.articleHtmlFromEditor('<figure data-src="https://example.com/x" embedded-service="x"></figure>');
+    expect(B.makeBackupEnvelope("article", { id: "n1f45b71f797f", html: r.html }, "x").ok).toBe(true);
   });
 
   it("本文に位置の残らない画像は images に入れない（札と1対1。2026-12-24）", () => {
