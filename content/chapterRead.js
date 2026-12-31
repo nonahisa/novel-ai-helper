@@ -162,21 +162,8 @@
     );
   }
 
-  /**
-   * 章立てを読む。
-   *
-   * @param {object} doc ページ（document、テストでは作り物）
-   * @param {string} url いまのページのURL
-   * @param {Date} [now]
-   * @returns {{ok:true, envelope:string, count:number, chapters:number, subHeadings:number}
-   *          |{ok:false, reason:"not-work-page"|"no-episodes"|"no-chapters", count?:number}}
-   *   count は話の数、chapters は大見出しの数、subHeadings は読まなかった中見出しの数
-   */
-  function readChapters(doc, url, now) {
-    const 場所 = matchChapterPage(url);
-    if (!場所.ok) {
-      return { ok: false, reason: "not-work-page" };
-    }
+  /** 画面に並んだ順の、話（題・属する大見出し・話の番号）の並び */
+  function 話の並び(doc, workId) {
     const episodes = [];
     let 今の章 = null;
     let chapters = 0;
@@ -193,7 +180,7 @@
         if (題 !== null) {
           if (episodes.length < 話の上限) {
             const 話 = { heading: 題, part: 今の章 };
-            const id = 話のID(row, 場所.workId);
+            const id = 話のID(row, workId);
             if (id !== null) {
               話.episodeId = id;
             }
@@ -215,6 +202,40 @@
         今の章 = 見.題 || null;
       }
     }
+    return { episodes, chapters, subHeadings, omitted };
+  }
+
+  /**
+   * 話の題と番号の並びだけを読む（1.5.0 の次のバージョン。作者の希望、決定の台帳 D0137）。
+   * 読者の反応を渡すときに添える分なので、章の無い作品でも読む。話が1つも読めなければ、何も添えない。
+   *
+   * @returns {{ok:true, workId:string, episodes:object[]}|{ok:false, reason:"not-work-page"|"no-episodes"}}
+   */
+  function readOutline(doc, url) {
+    const 場所 = matchChapterPage(url);
+    if (!場所.ok) {
+      return { ok: false, reason: "not-work-page" };
+    }
+    const { episodes } = 話の並び(doc, 場所.workId);
+    return episodes.length > 0 ? { ok: true, workId: 場所.workId, episodes } : { ok: false, reason: "no-episodes" };
+  }
+
+  /**
+   * 章立てを読む。
+   *
+   * @param {object} doc ページ（document、テストでは作り物）
+   * @param {string} url いまのページのURL
+   * @param {Date} [now]
+   * @returns {{ok:true, envelope:string, count:number, chapters:number, subHeadings:number}
+   *          |{ok:false, reason:"not-work-page"|"no-episodes"|"no-chapters", count?:number}}
+   *   count は話の数、chapters は大見出しの数、subHeadings は読まなかった中見出しの数
+   */
+  function readChapters(doc, url, now) {
+    const 場所 = matchChapterPage(url);
+    if (!場所.ok) {
+      return { ok: false, reason: "not-work-page" };
+    }
+    const { episodes, chapters, subHeadings, omitted } = 話の並び(doc, 場所.workId);
     if (episodes.length === 0) {
       // 読み込み中・画面の作りが変わった。0件を「渡した」にしない
       return { ok: false, reason: "no-episodes" };
@@ -242,14 +263,14 @@
     return { ok: true, envelope: JSON.stringify(envelope), count: episodes.length, chapters, subHeadings, omitted };
   }
 
-  // 裏方からの頼み（作者が右クリックの項目を押したときだけ届く）
+  // 裏方からの頼み（章立ては右クリックの項目を選んだとき、話の並びはアイコンを押して渡すときだけ届く）
   if (typeof chrome !== "undefined" && chrome.runtime && chrome.runtime.onMessage) {
     chrome.runtime.onMessage.addListener((request, _sender, sendResponse) => {
-      if (!request || request.type !== "read-chapters") {
+      if (!request || (request.type !== "read-chapters" && request.type !== "read-outline")) {
         return false;
       }
       try {
-        sendResponse(readChapters(document, location.href, new Date()));
+        sendResponse(request.type === "read-outline" ? readOutline(document, location.href) : readChapters(document, location.href, new Date()));
       } catch (e) {
         sendResponse({ ok: false, reason: "failed", detail: String((e && e.message) || e) });
       }
@@ -257,7 +278,7 @@
     });
   }
 
-  const api = { MARKER, ENVELOPE_VERSION, matchChapterPage, readChapters };
+  const api = { MARKER, ENVELOPE_VERSION, matchChapterPage, readChapters, readOutline };
 
   if (typeof module !== "undefined" && typeof module.exports !== "undefined") {
     module.exports = api;

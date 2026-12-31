@@ -370,6 +370,9 @@
       const 内 = 内訳の文(current.counts);
       文 += `\nこの画面からは ${内.合計}件${内.括弧}。`;
     }
+    if (current && Number(current.outline) > 0) {
+      文 += `\n話の題と番号（${Number(current.outline)}話）も添えました。`;
+    }
     // 話数が分からず渡さなかった話（2026-12-26）。黙っていると、全部の話が入ったように見える
     if (current && Number(current.unnumbered) > 0) {
       文 += `\n題に話数の無い ${Number(current.unnumbered)}話は、どの話の数か分からないので入れていません。`;

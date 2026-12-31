@@ -457,7 +457,7 @@ describe("まとめて渡す（0.9.0）", () => {
     });
     受け口.clicked({ id: 7, url: 作品管理 });
     await 片付くまで();
-    expect(記録.ページへ.map((r) => r.type)).toEqual(["read"]);
+    expect(記録.ページへ.map((r) => r.type)).toEqual(["read", "read-outline"]);
     const 束 = JSON.parse(記録.置いた);
     expect(束.kind).toBe("novelai-stats-bundle");
     expect(束.version).toBe(1);
@@ -1314,7 +1314,43 @@ describe("カクヨムの章立て（0.13.0）", () => {
     expect(記録.向けたURL).toEqual([]);
   });
 
-  it("アイコンを押したときは、これまでどおり読者の反応の行い（章立ては読まない）", async () => {
+  describe("アイコンを押して渡すとき、話の題と番号も添える（D0137）", () => {
+    const 並び = [{ heading: "１話　潮の匂い", part: null, episodeId: "1177354054000000001" }];
+    const 作品 = "1177354054000000000";
+    const 返事 = (足す) => ({ read: 読めた(作品管理の画面, "kakuyomu", 作品), "read-outline": { ok: true, workId: 作品, episodes: 並び }, ...足す });
+
+    it("束のその作品の1件に outline が付き、拡張の中には題を残さない", async () => {
+      const { 記録, 受け口, 状態 } = 作り物のChrome({ ページの返事: 返事() });
+      受け口.clicked({ id: 7, url: 作品管理の画面 });
+      await 片付くまで(30);
+      const 束 = JSON.parse(記録.置いた);
+      expect(束.items).toHaveLength(1);
+      expect(束.items[0].outline).toEqual(並び);
+      expect(記録.知らせ.at(-1).message).toContain("話の題と番号（1話）も添えました");
+      expect(状態().handed.items).toHaveLength(1);
+      expect(JSON.stringify(状態())).not.toContain("潮の匂い");
+    });
+
+    it("話の並びを読めない・違う作品の番号が返ったときは、添えずに読者の反応だけを渡す", async () => {
+      for (const だめ of [undefined, { ok: false, reason: "no-episodes" }, { ok: true, workId: "999", episodes: 並び }]) {
+        const { 記録, 受け口 } = 作り物のChrome({ ページの返事: 返事({ "read-outline": だめ }) });
+        受け口.clicked({ id: 7, url: 作品管理の画面 });
+        await 片付くまで(30);
+        expect(JSON.parse(記録.置いた).items[0]).not.toHaveProperty("outline");
+        expect(記録.知らせ.at(-1).title).toBe("読者の反応をまとめて渡しました");
+        expect(記録.知らせ.at(-1).message).not.toContain("話の題と番号");
+      }
+    });
+
+    it("「渡す」を切っていれば、話の並びは読まない", async () => {
+      const { 記録, 受け口 } = 作り物のChrome({ 渡す: false, ページの返事: 返事() });
+      受け口.clicked({ id: 7, url: 作品管理の画面 });
+      await 片付くまで(30);
+      expect(記録.ページへ.map((r) => r.type)).not.toContain("read-outline");
+    });
+  });
+
+  it("アイコンを押したときは、これまでどおり読者の反応の行い（章立ての封筒は作らない）", async () => {
     const { 記録, 受け口 } = 作り物のChrome({ ページの返事: { "read-chapters": 読めた章立て } });
     受け口.clicked({ id: 7, url: 作品管理の画面 });
     await 片付くまで();
@@ -1441,7 +1477,7 @@ describe("開いたときの自動取得をページの種類ごとに訊く（0
     // 押したときは、これまでどおり読み直して溜め、まとめて渡す
     受け口.clicked({ id: 4, url: 作品管理 });
     await 片付くまで();
-    expect(記録.ページへ.map((r) => r.type)).toEqual(["read"]);
+    expect(記録.ページへ.map((r) => r.type)).toEqual(["read", "read-outline"]);
     expect(記録.向けたURL).toEqual(["vscode://nonahisa.novel-ai-assistant/import-reader-stats"]);
   });
 

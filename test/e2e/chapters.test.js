@@ -60,6 +60,22 @@ describe("章立て（0.13.0）", () => {
       expect(new URL(合図.url).pathname).toBe(new URL(Actions.VSCODE_CHAPTERS_URL).pathname);
     }));
 
+  it("アイコンを押して読者の反応を渡すと、話の題と番号も束に添える（D0137）。拡張の保存には題を残さない", () =>
+    withHelper(async (h) => {
+      await 渡すを入れる(h);
+      const tabId = await 開いて番号を引く(h, PAGES.kakuyomuWork);
+      await h.inWorker(({ id, url }) => 実行する({ id, url, active: true }, url), { id: tabId, url: PAGES.kakuyomuWork });
+      const 置いた = await waitUntil(
+        async () => (await h.readWatch()).filter((e) => e.kind === "clipboardWrite" && e.text.includes("novelai-stats-bundle")).at(-1) || null,
+        { what: "読者の反応の束" }
+      );
+      const 件 = JSON.parse(置いた.text).items.filter((i) => i.workId === WORK_ID);
+      expect(件).toHaveLength(1);
+      expect(件[0].outline).toHaveLength(2);
+      expect(件[0].outline.every((o) => typeof o.heading === "string" && o.heading !== "" && o.part === "第一章『見本の岬』")).toBe(true);
+      expect(JSON.stringify(await h.storage("helperState"))).not.toContain(件[0].outline[0].heading);
+    }));
+
   it("話の作成画面（項目が出るが作品管理ではない画面）で選ぶと、作品管理の画面で、と断り、何も置かない", () =>
     withHelper(async (h) => {
       // 項目を出す範囲は /my/works/* だけ（アクセス数の画面 /works/…/accesses には出ない）。
