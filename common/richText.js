@@ -4,7 +4,7 @@
  * 書式つきの欄（note の本文。ProseMirror）へ貼る HTML を組み立てる（1.2.0。作者の答え 2026-12-06「文と画像の両方で作る」）。
  *
  * 守っていること：
- * - **受け手の HTML を素通しにしない。** クリップボードの封筒は誰でも置けるので、決めたタグだけを、属性を付けずに組み直す。
+ * - **受け手の HTML を素通しにしない。** クリップボードの封筒は誰でも置けるので、決めたタグだけを組み直す（属性は a の https の href と、ol の 2 からの start だけ）。
  *   字はすべて実体参照に直してから書く。ページへ差し込むのではなく、貼り付けの出来事に載せる文字列を作るだけ
  * - **DOM を使わない。** 単体テスト（node）でそのまま確かめられるよう、文字列だけで読む
  * - 画像は `<img data-ref="…">` の位置で切り分ける。画像の中身（data）はここでは扱わない（封筒の images が持つ）
@@ -112,7 +112,7 @@
     return html;
   }
 
-  /** タグの文字列から、名前と data-ref を取り出す */
+  /** タグの文字列から、名前と、残してよい属性（img の data-ref・a の href・ol の start）を取り出す */
   function readTag(raw) {
     const m = /^<\s*(\/)?\s*([A-Za-z][A-Za-z0-9-]*)([\s\S]*?)\/?\s*>$/.exec(raw);
     if (!m) {
@@ -132,7 +132,11 @@
     if (!closing && name === "a") {
       href = attr("href");
     }
-    return { closing, name, ref, href };
+    let start;
+    if (!closing && name === "ol") {
+      start = attr("start");
+    }
+    return { closing, name, ref, href, start };
   }
 
   /**
@@ -228,8 +232,11 @@
         continue;
       }
       if (!t.closing) {
-        open.push({ name, tag: `<${name}>` });
-        out += `<${name}>`;
+        // 途中から始まる番号つきの箇条書き（画像のあとの続きなど）は、始まりの番号を残す。1 は付けない（付けないのと同じ）
+        const 番号つき = name === "ol" && /^[1-9]\d{0,8}$/.test(t.start || "") && t.start !== "1";
+        const tag = 番号つき ? `<ol start="${t.start}">` : `<${name}>`;
+        open.push({ name, tag });
+        out += tag;
         continue;
       }
       const at = open.map((o) => o.name).lastIndexOf(name);
