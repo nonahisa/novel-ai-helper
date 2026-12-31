@@ -985,6 +985,34 @@
    */
   const CHAPTERS_MENU_TITLE = "章立て取得";
 
+  /** 自分の作品の一覧（common/ownWorks.js） */
+  const OWN_WORKS_MENU_TITLE = "作品一覧取得";
+  const REGISTERED_MENU_TITLE = "登録した作品の一覧を渡す";
+  const OWN_WORKS = {
+    notHere: "作品の一覧を読めるのは、アルファポリスのマイページの作品管理の一覧です。その画面を開いてから、もう一度選んでください。",
+    notReady: "この画面の中では、一覧を読む部分がまだ動いていません。ページを開き直し（再読み込み）してから、もう一度選んでください。",
+    noWorks: "この画面から作品を1つも読めませんでした。ページが読み込み終わってから、もう一度選んでください。ページの作りが変わったのかもしれません。",
+    noneRegistered: (サイト) => `${サイト}の作品は、まだ登録されていません。ご自分の作品の管理画面などを開いて登録してから、もう一度選んでください。`,
+    noTitles: "作品はありますが、題が分からないので渡していません。作品の画面を開いて読者の反応を取得すると、題も覚えます。",
+    tooMany: (n) => `作品が ${n}個あります。1回に渡せるのは200個までなので、何も渡していません。`,
+    clipboardFailed: (detail) => `一覧を読みましたが、クリップボードへ置けませんでした（${detail}）。ブラウザの許可を確認してから、もう一度選んでください。`,
+  };
+
+  /** 作品の一覧を置けたとき。called は VS Code を呼んだか */
+  function messageForOwnWorksHanded({ count, untitled, hasMore }, siteName, called) {
+    let 文 = `${siteName}の作品 ${count}個の一覧をクリップボードへコピーしました。`;
+    文 += called
+      ? "VS Code が前に出たら、統合小説執筆環境で取り込んでください。この一覧を取り込めるのは、統合小説執筆環境のこれから出るバージョンからです。"
+      : "取り込めるのは、統合小説執筆環境のこれから出るバージョンからです。";
+    if (untitled > 0) {
+      文 += `\n題の分からない ${untitled}個は入れていません。`;
+    }
+    if (hasMore) {
+      文 += "\nこのページの分だけです。続きのページでも、同じように選んでください。";
+    }
+    return 文;
+  }
+
   /**
    * 章立て（0.13.0）の文言。**読めなかったときは、読めなかったとはっきり言う**（0件を「渡した」にしない）。
    * 統合小説執筆環境の側の入口（作品の右クリック「バックアップから章立て」）も添える。
@@ -1345,6 +1373,8 @@
     } else if (kind === "chapters") {
       // 0.13.0。切っているときはコピーだけなので、「渡した」と言わない
       title = ok ? "章立てを読みました" : "章立てを読めませんでした";
+    } else if (kind === "ownWorks") {
+      title = ok ? "作品の一覧を読みました" : "作品の一覧を渡せませんでした";
     } else if (kind === "posted") {
       // 0.20.0。切っているときはコピーだけなので、「渡した」と言わない
       title = ok ? "話の番号を読みました" : "話の番号を読めませんでした";
@@ -1567,6 +1597,10 @@
     messageForContestsRead,
     messageForContestsHanded,
     CHAPTERS_MENU_TITLE,
+    OWN_WORKS_MENU_TITLE,
+    REGISTERED_MENU_TITLE,
+    OWN_WORKS,
+    messageForOwnWorksHanded,
     CHAPTERS,
     messageForChaptersRead,
     messageForChaptersHanded,

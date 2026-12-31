@@ -940,6 +940,8 @@
           { selectors: ['a[href*="/novel/"]'], pattern: /\/novel\/\d+\/(\d+)/ },
         ],
         title: ["h2.title"],
+        // 作品の一覧を渡すとき（common/ownWorks.js）の、読者向けの作品のページ。/novel/{作者ID}/{作品ID}
+        publicPage: { selectors: ['a[href*="/novel/"]'], pattern: /^(?:https:\/\/www\.alphapolis\.co\.jp)?(\/novel\/\d+\/(\d+))\/?$/, origin: "https://www.alphapolis.co.jp" },
         metrics: [
           { metric: "points", selectors: ["div.notes"], pattern: /^累計 ?([0-9][0-9,]*) ?pt(?:$| ?[(（])/ },
           { metric: "alphapolis_rankTotal", selectors: ["div.notes"], pattern: /^累計 ?[0-9,]+ ?pt ?[(（] ?([0-9][0-9,]*) ?位 ?[)）]$/ },

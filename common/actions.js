@@ -73,6 +73,9 @@
    */
   const VSCODE_CHAPTERS_URL = "vscode://nonahisa.novel-ai-assistant/import-chapters";
 
+  /** 自分の作品の一覧（novelai-own-works）を渡したあとに呼ぶ取り込み口。**データはリンクに載せない** */
+  const VSCODE_OWN_WORKS_URL = "vscode://nonahisa.novel-ai-assistant/import-own-works";
+
   /**
    * 投稿したあとの話の番号を渡したあとに呼ぶ取り込み口（0.20.0。封筒 novelai-posted 版1）。
    * **データはリンクに載せない**（クリップボードで渡す）。
@@ -289,6 +292,9 @@
       // 1.4.0：note の記事・マガジンを置けたとき
       return VSCODE_NOTE_URL;
     }
+    if (outcome.kind === "ownWorks") {
+      return VSCODE_OWN_WORKS_URL;
+    }
     if (outcome.kind === "chapters") {
       // 0.13.0：章立てを置けたとき
       return VSCODE_CHAPTERS_URL;
@@ -304,6 +310,7 @@
     VSCODE_IMPORT_URL,
     VSCODE_CONTESTS_URL,
     VSCODE_CHAPTERS_URL,
+    VSCODE_OWN_WORKS_URL,
     VSCODE_POSTED_URL,
     VSCODE_NOTE_URL,
     stashBadgeText,
