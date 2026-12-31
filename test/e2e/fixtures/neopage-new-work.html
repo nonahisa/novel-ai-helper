@@ -1,0 +1,29 @@
+<!doctype html>
+<!-- ネオページの作品の登録画面の見本。欄の名前と並びだけを写した作り物で、本物の写しではない -->
+<html lang="ja"><head><meta charset="utf-8"><title>作品の登録画面（見本）</title></head>
+<body id="root" class="page-author-new-book">
+<input type="text" placeholder="作品名、作家名、キーワードで探す">
+<div class="author-new-book"><form>
+  <div><label>作品名</label><input maxlength="60" name="book_name"><span>0/60</span></div>
+  <div><label>作品形式</label><div class="active">連載作品</div><div>短編作品</div></div>
+  <div><label>ジャンル</label><div role="combobox" tabindex="0"></div><input aria-hidden="true" tabindex="-1" name="cate_id_item" value="">
+    <div role="combobox" tabindex="0"></div><input aria-hidden="true" tabindex="-1" name="sub_cate_id_item" value=""></div>
+  <div><label>タグ</label><div><button type="button">おすすめタグを選択</button><div id="札の並び"><div><input id="label-input" type="text" value=""></div></div></div></div>
+  <div><label>あらすじ</label><textarea name="summary" maxlength="1000"></textarea></div>
+  <div><button type="button">執筆を始める</button></div>
+</form></div>
+<script>
+  window.押された = false;
+  document.addEventListener("submit", (e) => { e.preventDefault(); window.押された = true; });
+  document.addEventListener("click", () => (window.押された = true));
+  // タグの決まり方は、本物では確かめていない。欄を離れたら「、」で分けて決まる形と、決まらない形の両方を試せるようにする
+  window.離れたら決まる = true;
+  const 欄 = document.getElementById("label-input");
+  window.札を足す = (字) => { const d = document.createElement("div"); d.innerHTML = "<span></span><div></div>"; d.firstChild.textContent = 字; 欄.parentElement.before(d); };
+  欄.addEventListener("blur", () => {
+    if (!window.離れたら決まる) return;
+    欄.value.split("、").filter(Boolean).forEach(window.札を足す);
+    欄.value = "";
+  });
+</script>
+</body></html>

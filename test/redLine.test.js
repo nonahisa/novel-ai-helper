@@ -919,9 +919,15 @@ describe("ページから集めない（6.79.7 の枠に言い直した一線）
 describe("サイトの表", () => {
   const { SITES, siteById } = require("../content/sites.js");
 
-  it("対応サイトはカクヨム・アルファポリス・note・なろう。なろうは押したときだけ入り、投稿の画面のほかには何もしない", () => {
+  it("対応サイトはカクヨム・アルファポリス・note・なろう・ネオページ。なろうとネオページは押したときだけ入り、投稿の画面のほかには何もしない", () => {
     // note は 1.2.0（作者の答え 2026-12-06「規約を確かめた上で作ってください」。規約の原文は設計書3章）
-    expect(SITES.map((s) => s.id)).toEqual(["kakuyomu", "alphapolis", "note", "narou"]);
+    expect(SITES.map((s) => s.id)).toEqual(["kakuyomu", "alphapolis", "note", "narou", "neopage"]);
+    // ネオページ（作者の決定 2026-11-17・2026-12-30）。なろうと同じ形で、開いただけでは入らず、読み取りの表にも無い
+    const ネオページ = siteById("neopage");
+    expect([ネオページ.injectOnPress, ネオページ.scopeRequired, ネオページ.exactHost]).toEqual([true, true, true]);
+    expect([ネオページ, ネオページ.newWork].flatMap((x) => Object.values(x.fields)).flatMap((f) => f.selectors.generic)).toEqual([]);
+    expect(JSON.stringify(manifestを読む().content_scripts)).not.toContain("neopage");
+    expect(JSON.stringify(require("../content/statsSites.js").STATS_SITES.map((s) => s.hosts))).not.toContain("neopage");
     expect(siteById("kakuyomu").supported).toBe(true);
     expect(siteById("alphapolis").supported).toBe(true);
     expect(siteById("note").supported).toBe(true);

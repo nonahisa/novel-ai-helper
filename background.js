@@ -993,7 +993,7 @@ async function 貼る前の控えを書く(tabId, envelope, url) {
   try {
     // 話の編集画面に貼るときは、その話の番号も控える（どの話に貼ったかを、あとで見分けるため）
     const 画面 = Posted.matchPostedPage(url);
-    const 番号 = Match.extractWorkId(new URL(url).pathname, Sites.siteById(envelope.site));
+    const 番号 = Match.workIdFromUrl(url, Sites.siteById(envelope.site));
     const 控え = Posted.rememberPaste({}, envelope, new Date(), 画面.ok ? 画面.episodeId : undefined, 番号);
     const たち = Object.assign({}, await 貼る前の控えたち(庫), { [String(tabId)]: 控え });
     await 庫.set({ [貼る前の鍵]: { byTab: たち } });

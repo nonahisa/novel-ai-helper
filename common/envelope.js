@@ -20,7 +20,7 @@
  */
 (function (global) {
   /** 貼り込み係が知っているサイト。ここに無い site の封筒は読まない。 */
-  const KNOWN_SITES = ["kakuyomu", "narou", "alphapolis", "note"];
+  const KNOWN_SITES = ["kakuyomu", "narou", "alphapolis", "note", "neopage"];
 
   /**
    * 書式つきの本文（1.2.0。note 宛て）の上限（字）。見出しや太字のタグが付く分、本文の上限より長くとる。

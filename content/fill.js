@@ -385,6 +385,42 @@
     };
   }
 
+  const 行に分ける = (v) => String(v).replace(/\r\n?/g, "\n").split("\n");
+
+  /**
+   * 書式つきの本文の欄（ネオページ。空のとき <p><br></p>）へ、1行を1段落にして入れる。
+   * textContent を置き換えると段落が消えて1行につぶれ、欄の作り手が見ている合図（beforeinput）も届かない。
+   * いまの中身を選んでから文書の編集の命令で入れるので、キーで打ったのと同じ合図が届き、Ctrl+Z で戻せる。
+   * 渡す HTML は <p> と <br> だけで、本文の字はすべて文字として渡す
+   * @returns {"ok"|"not-accepted"|"paragraphs-lost"}
+   */
+  function 段落で入れる(el, value) {
+    const 字にする = (v) => v.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    const 行たち = 行に分ける(value);
+    const 前の字 = currentText(el);
+    let 受けた = false;
+    try {
+      el.focus();
+      受けた =
+        selectContents(el) &&
+        document.execCommand("insertHTML", false, 行たち.map((v) => `<p>${v === "" ? "<br>" : 字にする(v)}</p>`).join("")) === true;
+    } catch (_e) {
+      受けた = false;
+    }
+    if (!受けた || (currentText(el) === 前の字 && 残らなかった欄("", el, value) !== null)) {
+      return "not-accepted";
+    }
+    const 字のある = (v) => v.trim() !== "";
+    const 段落の数 = Array.from(el.children || []).filter((c) => 字のある(String(c.textContent || ""))).length;
+    return 段落の数 < 行たち.filter(字のある).length ? "paragraphs-lost" : "ok";
+  }
+
+  /** 初回の案内（introjs）が画面に出たままなら、閉じるように添える */
+  function 案内の文() {
+    const 案内 = document.querySelector(".introjs-tooltip");
+    return 案内 && isVisible(案内) ? Messages.PAGE.guideOpen : "";
+  }
+
   /** 画像の位置の目印（貼り込みが途中で止まったとき、作者がどこへ画像を入れればよいかの印にもなる） */
   function imageMarker(n) {
     return `〔画像${n}をここに〕`;
@@ -1088,6 +1124,7 @@
     // 2の2. 本文を貼り付けで渡すサイト（note。1.2.0）は、本文に字か画像があれば入れずに止める。
     //      自動で下書きに保存されるので、置き換えると元の原稿が消え、読み直しても戻らない。確認の窓も出さない
     const 貼り付けで渡す = site.bodyMode === "paste";
+    const 段落で渡す = site.bodyMode === "paragraphs";
     if (貼り付けで渡す && pasteBodyOccupied(body.el)) {
       return { ok: false, reason: "body-not-empty", message: Messages.PAGE.pasteBodyNotEmpty };
     }
@@ -1105,7 +1142,8 @@
     targets.push({
       label: Messages.describeField(site.fields.body.label, elementSignature(body.el)),
       matchKind: body.kind,
-      occupied: currentText(body.el).trim() !== "",
+      // 書式つきの欄は、字が無くても画像があることがある
+      occupied: 段落で渡す ? pasteBodyOccupied(body.el) : currentText(body.el).trim() !== "",
     });
 
     // 前書き・後書き（1.5.0）。コピーしたデータにあり、このサイトが欄を持つときだけ
@@ -1160,6 +1198,11 @@
     }
     const 前の題 = title ? currentText(title.el) : "";
     const 前の本文 = currentText(body.el);
+    // 本文を先に入れ、受けなければ題にも触らない（「入れていません」と言うのに、題だけ残さない）
+    const 段落の結果 = 段落で渡す ? 段落で入れる(body.el, envelope.body) : null;
+    if (段落の結果 === "not-accepted") {
+      return { ok: false, reason: "paste-not-accepted", message: Messages.PAGE.bodyNotAccepted + 案内の文() };
+    }
     if (willFillTitle) {
       setFieldValue(title.el, envelope.title);
       filled.push(Messages.describeField(site.fields.title.label, elementSignature(title.el)));
@@ -1168,7 +1211,9 @@
     } else {
       skipped.push("タイトル（コピーしたデータの題が空）");
     }
-    setFieldValue(body.el, envelope.body);
+    if (!段落で渡す) {
+      setFieldValue(body.el, envelope.body);
+    }
     filled.push(Messages.describeField(site.fields.body.label, elementSignature(body.el)));
     for (const x of 足す欄) {
       if (x.found === null) {
@@ -1186,7 +1231,10 @@
     ]);
     const 違う欄 = 入れた欄.map((x) => 残らなかった欄(...x)).filter((x) => x !== null);
     if (違う欄.length > 0) {
-      return { ok: false, reason: "not-kept", message: Messages.messageForNotKept(違う欄), workIdChecked: ページで照らした || undefined };
+      return { ok: false, reason: "not-kept", message: Messages.messageForNotKept(違う欄) + 案内の文(), workIdChecked: ページで照らした || undefined };
+    }
+    if (段落の結果 === "paragraphs-lost") {
+      return { ok: false, reason: "not-kept", message: Messages.PAGE.paragraphsLost };
     }
     const 超えた欄 = 入れた欄.map((x) => 上限を超えた欄(...x)).filter((x) => x !== null);
 

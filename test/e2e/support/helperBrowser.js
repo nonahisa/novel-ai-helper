@@ -60,6 +60,9 @@ export const PAGES = {
   narouNew: "https://syosetu.com/draftepisode/input/ncode/1234567/",
   narouEdit: "https://syosetu.com/usernoveldatamanage/updateinput/ncode/1234567/noveldataid/8765432/",
   narouDraftView: "https://syosetu.com/draftepisode/view/draftepisodeid/7654321/",
+  // ネオページの話を書く画面と、作品の登録画面（欄の形だけの作り物。test/e2e/neopage.test.js）
+  neopageNew: "https://www.neopage.com/author/editor-book",
+  neopageNewWork: "https://www.neopage.com/author/author-new-book",
   // 1.2.0：note の記事の編集画面（拡張は入る範囲に持たず、押したときだけ係を入れる。test/e2e/note.test.js）
   noteEdit: "https://editor.note.com/notes/n0a1b2c3d4e5f/edit/",
   // 1.4.0：note のバックアップの4つの画面（押したときだけ係を入れて、その1画面を読む。test/e2e/noteBackup.test.js）。
@@ -85,6 +88,8 @@ const 見本の表 = new Map([
   [PAGES.narouNew, "narou-episode.html"],
   [PAGES.narouEdit, "narou-episode.html"],
   [PAGES.narouDraftView, "narou-draft-view.html"],
+  [PAGES.neopageNew, "neopage-episode.html"],
+  [PAGES.neopageNewWork, "neopage-new-work.html"],
   [PAGES.noteEdit, "note-new.html"],
   [PAGES.noteNotes, "note-notes.html"],
   [PAGES.noteMagazines, "note-magazines.html"],

@@ -31,6 +31,20 @@ function 合う(el, 単純) {
   return true;
 }
 
+/** 空白で区切った選択子（「#editor-body form」）。後ろから当て、残りは親をたどって探す */
+function 並びで合う(el, 選択子) {
+  const 段 = 選択子.trim().match(/(?:\[[^\]"]*(?:"[^"]*")?\]|[^\s[])+/g) || [""];
+  if (!合う(el, 段.pop())) return false;
+  let 親 = el.parentElement;
+  while (段.length > 0) {
+    while (親 && !合う(親, 段[段.length - 1])) 親 = 親.parentElement;
+    if (!親) return false;
+    段.pop();
+    親 = 親.parentElement;
+  }
+  return true;
+}
+
 /** 要素を作る。attrs の hidden は「画面に出ていない」、readonly・disabled は欄の状態、checked は丸の選択 */
 export function 要素(tag, attrs = {}, 子たち = [], 字 = "") {
   let 選ばれている = attrs.checked === true;
@@ -78,7 +92,7 @@ export function 要素(tag, attrs = {}, 子たち = [], 字 = "") {
       const 結果 = [];
       const 潜る = (親) =>
         親.children.forEach((c) => {
-          if (selector.split(",").some((単純) => 合う(c, 単純))) 結果.push(c);
+          if (selector.split(",").some((単純) => 並びで合う(c, 単純))) 結果.push(c);
           潜る(c);
         });
       潜る(el);
@@ -106,7 +120,7 @@ export const 全部 = (ページ) => ページ.querySelectorAll("*");
  * 係を読み込み、「埋めて」を1回届ける。
  * @returns {{結果:object, 知らせ:object[], 確認の文:string[], 一秒後:Function}} 一秒後() は、入れたあとの見直しを走らせる
  */
-export function 押す(ページ, 封筒, { url, 確認の答え = true, いま = "2026-12-27T03:00:00.000Z", pageKind = "post", workIdChecked = false, pastedBefore } = {}) {
+export function 押す(ページ, 封筒, { url, 確認の答え = true, いま = "2026-12-27T03:00:00.000Z", pageKind = "post", workIdChecked = false, pastedBefore, 場に足す = {} } = {}) {
   let 受け口 = null;
   const 知らせ = [];
   const 確認の文 = [];
@@ -135,6 +149,7 @@ export function 押す(ページ, 封筒, { url, 確認の答え = true, いま 
     HTMLTextAreaElement: class {},
     HTMLSelectElement: class {},
     chrome: { runtime: { onMessage: { addListener: (f) => (受け口 = f) }, sendMessage: (m) => 知らせ.push(m), lastError: undefined } },
+    ...場に足す,
   };
   場.globalThis = 場;
   vm.createContext(場);

@@ -53,6 +53,11 @@
  * - exactHost        : true なら、下位のドメインを同じサイトとみなさない（1.5.0。なろうの読者のページには何もしない）
  * - scopeRequired    : true なら、投稿フォームの起点が見つからないときは欄を探さない（1.5.0）
  * - publishedPagePatterns : 編集画面のうち、公開済みの話の画面と分かるもの（1.5.0。日時に触らない）
+ * - workIdQuery      : 作品の番号が、パスでなく「?」の後ろにあるサイトの、その名（ネオページの bid）
+ * - editQuery        : 新しい話と直しが同じパスのサイトで、話の番号が入る「?」の後ろの名（ネオページの cid）。
+ *                      中身があれば編集画面とみなし、置き換えの確認を毎回出す
+ * - bodyMode         : 本文の渡し方。無ければ値を置く。"paste" は貼り付けの出来事（note）、"paragraphs" は1行1段落で入れる（ネオページ）
+ * - newWork          : 作品を登録する画面（ネオページ）。作品名・あらすじ・タグの欄を持つ。話の画面とは別の封筒（novelai-work）だけを受ける
  * - supported        : false なら、封筒が来ても貼り込まない（枠だけ置いてある）
  */
 (function (global) {
@@ -315,6 +320,50 @@
         injectOnPress: true,
         stepMinutes: 10,
         maxDays: 130,
+      },
+    },
+    {
+      id: "neopage",
+      label: "ネオページ",
+      /*
+        作者の決定 2026-11-17・2026-12-30（作品の登録も）。規約の第9条31号が、自動化された手段でのアクセスと収集を禁じている。
+        欄を埋めるだけの貼り込みは当たらないと読むが、グレー（設計書3章）。**読み取りはしない**（作者の答え 2026-12-06）。
+        欄の形は、作者が 2026-12-30 に保存した画面から写した。**本物の画面へ入れる確かめは、まだしていない**。
+        連載と短編で画面は同じ（作者が見た）
+      */
+      supported: true,
+      hosts: ["www.neopage.com", "neopage.com"],
+      exactHost: true,
+      // note・なろうと同じ、押したときだけ入る形。manifest の入る範囲へは足さない
+      injectOnPress: true,
+      // /author/editor-book?bid={作品}&cid={話}。新しい話は cid が空
+      postPagePatterns: [/^\/author\/editor-book\/?$/],
+      postPageLabel: "話を書く画面",
+      editPagePatterns: [],
+      editPageLabel: "話の編集画面",
+      workIdPatterns: [],
+      workIdQuery: "bid",
+      editQuery: "cid",
+      // 同じ画面に、創作メモ・問い合わせ・置換・公開の窓の欄もある。題と本文を持つフォームは #editor-body の中の1つだけ
+      formScopes: ["#editor-body form"],
+      scopeRequired: true,
+      limits: { title: 60, body: 99999 },
+      bodyMode: "paragraphs",
+      fields: {
+        title: { label: "タイトル欄", required: false, selectors: { strict: ['input[name="chapter_title"]'], generic: [] } },
+        body: { label: "本文欄", required: true, selectors: { strict: ['div#contentEditable[contenteditable="true"]'], generic: [] } },
+      },
+      newWork: {
+        pagePatterns: [/^\/author\/author-new-book\/?$/],
+        label: "作品の登録画面",
+        formScope: "div.author-new-book form",
+        limits: { title: 60, synopsis: 1000, tags: 8 },
+        minSynopsis: 10,
+        fields: {
+          title: { label: "作品名の欄", selectors: { strict: ['input[name="book_name"]'], generic: [] } },
+          synopsis: { label: "あらすじの欄", selectors: { strict: ['textarea[name="summary"]'], generic: [] } },
+          tags: { label: "タグの欄", selectors: { strict: ["input#label-input"], generic: [] } },
+        },
       },
     },
   ];

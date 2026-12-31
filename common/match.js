@@ -53,6 +53,23 @@
     return Boolean(site.workIdOnPage) && site.workIdOnPage.pagePatterns.some((re) => re.test(pathname));
   }
 
+  /** 作品を登録する画面（ネオページ）か。話の貼り込み先ではないので、checkTarget は通さない */
+  function isNewWorkPage(pathname, site) {
+    return Boolean(site.newWork) && site.newWork.pagePatterns.some((re) => re.test(pathname));
+  }
+
+  /** 「?」の後ろの番号（数字だけ）。無い・空・同じ名が2つ・数字でないなら null */
+  function queryId(parsed, name) {
+    const 値 = parsed.searchParams.getAll(name);
+    return 値.length === 1 && /^\d{1,30}$/.test(値[0]) ? 値[0] : null;
+  }
+
+  /** アドレスから作品の番号を取り出す（パスか、表の workIdQuery）。取れなければ null */
+  function workIdFromUrl(url, site) {
+    const parsed = new URL(String(url));
+    return site.workIdQuery ? queryId(parsed, site.workIdQuery) : extractWorkId(parsed.pathname, site);
+  }
+
   /** パスから作品IDを取り出す。取れなければ null。 */
   function extractWorkId(pathname, site) {
     for (const re of site.workIdPatterns) {
@@ -103,8 +120,11 @@
 
     // 0.20.0：話の編集画面も貼り込み先にする。どちらの画面かは pageKind で持ち回る（編集なら置き換えの確認を毎回出す）
     // 1.5.0：公開日時の画面（schedule）。題と本文には触らず、日時だけを入れる
+    const 直しの番号がある = Boolean(site.editQuery) && parsed.searchParams.getAll(site.editQuery).some((v) => v.trim() !== "");
     const pageKind = isPostPage(parsed.pathname, site)
-      ? "post"
+      ? 直しの番号がある
+        ? "edit"
+        : "post"
       : isEditPage(parsed.pathname, site)
         ? "edit"
         : isSchedulePage(parsed.pathname, site)
@@ -118,7 +138,7 @@
     // URLの数字を当てずっぽうで作品IDとみなすと、たまたま一致したときに
     // 「確かめた」という顔で別の作品へ貼り込む——取り違え防止そのものが無効になる。
     // 照合しないことは作者へ伝える（呼ぶ側が workIdChecked を見る）。
-    const 照合できる = site.workIdPatterns.length > 0;
+    const 照合できる = site.workIdPatterns.length > 0 || Boolean(site.workIdQuery);
 
     // 照合に使えない形の番号（なろうの Nコード。1.5.0）は、番号が無いのと同じに扱う（確かめていない、と作者に言う）
     const 使えない番号 = site.ignoreWorkId instanceof RegExp && site.ignoreWorkId.test(String(envelope.workId));
@@ -129,7 +149,7 @@
     }
 
     if (envelope.workId !== undefined && !使えない番号 && 照合できる) {
-      const actualWorkId = extractWorkId(parsed.pathname, site);
+      const actualWorkId = workIdFromUrl(parsed.href, site);
       if (actualWorkId === null) {
         // 取り出せるはずのサイトで読めない＝ページの形が変わった。防げないなら貼り込まない。
         return fail("work-id-not-found", { expectedSite: envelope.site });
@@ -147,14 +167,14 @@
     return {
       ok: true,
       siteId: site.id,
-      workId: 照合できる ? extractWorkId(parsed.pathname, site) : null,
+      workId: 照合できる ? workIdFromUrl(parsed.href, site) : null,
       // 封筒に作品IDが無い場合も「照合していない」。作者から見れば同じことなので分けない。
       workIdChecked: false,
       pageKind,
     };
   }
 
-  const api = { hostMatches, siteForHost, isPostPage, isEditPage, isSchedulePage, workIdIsOnPage, extractWorkId, checkTarget };
+  const api = { hostMatches, siteForHost, isPostPage, isEditPage, isSchedulePage, isNewWorkPage, workIdIsOnPage, extractWorkId, workIdFromUrl, checkTarget };
 
   if (typeof module !== "undefined" && typeof module.exports !== "undefined") {
     module.exports = api;

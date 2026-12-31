@@ -1,0 +1,29 @@
+<!doctype html>
+<!-- ネオページの話を書く画面の見本。欄の名前と並びだけを写した作り物で、本物の写しではない（作品・題はすべて架空） -->
+<html lang="ja"><head><meta charset="utf-8"><title>話を書く画面（見本）</title>
+<style>#contentEditable{min-height:6em}.introjs-overlay{position:fixed;inset:0;background:#0003}.introjs-tooltip{position:fixed;top:40px;left:40px;background:#fff}</style></head>
+<body id="root" class="page-editor-book">
+<div id="editor-book">
+  <div id="editor-header"><button type="submit">下書きを保存</button><button type="submit">エピソードを公開</button></div>
+  <div id="editor-body"><div class="editor-input-body"><div class="editor-input-body-content">
+    <form>
+      <div class="editor-input-body-title"><input maxlength="60" type="text" name="chapter_title" value=""></div>
+      <div class="editor-input-body-text" id="contentEditable" contenteditable="true" spellcheck="false" translate="no"><p><br></p></div>
+    </form>
+  </div></div></div>
+  <form><textarea name="content" placeholder="本文">創作メモ</textarea></form>
+  <div class="find-replace"><input type="text" name="findWords"><input type="text" name="replaceWords"></div>
+</div>
+<div id="chapter-publishing" hidden><form><input name="chapter_name"><textarea name="chapter_extra" maxlength="2000"></textarea></form></div>
+<form><textarea name="content" placeholder="質問の内容を入力してください"></textarea></form>
+<script>
+  window.送られた = false;
+  document.addEventListener("submit", (e) => { e.preventDefault(); window.送られた = true; });
+  document.addEventListener("click", (e) => { if (e.target.closest("button")) window.送られた = true; });
+  window.届いた = [];
+  const 欄 = document.getElementById("contentEditable");
+  for (const 名 of ["beforeinput", "input"]) 欄.addEventListener(名, (e) => window.届いた.push(名 + ":" + e.isTrusted));
+  // 初回の案内が出たままの場面（テストが呼ぶ）
+  window.案内を出す = () => document.body.insertAdjacentHTML("beforeend", '<div class="introjs-overlay"></div><div class="introjs-tooltip">エピソードを作成</div>');
+</script>
+</body></html>

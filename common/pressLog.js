@@ -113,7 +113,7 @@
     "body-not-empty": "本文に字や画像がある記事（note）",
     "not-kept": "入れた字が欄に残らなかった",
     "text-short": "文の一部しか入らなかった（note）",
-    "paste-not-accepted": "ページが貼り付けを受けなかった（note）",
+    "paste-not-accepted": "ページが貼り付けを受けなかった",
     canceled: "確認の窓で取りやめた",
     // 1.5.0：前に貼った原稿で押し直したが、画面の本文が同じ
     "same-body": "前に貼った原稿のままなので、話の番号を渡した",
