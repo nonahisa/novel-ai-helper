@@ -241,6 +241,25 @@
     return null;
   }
 
+  /**
+   * 埋め込みリンクの枠（<figure data-src="…" embedded-service="…">）を、アドレスのリンクの段落に替える（D0189）。
+   * 中身（カードの絵と字・別のページの枠）はあとから読み込まれる物で、本文に残すべきなのはアドレスのほうなので使わない。
+   * 作者の書いた説明（figcaption）は、次の段落に残す。https でないアドレスは替えない（写せなかった数に入る）
+   */
+  function 埋め込みをリンクに(html) {
+    return html.replace(/<figure\b([^>]*)>([\s\S]*?)<\/figure\s*>/gi, (全部, 属性, 中身) => {
+      const m = /\sdata-src\s*=\s*(?:"([^"]*)"|'([^']*)')/i.exec(属性);
+      const url = m ? (m[1] !== undefined ? m[1] : m[2]).trim() : "";
+      const 空の枠 = 中身.replace(/<(?!img|iframe|audio|video|object|embed|math|table)[^>]*>|&nbsp;/gi, "").trim() === "";
+      if (!(/\sembedded-service\s*=/i.test(属性) || 空の枠) || !/^https:\/\/[^\s"'<>]+$/i.test(url)) {
+        return 全部;
+      }
+      const 説明 = /<figcaption\b[^>]*>([\s\S]*?)<\/figcaption\s*>/i.exec(中身);
+      const 字 = 説明 ? 説明[1].trim() : "";
+      return `<p><a href="${url}">${url}</a></p>${字 === "" ? "" : `<p>${字}</p>`}`;
+    });
+  }
+
   /** 画像の位置の目印（私用の字。組み直しで字として素通りし、最後に <img data-ref> に戻す） */
   const 目印の頭 = "";
   const 目印の尻 = "";
@@ -255,7 +274,7 @@
   function articleHtmlFromEditor(rawHtml) {
     const images = [];
     // noscript の中身は画面に出ていない（中の画像を数えると、本文に位置の無い画像が残る）
-    const 元 = String(rawHtml).replace(/<noscript\b[\s\S]*?<\/noscript\s*>/gi, "");
+    const 元 = 埋め込みをリンクに(String(rawHtml).replace(/<noscript\b[\s\S]*?<\/noscript\s*>/gi, ""));
     // 写せない物は、黙って落とさずに数える（知らせで言う）：埋め込み・音声・動画・式・表と、中身の無い枠
     let dropped = (元.match(/<(?:iframe|audio|video|object|embed|math|table)\b/gi) || []).length;
     for (const m of 元.matchAll(/<figure\b[^>]*>([\s\S]*?)<\/figure\s*>/gi)) {
