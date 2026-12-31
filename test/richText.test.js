@@ -140,6 +140,22 @@ describe("受け手の HTML を、決めたタグだけで組み直す（sanitiz
     expect(RichText.sanitizeToSegments(html).segments).toEqual([{ kind: "html", html }]);
   });
 
+  it("番号つきの箇条書きの始まりの番号（start）を残す。画像のあとの続きが1に戻らない（作者の実機 2026-12-27）", () => {
+    const r = RichText.sanitizeToSegments('<ol><li>一</li><li>二</li></ol><img data-ref="1"><ol class="x" start="3" onclick="x"><li>三</li></ol>');
+    expect(r.segments).toEqual([
+      { kind: "html", html: "<ol><li>一</li><li>二</li></ol>" },
+      { kind: "image", ref: "1" },
+      { kind: "html", html: '<ol start="3"><li>三</li></ol>' },
+    ]);
+  });
+
+  it("start は番号つきの箇条書きの、2 からの数字だけ。ほかは付けない", () => {
+    for (const start of ["1", "0", "-2", "03", "3a", "", "1234567890", "&quot;x"]) {
+      expect(RichText.sanitizeToSegments(`<ol start="${start}"><li>い</li></ol>`).segments[0].html, start).toBe("<ol><li>い</li></ol>");
+    }
+    expect(RichText.sanitizeToSegments('<ul start="3"><li>い</li></ul>').segments[0].html).toBe("<ul><li>い</li></ul>");
+  });
+
   it("リンクは https の href だけを残す（ほかの属性は落とす）", () => {
     const r = RichText.sanitizeToSegments('<p><a href="https://example.com/a?b=1&amp;c=2" target="_blank" onclick="x">字</a></p>');
     expect(r.segments[0].html).toBe('<p><a href="https://example.com/a?b=1&amp;c=2">字</a></p>');

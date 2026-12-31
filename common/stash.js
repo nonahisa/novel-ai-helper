@@ -557,9 +557,18 @@
    *   作者が「覚える」と答えた・説明のページで書いた（how が "approved"）→ "approved"
    * 束にするときの**今の**覚えた作品から引く（溜めたときではない。溜めてから作者が説明のページで
    * 直したかもしれないため）。覚えた作品でなければ欄ごと省く。溜まりの封筒そのものは書き換えない。
+   *
+   * 話の題と番号の並び（outline。{siteId, workId, episodes}）を渡されたら、その作品の**いちばん新しい1件にだけ**
+   * 添える（押した画面を読み直した分が、いちばん新しい）。溜まりにも控えにも残さない。
    */
-  function makeBundle(items, now, ownWorks, workFacts, rankings) {
+  function makeBundle(items, now, ownWorks, workFacts, rankings, outline) {
     const 並び = trimItems(items || [], { maxItems: Infinity, maxChars: Infinity }).items;
+    const 添える件 =
+      outline && Array.isArray(outline.episodes) && outline.episodes.length > 0
+        ? 並び
+            .filter((i) => i.siteId === outline.siteId && normalizeWorkId(i.siteId, i.workId) === normalizeWorkId(i.siteId, outline.workId))
+            .at(-1)
+        : undefined;
     /*
       ランキングの順位（0.19.0）は束の**最上位の rankings**（受け手との取り決め 2026-11-02）。古い受け手は
       kind・version・items・handedAt しか読まないので、黙って捨てる。順位が無ければ欄ごと省く。読んだ順に並べる。
@@ -574,7 +583,12 @@
           // 数の無い画面で覚えたタグと連載の状態を、同じ作品の数の1件に載せる（0.17.0。その件に無い欄だけ）
           const 封筒 = withFacts(i.envelope, workFacts, i.siteId, i.workId);
           const 理由 = 覚えた理由(ownWorks, i.siteId, i.workId);
-          return 理由 ? Object.assign({}, 封筒, { ownedVia: 理由 }) : 封筒;
+          return Object.assign(
+            {},
+            封筒,
+            理由 ? { ownedVia: 理由 } : {},
+            添える件 === i ? { outline: outline.episodes } : {}
+          );
         }),
       },
       順位.length > 0 ? { rankings: 順位 } : {}
@@ -607,6 +621,13 @@
     });
   }
 
+  /** 少し前（10分以内）に渡した控えがあるか */
+  function handedJustNow(state, now) {
+    const 控え = state && state.handed;
+    const たった = 控え ? (now instanceof Date ? now : new Date()).getTime() - Date.parse(控え.handedAt) : NaN;
+    return たった >= 0 && たった <= HAND_AGAIN_MS;
+  }
+
   /**
    * 渡す分を決める（2026-12-26）。**少し前（10分以内）に渡した分が控えにあれば、それも入れ直す。**
    *
@@ -621,8 +642,7 @@
     const items = state.items || [];
     const rankings = state.rankings || [];
     const 控え = state.handed;
-    const たった = 控え ? (now instanceof Date ? now : new Date()).getTime() - Date.parse(控え.handedAt) : NaN;
-    if (!(たった >= 0 && たった <= HAND_AGAIN_MS)) {
+    if (!handedJustNow(state, now)) {
       return { items, rankings, again: { pages: 0, rankings: 0 } };
     }
     const 前の件 = (控え.items || []).filter((h) => !items.some((i) => i.key === h.key));
@@ -704,6 +724,7 @@
     countHandable,
     makeBundle,
     afterHanded,
+    handedJustNow,
     itemsToHand,
     pruneHanded,
     summarize,

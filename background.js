@@ -1183,9 +1183,10 @@ async function 話の番号を渡す(tab, 投稿後, 渡す) {
  * 溜まりを空にしても、渡した分は控えに残す（説明のページの「もう一度渡す」、次に渡すまで・長くても7日）。
  * **置けなかったときは何も消さない**——溜まりはそのまま、もう一度押せば渡せる。
  *
+ * @param {object|null} 話の並び 押した画面の話の題と番号（束に添えるだけ。溜まりにも控えにも残さない）
  * @returns {Promise<{ok:true, summary:object}|{ok:false, empty?:boolean, detail?:string}>}
  */
-function 束にして置く() {
+function 束にして置く(話の並び) {
   return 順に(async () => {
     const 前 = await 書く前の状態();
     // 0.19.0：「空の束は作らない」を「読者の反応も順位も空の束は作らない」へ（順位だけでも渡す。受け手との取り決め）
@@ -1194,7 +1195,7 @@ function 束にして置く() {
     }
     // 少し前に渡した分が控えにあれば、それも入れ直す（押し直しで、先に渡した分を失わないため。2026-12-26）
     const 分 = Stash.itemsToHand(前, new Date());
-    const 束 = Stash.makeBundle(分.items, new Date(), 前.ownWorks, 前.workFacts, 分.rankings);
+    const 束 = Stash.makeBundle(分.items, new Date(), 前.ownWorks, 前.workFacts, 分.rankings, 話の並び);
     const 置けた = await クリップボードに頼む({ type: "write", text: JSON.stringify(束) });
     if (!置けた.ok) {
       return { ok: false, detail: 置けた.detail };
@@ -1209,13 +1210,14 @@ function 束にして置く() {
  *
  * @param {number} tabId VS Code を呼ぶタブ（押したタブ。説明のページからなら、そのページのタブ）
  * @param {object|null} current 押した画面を読み直したときの結果（内訳と、次のページの但し書きのため）
+ * @param {object|null} [話の並び] 押した画面の話の題と番号
  */
-async function まとめて渡す(tabId, current) {
+async function まとめて渡す(tabId, current, 話の並び) {
   // 0.11.0：切っているときは渡さない（アイコンからはここへ来ない。説明のページのボタンの守り）
   if (!(await 渡すか())) {
     return { ok: false, off: true, detail: Messages.STATS.handIsOff };
   }
-  const 置いた = await 束にして置く();
+  const 置いた = await 束にして置く(話の並び || null);
   if (!置いた.ok) {
     知らせる(
       "hand",
@@ -1294,8 +1296,15 @@ async function 読み直して渡す(tab, url) {
     知らせる("facts", true, Messages.STATS.factsKept);
     return;
   }
+  // カクヨムの作品管理なら、話の題と番号も添える（D0137）。読めなくても、読者の反応は渡す
+  const 並び = 場所.siteId === "kakuyomu" && 場所.page.kind === "work" ? await ページへ頼む(tab.id, { type: "read-outline" }) : null;
+  const 話の並び =
+    並び && 並び.ok === true && Array.isArray(並び.episodes) && 並び.workId === 場所.workId
+      ? { siteId: "kakuyomu", workId: 並び.workId, episodes: 並び.episodes }
+      : null;
   // 次のページがあるかは知らせの文の材料だけで、束（クリップボードへ置くデータ）には入らない
-  await まとめて渡す(tab.id, result.factsOnly === true ? null : Object.assign({}, result, { recorded: 溜めた.recorded }));
+  const この画面 = Object.assign({}, result, { recorded: 溜めた.recorded, outline: 話の並び ? 話の並び.episodes.length : 0 });
+  await まとめて渡す(tab.id, result.factsOnly === true ? null : この画面, 話の並び);
 }
 
 /**
@@ -1817,6 +1826,12 @@ async function 実行する(tab, 予備のURL) {
       await 話の番号を渡す(tab, 投稿後, 決まり.渡す);
       return;
     }
+    // できることの無い画面でも、少し前に渡していれば、もう一度渡す。知らせで「VS Code が前に出なければ、もう一度押して
+    // ください」と案内しているため。押したときだけ見る（10分で終わるので、印やアイコンの説明には出さない）
+    const 渡し直す = kind === null && 決まり.渡す && Stash.handedJustNow(決まり.状態, new Date());
+    if (渡し直す) {
+      kind = "hand";
+    }
     した = kind === null ? "nothing" : PressLog.DID_LABELS[kind] ? kind : "hand";
     if (!tab || typeof tab.id !== "number") {
       した = "nothing";
@@ -1845,6 +1860,8 @@ async function 実行する(tab, 予備のURL) {
       await 訊く(tab.id, 決まり.決め);
     } else if (kind === "stats") {
       await 読み直して渡す(tab, url);
+    } else if (渡し直す) {
+      await もう一度渡す(tab.id);
     } else {
       await まとめて渡す(tab.id, null);
     }

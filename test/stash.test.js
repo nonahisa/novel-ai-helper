@@ -367,3 +367,28 @@ describe("説明のページの欄が古いとき（2026-12-24）", () => {
     expect(Stash.replaceOwnWorksFromText(前, { kakuyomu: "11111", narouFun: "" }, いま).state.ownWorks.map((w) => w.workId)).toEqual(["11111"]);
   });
 });
+
+describe("話の題と番号の並びを束に添える（D0137）", () => {
+  const 件 = (key, workId, 分) => ({
+    key,
+    siteId: "kakuyomu",
+    workId,
+    storedAt: `2026-12-31T00:0${分}:00.000Z`,
+    envelope: { "novelai-stats": 1, site: "kakuyomu", workId, entries: [{}] },
+  });
+  const episodes = [{ heading: "１話", part: null, episodeId: "9" }];
+
+  it("その作品の、いちばん新しい1件にだけ付ける。渡した件そのものは書き換えない", () => {
+    const items = [件("a", "1", 1), 件("b", "1", 2), 件("c", "2", 3)];
+    const 前 = JSON.stringify(items);
+    const 束 = Stash.makeBundle(items, new Date(), [], [], [], { siteId: "kakuyomu", workId: "1", episodes });
+    expect(束.items.map((i) => i.outline)).toEqual([undefined, episodes, undefined]);
+    expect(JSON.stringify(items)).toBe(前);
+  });
+
+  it("合う作品が無い・並びが空なら、欄ごと無し", () => {
+    for (const o of [null, { siteId: "kakuyomu", workId: "3", episodes }, { siteId: "kakuyomu", workId: "1", episodes: [] }]) {
+      expect(Stash.makeBundle([件("a", "1", 1)], new Date(), [], [], [], o).items[0]).not.toHaveProperty("outline");
+    }
+  });
+});

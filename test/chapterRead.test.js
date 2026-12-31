@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { createRequire } from "node:module";
 
 const require = createRequire(import.meta.url);
-const { readChapters, matchChapterPage, MARKER, ENVELOPE_VERSION } = require("../content/chapterRead.js");
+const { readChapters, readOutline, matchChapterPage, MARKER, ENVELOPE_VERSION } = require("../content/chapterRead.js");
 const Messages = require("../common/messages.js");
 const Actions = require("../common/actions.js");
 
@@ -183,6 +183,23 @@ describe("大見出しと話の並びを読む", () => {
       expect(Object.keys(話).sort()).toEqual(["heading", "part"]);
     }
     expect(結果.envelope).not.toContain("PV");
+  });
+});
+
+describe("読者の反応に添える、話の題と番号の並び（D0137）", () => {
+  it("章立てと同じ並びを返す", () => {
+    const 並び = readOutline(ふつうのページ, 作品管理);
+    expect(並び).toMatchObject({ ok: true, workId: "1177354054000000000" });
+    expect(並び.episodes).toEqual(JSON.parse(readChapters(ふつうのページ, 作品管理).envelope).episodes);
+  });
+
+  it("章の無い作品でも読む（part は null）。話が無ければ何も返さない", () => {
+    expect(readOutline(ページ([話の行("１話　潮の匂い")]), 作品管理).episodes).toEqual([{ heading: "１話　潮の匂い", part: null }]);
+    expect(readOutline(ページ([]), 作品管理)).toEqual({ ok: false, reason: "no-episodes" });
+  });
+
+  it("作品管理の画面でなければ読まない", () => {
+    expect(readOutline(ふつうのページ, `${作品管理}/episodes/1`)).toEqual({ ok: false, reason: "not-work-page" });
   });
 });
 
