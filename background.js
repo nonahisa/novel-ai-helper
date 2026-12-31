@@ -1709,6 +1709,12 @@ async function 実行する(tab, 予備のURL) {
       await 話の番号を渡す(tab, 投稿後, 決まり.渡す);
       return;
     }
+    // できることの無い画面でも、少し前に渡していれば、もう一度渡す。知らせで「VS Code が前に出なければ、もう一度押して
+    // ください」と案内しているため。押したときだけ見る（10分で終わるので、印やアイコンの説明には出さない）
+    const 渡し直す = kind === null && 決まり.渡す && Stash.handedJustNow(決まり.状態, new Date());
+    if (渡し直す) {
+      kind = "hand";
+    }
     した = kind === null ? "nothing" : PressLog.DID_LABELS[kind] ? kind : "hand";
     if (!tab || typeof tab.id !== "number") {
       した = "nothing";
@@ -1737,6 +1743,8 @@ async function 実行する(tab, 予備のURL) {
       await 訊く(tab.id, 決まり.決め);
     } else if (kind === "stats") {
       await 読み直して渡す(tab, url);
+    } else if (渡し直す) {
+      await もう一度渡す(tab.id);
     } else {
       await まとめて渡す(tab.id, null);
     }

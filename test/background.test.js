@@ -3021,6 +3021,49 @@ describe("できていないのに「できた」と言わない・渡した分�
     expect(記録.知らせ.at(-1).message).toContain("少し前に渡した 1画面の分も");
   });
 
+  describe("読者の反応の画面でない所で、渡した直後にもう一度押したとき（点検 2026-12-26 の残り）", () => {
+    const ほかの画面 = "https://example.com/";
+    const 控え = (分前) => ({
+      items: [],
+      handed: {
+        handedAt: new Date(Date.now() - 分前 * 60 * 1000).toISOString(),
+        items: [{ key: "k", siteId: "kakuyomu", workId: 作品ID, storedAt: "2026-09-23T04:00:00.000Z", counts: { work: 1 }, envelope: { "novelai-stats": 1, entries: [{}] } }],
+      },
+    });
+
+    it("案内のとおり、渡した分をもう一度渡して VS Code を呼ぶ", async () => {
+      const { 記録, 受け口 } = 作り物のChrome({ ページの返事: { read: 読めた(作品管理, "kakuyomu", 作品ID) } });
+      記録を開いた(受け口, 3, 作品管理);
+      await 片付くまで(30);
+      受け口.clicked({ id: 4, url: ほかの画面 });
+      await 片付くまで(30);
+      expect(記録.知らせ.at(-1).message).toContain("もう一度押してください");
+      const 一回目 = JSON.parse(記録.置いた).items;
+      const 呼んだ数 = 記録.向けたURL.length;
+      記録.置いた = null;
+      受け口.clicked({ id: 4, url: ほかの画面 });
+      await 片付くまで(30);
+      expect(記録.知らせ.at(-1).title).toBe("読者の反応をまとめて渡しました");
+      expect(JSON.parse(記録.置いた).items).toEqual(一回目);
+      expect(記録.向けたURL).toHaveLength(呼んだ数 + 1);
+    });
+
+    it("10分を過ぎていれば、今までどおり「できることがありません」", async () => {
+      const { 記録, 受け口 } = 作り物のChrome({ 保存: { helperState: 控え(11) } });
+      受け口.clicked({ id: 4, url: ほかの画面 });
+      await 片付くまで(30);
+      expect(記録.知らせ.at(-1).title).toBe("この画面ではできることがありません");
+      expect(記録.向けたURL).toEqual([]);
+    });
+
+    it("「渡す」を切っていれば、控えがあっても渡さない", async () => {
+      const { 記録, 受け口 } = 作り物のChrome({ 渡す: false, 保存: { helperState: 控え(1) } });
+      受け口.clicked({ id: 4, url: ほかの画面 });
+      await 片付くまで(30);
+      expect(記録.向けたURL).toEqual([]);
+    });
+  });
+
   it("前に渡してから時間がたっていれば、新しい分だけを渡す（控えの決まりは今までどおり）", async () => {
     const 前の = { key: "k", siteId: "kakuyomu", workId: 作品ID, storedAt: "2026-09-23T04:00:00.000Z", counts: { work: 1 }, envelope: { "novelai-stats": 1, entries: [{}] } };
     const { 記録, 受け口 } = 作り物のChrome({

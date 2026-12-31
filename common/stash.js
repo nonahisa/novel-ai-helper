@@ -607,6 +607,13 @@
     });
   }
 
+  /** 少し前（10分以内）に渡した控えがあるか */
+  function handedJustNow(state, now) {
+    const 控え = state && state.handed;
+    const たった = 控え ? (now instanceof Date ? now : new Date()).getTime() - Date.parse(控え.handedAt) : NaN;
+    return たった >= 0 && たった <= HAND_AGAIN_MS;
+  }
+
   /**
    * 渡す分を決める（2026-12-26）。**少し前（10分以内）に渡した分が控えにあれば、それも入れ直す。**
    *
@@ -621,8 +628,7 @@
     const items = state.items || [];
     const rankings = state.rankings || [];
     const 控え = state.handed;
-    const たった = 控え ? (now instanceof Date ? now : new Date()).getTime() - Date.parse(控え.handedAt) : NaN;
-    if (!(たった >= 0 && たった <= HAND_AGAIN_MS)) {
+    if (!handedJustNow(state, now)) {
       return { items, rankings, again: { pages: 0, rankings: 0 } };
     }
     const 前の件 = (控え.items || []).filter((h) => !items.some((i) => i.key === h.key));
@@ -704,6 +710,7 @@
     countHandable,
     makeBundle,
     afterHanded,
+    handedJustNow,
     itemsToHand,
     pruneHanded,
     summarize,
