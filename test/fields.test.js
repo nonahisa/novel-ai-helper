@@ -145,7 +145,7 @@ describe("まとめて渡したときの伝え方", () => {
     // VS Code が前に出ないときの道も言う
     expect(文).toContain("読者の反応を貼り付けて取り込む");
     // 0.13.2：まず「もう一度押す」を言い、貼り付けの道はその次（VS Code が開いたかは拡張に分からない）
-    expect(文).toContain("VS Code が前に出なければ、もう一度押してください。それでも出ないときは");
+    expect(文).toContain("VS Code が前面に表示されない場合は、もう一度アイコンを押してください。それでも表示されない場合は");
     expect(文).not.toContain("この画面からは");
   });
 
@@ -160,7 +160,7 @@ describe("まとめて渡したときの伝え方", () => {
     const 続く = messageForHanded({ pages: 1 }, { counts: { work: 0, episode: 50 }, hasNextPage: true });
     expect(続く).toContain("このページの分だけ");
     expect(続く).toContain("次へ");
-    expect(続く).toContain("そのページも溜まります");
+    expect(続く).toContain("そのページも記録します");
     // 繰り返してよいことまで言う（同じページは置き換わる）
     expect(続く).toContain("二重にはなりません");
   });

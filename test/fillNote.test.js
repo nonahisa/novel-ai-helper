@@ -536,7 +536,7 @@ describe("note の扉絵を落とす（content/fill.js。1.3.0）", () => {
   it("ページが画像を受けなければ、そう言う", async () => {
     const 結果 = await 貼り込む(編集画面({ 落とすのを受ける: false }), 扉絵つき());
     expect(結果.ok).toBe(true);
-    expect(結果.message).toContain("扉絵は入れませんでした（ページが画像を受けませんでした）。");
+    expect(結果.message).toContain("扉絵は入れませんでした（ページが画像を受け付けませんでした）。");
   });
 
   it("切り抜きの画面が5秒で出なければ、そう言う（待ちは5秒まで）", async () => {
@@ -646,7 +646,7 @@ describe("画像を待つ間に、作者が書いた・移ったとき（2026-12
     const r = await 貼り込む(画面, 二枚({ images: [{ ...画像("1"), data: "AAAAA" }, 画像("2")] }));
     expect(r.ok).toBe(true);
     expect(画面.題.value).toBe("第1話 港");
-    expect(r.message).toContain("文は全部入っています");
+    expect(r.message).toContain("文章は全部入っています");
     expect(r.message).not.toContain("30秒");
   });
 });
@@ -663,7 +663,7 @@ describe("note：入りきらなかった文・残った目印を黙っていな
     const 結果 = await 貼り込む(画面, 封筒());
     expect(結果).toMatchObject({ ok: false, reason: "text-short" });
     expect(結果.message).toContain("一部しか入っていない");
-    expect(結果.message).not.toContain("文は全部入っています");
+    expect(結果.message).not.toContain("文章は全部入っています");
   });
 
   it("画像は入ったが目印の字を消せなかったら、残っていると言う", async () => {
@@ -681,6 +681,6 @@ describe("note：入りきらなかった文・残った目印を黙っていな
       images: [{ ref: "1", mime: "image/png", data: "iVBORw0KGgo=" }],
     }));
     expect(画面.本文.children.some((c) => c.textContent === "〔画像1をここに〕")).toBe(true);
-    expect(結果.message).toContain("目印の字が残っています");
+    expect(結果.message).toContain("目印の文字が残っています");
   });
 });

@@ -22,7 +22,7 @@ async function 渡すを切り替える(h, 入れる) {
   } else {
     await 説明.uncheck("#hand-to-ide");
   }
-  const 返事の字 = 入れる ? /入れました/ : /切りました/;
+  const 返事の字 = 入れる ? /オンにしました/ : /オフにしました/;
   await 説明.waitForFunction((源) => new RegExp(源).test(document.getElementById("toggle-result").textContent || ""), 返事の字.source);
   await 説明.close();
   expect((await h.storage("helperSettings")).helperSettings.handToIde).toBe(入れる);

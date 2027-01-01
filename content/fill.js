@@ -1276,7 +1276,7 @@
     if (willFillTitle && 移った) {
       skipped.push("タイトル（途中で別の画面へ移ったため）");
     } else if (willFillTitle && (title.el.isConnected === false || currentText(title.el) !== 前の題)) {
-      skipped.push("タイトル（貼り込む間に題が変わったので、そのままにしました）");
+      skipped.push("タイトル（貼り込む間に題が変わったため、変更していません）");
     } else if (willFillTitle) {
       setFieldValue(title.el, envelope.title);
       filled.push(Messages.describeField(site.fields.title.label, elementSignature(title.el)));
@@ -1391,7 +1391,7 @@
     const 入れた画面 = location.href;
     await new Promise((resolve) => setTimeout(resolve, タグを見るまでms));
     if (location.href !== 入れた画面) {
-      return 結果(false, "not-kept", "入れたあとで別の画面へ移ったので、欄に残ったかを確かめられませんでした。");
+      return 結果(false, "not-kept", "入れたあとで別の画面へ移ったため、欄に残ったかを確認できませんでした。");
     }
 
     const 違う欄 = 入れる.map((x) => 残らなかった欄(x.label, x.el, x.value)).filter((x) => x !== null);
@@ -1494,7 +1494,7 @@
     const 例外の結果 = (e) => ({
       ok: false,
       reason: "page-exception",
-      message: `貼り込みの途中で問題が起きました：${e && e.message}`,
+      message: `貼り込みの途中で問題が発生しました：${e && e.message}`,
     });
     const 結果を返す = (result) => {
       try {

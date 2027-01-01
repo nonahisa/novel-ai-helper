@@ -287,7 +287,7 @@ describe("開いたら溜める（0.9.0）", () => {
     expect(記録.全体の印).toContain("読1");
     // 0.14.0：「自動で取得する」と答えた種類では、取得したことを知らせる（吹き出しが出せない Chrome ではお知らせ）。
     // VS Code は呼ばない
-    expect(記録.知らせ.map((n) => n.title)).toEqual(["取得しました（溜まり 1画面）"]);
+    expect(記録.知らせ.map((n) => n.title)).toEqual(["取得しました（受け渡し待ち 1画面）"]);
     expect(記録.向けたURL).toEqual([]);
     // クリップボードにも触れない
     expect(記録.置いた).toBeUndefined();
@@ -493,7 +493,7 @@ describe("まとめて渡す（0.9.0）", () => {
     受け口.clicked({ id: 7, url: 作品管理 });
     await 片付くまで();
     expect(記録.知らせ.at(-1).title).toBe("渡せませんでした");
-    expect(記録.知らせ.at(-1).message).toContain("溜まった分はそのまま残してあります");
+    expect(記録.知らせ.at(-1).message).toContain("まだ渡していない分はそのまま残してあります");
     expect(記録.向けたURL).toEqual([]);
     expect(状態().items).toHaveLength(2);
     expect(状態().handed == null).toBe(true);
@@ -530,7 +530,7 @@ describe("まとめて渡す（0.9.0）", () => {
     expect(記録.ページへ).toHaveLength(0);
     expect(記録.向けたURL).toEqual([]);
     expect(記録.置いた).toBeUndefined();
-    expect(記録.知らせ[0].title).toBe("この画面ではできることがありません");
+    expect(記録.知らせ[0].title).toBe("この画面では使える機能がありません");
   });
 
   it("話の作成画面では、溜まりがあっても貼り込み（渡さない）", async () => {
@@ -1236,7 +1236,7 @@ describe("公募の一覧（0.12.0）", () => {
     受け口.clicked({ id: 7, url: 公募の一覧 });
     await 片付くまで();
     expect(記録.置いた).toBeUndefined();
-    expect(記録.知らせ.at(-1).title).toBe("公募の一覧を読めませんでした");
+    expect(記録.知らせ.at(-1).title).toBe("公募の一覧を読み取れませんでした");
     expect(記録.知らせ.at(-1).message).toContain("全部選んでコピー");
     expect(記録.向けたURL).toEqual([]);
   });
@@ -1246,7 +1246,7 @@ describe("公募の一覧（0.12.0）", () => {
     受け口.clicked({ id: 7, url: 公募の一覧 });
     await 片付くまで();
     expect(記録.置いた).toBeUndefined();
-    expect(記録.知らせ.at(-1).message).toContain("開き直し");
+    expect(記録.知らせ.at(-1).message).toContain("再読み込み");
   });
 
   it("「統合小説執筆環境へ渡す」を切っていれば、コピーだけして VS Code は呼ばない（集計も開かない）", async () => {
@@ -1254,7 +1254,7 @@ describe("公募の一覧（0.12.0）", () => {
     受け口.clicked({ id: 7, url: 公募の一覧 });
     await 片付くまで();
     expect(記録.置いた).toBe(公募の封筒);
-    expect(記録.知らせ.at(-1).message).toContain("クリップボードへコピーしました");
+    expect(記録.知らせ.at(-1).message).toContain("クリップボードにコピーしました");
     expect(記録.向けたURL).toEqual([]);
     expect(記録.開いた).toBe(0);
   });
@@ -1308,7 +1308,7 @@ describe("カクヨムの章立て（0.13.0）", () => {
     受け口.menu({ menuItemId: "novelai-helper-chapters", pageUrl: 作品管理の画面 }, { id: 7 });
     await 片付くまで();
     expect(記録.置いた).toBeUndefined();
-    expect(記録.知らせ.at(-1).title).toBe("章立てを読めませんでした");
+    expect(記録.知らせ.at(-1).title).toBe("章立てを読み取れませんでした");
     expect(記録.向けたURL).toEqual([]);
   });
 
@@ -1383,7 +1383,7 @@ describe("カクヨムの章立て（0.13.0）", () => {
     const 読者の反応の渡し = 状態().handed;
     expect(読者の反応の渡し.items).toHaveLength(1);
     expect(読者の反応の渡し.items[0].envelope["novelai-stats"]).toBe(1);
-    expect(記録.知らせ.at(-1).message).toContain("VS Code が前に出なければ、もう一度押してください。");
+    expect(記録.知らせ.at(-1).message).toContain("VS Code が前面に表示されない場合は、もう一度アイコンを押してください。");
 
     受け口.menu({ menuItemId: "novelai-helper-chapters", pageUrl: 作品管理 }, { id: 7, url: 作品管理 });
     await 片付くまで();
@@ -1392,7 +1392,7 @@ describe("カクヨムの章立て（0.13.0）", () => {
       "vscode://nonahisa.novel-ai-assistant/import-reader-stats",
       "vscode://nonahisa.novel-ai-assistant/import-chapters",
     ]);
-    expect(記録.知らせ.at(-1).message).toContain("VS Code が前に出なければ、もう一度選んでください。");
+    expect(記録.知らせ.at(-1).message).toContain("VS Code が前面に表示されない場合は、もう一度同じ項目を選んでください。");
     // 章立ては「渡した」の記録を書き換えない（中身は読者の反応のまま）
     expect(状態().handed).toEqual(読者の反応の渡し);
   });
@@ -1443,7 +1443,7 @@ describe("開いたときの自動取得をページの種類ごとに訊く（0
     expect(記録.問い).toHaveLength(1);
   });
 
-  it("「自動で取得する」と答えると、訊いた画面をすぐ取得し、以後は開いたときに取得して「取得しました（溜まり N画面）」と出す。VS Code は呼ばない", async () => {
+  it("「自動で取得する」と答えると、訊いた画面をすぐ取得し、以後は開いたときに取得して「取得しました（受け渡し待ち N画面）」と出す。VS Code は呼ばない", async () => {
     const { 記録, 受け口, 状態, 答え } = 作り物のChrome({
       承認: null,
       ページの返事: { read: 読めた(作品管理, "kakuyomu", 作品ID), where: { url: 作品管理 } },
@@ -1455,7 +1455,7 @@ describe("開いたときの自動取得をページの種類ごとに訊く（0
     expect(答え().pages["kakuyomu|work"]).toMatchObject({ choice: "auto", by: "author" });
     expect(記録.ページへ.map((r) => r.type)).toEqual(["where", "read"]);
     expect(状態().items).toHaveLength(1);
-    expect(記録.知らせ.map((n) => n.title).sort()).toEqual(["取得しました（溜まり 1画面）", "答えを残しました"].sort());
+    expect(記録.知らせ.map((n) => n.title).sort()).toEqual(["取得しました（受け渡し待ち 1画面）", "回答を保存しました"].sort());
     expect(記録.向けたURL).toEqual([]);
     expect(記録.置いた).toBeUndefined();
 
@@ -1537,7 +1537,7 @@ describe("開いたときの自動取得をページの種類ごとに訊く（0
     開いた(受け口, 3, 作品管理);
     await 片付くまで(20);
     expect(記録.吹き出し).toEqual([
-      { mode: "got", title: "取得しました（溜まり 1画面）", text: expect.stringContaining("まとめて統合小説執筆環境へ渡します") },
+      { mode: "got", title: "取得しました（受け渡し待ち 1画面）", text: expect.stringContaining("まとめて統合小説執筆環境へ渡します") },
     ]);
     expect(記録.知らせ).toEqual([]);
     // 出したあとは外す（次にアイコンを押したら、これまでどおり実行する）
@@ -1555,7 +1555,7 @@ describe("開いたときの自動取得をページの種類ごとに訊く（0
     開いた(受け口, 3, 作品管理);
     await 片付くまで(20);
     expect(記録.吹き出し).toEqual([]);
-    expect(記録.知らせ.map((n) => n.title)).toEqual(["取得しました（溜まり 1画面）"]);
+    expect(記録.知らせ.map((n) => n.title)).toEqual(["取得しました（受け渡し待ち 1画面）"]);
     expect(記録.結び付け.at(-1)).toEqual({ tabId: 3, popup: "" });
   });
 
@@ -1564,7 +1564,7 @@ describe("開いたときの自動取得をページの種類ごとに訊く（0
     受け口.message({ type: "page-opened" }, { id: "self", tab: { id: 3, active: false }, url: 作品管理 });
     await 片付くまで(20);
     expect(記録.結び付け).toEqual([]);
-    expect(記録.知らせ.map((n) => n.title)).toEqual(["取得しました（溜まり 1画面）"]);
+    expect(記録.知らせ.map((n) => n.title)).toEqual(["取得しました（受け渡し待ち 1画面）"]);
   });
 
   it("吹き出しの答え（bubble-answer）を受けて残し、答えを受けた文を返す", async () => {
@@ -1600,7 +1600,7 @@ describe("開いたときの自動取得をページの種類ごとに訊く（0
         "カクヨムのランキングを開いたときに、自動で取得します。この画面にご自分の作品が載っていれば、アイコンに「祝」が付きます。押すとお祝いします。",
     });
     const 手で = await 頼む(受け口, { type: "bubble-answer", key: "alphapolis|rankings", choice: "manual" }, 吹き出しから);
-    expect(手で).toEqual({ ok: true, message: "アルファポリスのランキングは、今までどおりアイコンを押したときに取得します。" });
+    expect(手で).toEqual({ ok: true, message: "アルファポリスのランキングは、これまでどおりアイコンを押したときに取得します。" });
   });
 
   it("公募の一覧：「自動」なら開いたときに読んで棚に置き、「取得しました」と出す。VS Code もクリップボードも使わない", async () => {
@@ -1777,7 +1777,7 @@ describe("アルファポリスの数・タグ・連載の状態（0.17.0）", (
     受け口.clicked({ id: 4, url: 設定 });
     await 片付くまで(20);
     expect(記録.置いた).toBeUndefined();
-    expect(記録.知らせ.at(-1).title).toBe("タグと連載の状態を覚えました");
+    expect(記録.知らせ.at(-1).title).toBe("タグと連載の状態を記録しました");
   });
 
   it("更新して入れても、アルファポリスの画面は訊かずに読まない（初めて開いたときに訊く）", async () => {
@@ -1953,7 +1953,7 @@ describe("ランキングの画面（0.19.0）", () => {
     expect(束.items).toEqual([]);
     expect(束.rankings).toEqual([expect.objectContaining({ site: "kakuyomu", workId: 自分の作品ID, rank: 12, date: "2026-11-02" })]);
     expect(記録.向けたURL).toEqual(["vscode://nonahisa.novel-ai-assistant/import-reader-stats"]);
-    expect(記録.知らせ.at(-1).message).toContain("溜まったランキングの順位をまとめて渡しました（順位 1件）");
+    expect(記録.知らせ.at(-1).message).toContain("まだ渡していないランキングの順位をまとめて渡しました（順位 1件）");
     // 渡したら溜まりから控えへ
     expect(状態().rankings).toEqual([]);
     expect(状態().handed.rankings).toHaveLength(1);
@@ -2025,7 +2025,7 @@ describe("ランキングの画面（0.19.0）", () => {
     await 片付くまで(30);
     expect(記録.吹き出し).toEqual([]);
     expect(記録.知らせ.at(-1).title).toBe("順位を取得できませんでした");
-    expect(記録.知らせ.at(-1).message).toContain("110作品を確かめました");
+    expect(記録.知らせ.at(-1).message).toContain("110作品を確認しました");
   });
 
   it("押したのに覚えた作品が無ければ、ページへ頼まずに、作品の覚え方を知らせる", async () => {
@@ -2338,7 +2338,7 @@ describe("投稿したあとの話の番号（0.20.0）", () => {
     expect(JSON.parse(記録.置いた)).toMatchObject({ "novelai-posted": 1, site: "narou", novelNo: "1234567" });
     expect(JSON.parse(記録.置いた)).not.toHaveProperty("workId");
     expect(記録.向けたURL).toEqual([]);
-    expect(記録.知らせ.at(-1).message).toContain("クリップボードに置きました");
+    expect(記録.知らせ.at(-1).message).toContain("クリップボードにコピーしました");
   });
 });
 
@@ -2498,7 +2498,7 @@ describe("押したときの診断の記録（0.21.0）", () => {
     await 片付くまで(30);
     expect(貼る頼み()).toBe(1);
     expect(診断().entries.at(-1)).toMatchObject({ did: "fill", result: "stopped", reason: "fill-waiting" });
-    expect(記録.知らせ.at(-1).message).toContain("確認の窓");
+    expect(記録.知らせ.at(-1).message).toContain("確認の画面");
     // 別のタブなら、いつもどおり頼む
     受け口.clicked({ id: 8, url: 話の作成画面 });
     await 片付くまで(30);
@@ -2578,7 +2578,7 @@ describe("note は押したときだけ係を入れてから貼り込む（1.2.0
     受け口.clicked({ id: 7, url: note });
     await 片付くまで();
     expect(記録.ページへ).toHaveLength(0);
-    expect(記録.知らせ.at(-1).message).toContain("開き直し");
+    expect(記録.知らせ.at(-1).message).toContain("再読み込み");
   });
 
   it("カクヨムでは係を入れない（manifest で入っている）", async () => {
@@ -2885,7 +2885,7 @@ describe("note のバックアップ（1.4.0。作者の直の一言 2026-12-13�
     expect(記録.入れた).toEqual([]);
     expect(記録.ページへ).toEqual([]);
     expect(記録.置いた).toBeUndefined();
-    expect(記録.知らせ.at(-1).title).toBe("note から読めませんでした");
+    expect(記録.知らせ.at(-1).title).toBe("note から読み取れませんでした");
     expect(記録.知らせ.at(-1).message).toContain("自分の記事の一覧（note.com/notes）で一度押してください");
     await 片付くまで();
     expect(診断().entries.at(-1)).toMatchObject({ did: "note-backup", result: "stopped", reason: "note-no-account" });
@@ -2928,7 +2928,7 @@ describe("note のバックアップ（1.4.0。作者の直の一言 2026-12-13�
     受け口.clicked({ id: 7, url: マガジン });
     await 片付くまで();
     expect(JSON.parse(記録.置いた)).toMatchObject({ kind: "magazine", id: "m1a2b3c4d5e6f", total: 50 });
-    expect(記録.知らせ.at(-1).message).toContain("下まで送ってからもう一度押してください");
+    expect(記録.知らせ.at(-1).message).toContain("下までスクロールしてから、もう一度アイコンを押してください");
   });
 
   it("本文が上限を超えれば、置かずに理由を言う", async () => {
@@ -3027,7 +3027,7 @@ describe("note のバックアップ（1.4.0。作者の直の一言 2026-12-13�
     await 片付くまで();
     expect(記録.ページへ).toEqual([]);
     expect(記録.置いた).toBeUndefined();
-    expect(記録.知らせ.at(-1).message).toContain("開き直し");
+    expect(記録.知らせ.at(-1).message).toContain("再読み込み");
     await 片付くまで();
     expect(診断().entries.at(-1)).toMatchObject({ reason: "note-not-ready" });
   });
@@ -3036,7 +3036,7 @@ describe("note のバックアップ（1.4.0。作者の直の一言 2026-12-13�
     const { 記録, 受け口 } = 作り物のChrome({ 置けるか: false, ページの返事: { "read-note-backup": 一覧の返事 } });
     受け口.clicked({ id: 7, url: 一覧 });
     await 片付くまで();
-    expect(記録.知らせ.at(-1).message).toContain("クリップボードへ置けませんでした");
+    expect(記録.知らせ.at(-1).message).toContain("クリップボードにコピーできませんでした");
   });
 });
 
@@ -3155,7 +3155,7 @@ describe("できていないのに「できた」と言わない・渡した分�
       await 片付くまで(30);
       受け口.clicked({ id: 4, url: ほかの画面 });
       await 片付くまで(30);
-      expect(記録.知らせ.at(-1).message).toContain("もう一度押してください");
+      expect(記録.知らせ.at(-1).message).toContain("もう一度アイコンを押してください");
       const 一回目 = JSON.parse(記録.置いた).items;
       const 呼んだ数 = 記録.向けたURL.length;
       記録.置いた = null;
@@ -3170,7 +3170,7 @@ describe("できていないのに「できた」と言わない・渡した分�
       const { 記録, 受け口 } = 作り物のChrome({ 保存: { helperState: 控え(11) } });
       受け口.clicked({ id: 4, url: ほかの画面 });
       await 片付くまで(30);
-      expect(記録.知らせ.at(-1).title).toBe("この画面ではできることがありません");
+      expect(記録.知らせ.at(-1).title).toBe("この画面では使える機能がありません");
       expect(記録.向けたURL).toEqual([]);
     });
 
@@ -3242,7 +3242,7 @@ describe("できていないのに「できた」と言わない・渡した分�
     await 片付くまで(30);
     expect(状態().ownWorks).toEqual([]);
     expect(記録.知らせ.length).toBeGreaterThan(前の数);
-    expect(記録.知らせ.at(-1).title).toBe("思わぬ問題が起きました");
+    expect(記録.知らせ.at(-1).title).toBe("予期しない問題が発生しました");
   });
 
   it("公募の一覧を棚に置けなかったら、「取得しました」と言わない", async () => {

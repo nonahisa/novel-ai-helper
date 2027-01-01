@@ -28,7 +28,7 @@ async function 章立てを選ぶ(h, tabId, url) {
 async function 渡すを入れる(h) {
   const 説明 = await h.openOptions();
   await 説明.check("#hand-to-ide");
-  await 説明.waitForFunction(() => /入れました/.test(document.getElementById("toggle-result").textContent || ""));
+  await 説明.waitForFunction(() => /オンにしました/.test(document.getElementById("toggle-result").textContent || ""));
   await 説明.close();
 }
 

@@ -38,7 +38,7 @@
     try {
       割り当て = await chrome.commands.getAll();
     } catch (e) {
-      return; // 読めないときは何も言わない（割り当てが無いとは言えない）
+      return; // 読み取れないときは何も言わない（割り当てが無いとは言えない）
     }
     欄("press-key").textContent = 文言.describePressKey(割り当て);
   }
@@ -67,7 +67,7 @@
   async function 集計を映す() {
     const 返事 = await 頼む({ type: "options-report" });
     if (!返事.ok) {
-      欄("report").textContent = "集計を読めませんでした。拡張を再読み込みしてから、このページを開き直してください。";
+      欄("report").textContent = "集計を読み取れませんでした。拡張を再読み込みしてから、このページを開き直してください。";
       return;
     }
     欄("report").textContent = 返事.text || "";
@@ -80,7 +80,7 @@
   async function 診断を映す() {
     const 返事 = await 頼む({ type: "options-press-log" });
     if (!返事.ok) {
-      欄("press-log").textContent = "診断の記録を読めませんでした。拡張を再読み込みしてから、このページを開き直してください。";
+      欄("press-log").textContent = "診断の記録を読み取れませんでした。拡張を再読み込みしてから、このページを開き直してください。";
       return;
     }
     欄("press-log").textContent = 返事.text || "";
@@ -88,13 +88,13 @@
     欄("clear-press-log").disabled = !(返事.count > 0);
   }
 
-  /** 溜まりの様子を読み直して、欄へ入れる。 */
+  /** 受け渡し待ちの状態を読み直して、欄へ入れる。 */
   async function 映す() {
     await 集計を映す();
     await 診断を映す();
     const 様子 = await 頼む({ type: "options-status" });
     if (!様子.ok) {
-      欄("stash-count").textContent = "溜まりの様子を読めませんでした。拡張を再読み込みしてから、このページを開き直してください。";
+      欄("stash-count").textContent = "受け渡し待ちの状態を読み取れませんでした。拡張を再読み込みしてから、このページを開き直してください。";
       return;
     }
     // 「統合小説執筆環境へ渡す」。切っている間は、渡す分の欄を隠す（溜まりは消さない）
@@ -116,11 +116,11 @@
     // ランキングの順位も溜まる（ランキングの画面のお祝いと一緒に入れた）。順位だけでも渡せる
     // （このファイルには版の数字を書かない——test/optionsVersion.test.js が見張る）
     const 順位 = Number(s.rankings) || 0;
-    const 順位の文 = 順位 > 0 ? `ランキングの順位が ${順位}件溜まっています。` : "";
+    const 順位の文 = 順位 > 0 ? `ランキングの順位が ${順位}件、受け渡し待ちです。` : "";
     欄("stash-count").textContent =
       s.pages > 0
-        ? `いま ${s.pages}画面ぶん（${s.works}作品・${s.entries}件）溜まっています。${順位の文}`
-        : 順位の文 || "いま溜まっている読者の反応はありません。";
+        ? `いま ${s.pages}画面ぶん（${s.works}作品・${s.entries}件）が受け渡し待ちです。${順位の文}`
+        : 順位の文 || "受け渡し待ちの読者の反応はありません。";
     欄("stash-list").textContent = (様子.items || []).join("\n");
     欄("hand-now").disabled = s.pages === 0 && 順位 === 0;
     欄("clear-stash").disabled = s.pages === 0 && 順位 === 0;
@@ -174,8 +174,8 @@
     const 返事 = await 頼む({ type: "options-set-hand-to-ide", on: チェック.checked });
     欄("toggle-result").textContent = 返事.ok
       ? 返事.handToIde
-        ? "入れました。開いているページの印は、ページを開き直すと切り替わります。"
-        : "切りました。溜まっていた分は消していません（入れ直せば渡せます）。開いているページの印は、ページを開き直すと切り替わります。"
+        ? "オンにしました。開いているページの印は、ページを開き直すと切り替わります。"
+        : "オフにしました。まだ渡していない分は残っています（オンに戻すと渡せます）。開いているページの印は、ページを開き直すと切り替わります。"
       : `切り替えられませんでした。${返事.detail || ""}`;
     await 映す();
   });
@@ -184,14 +184,14 @@
       選ぶ.disabled = true;
       const 返事 = await 頼む({ type: "options-set-auto-read", key: 選ぶ.dataset.autoRead, choice: 選ぶ.value });
       欄("auto-read-result").textContent = 返事.ok
-        ? "変えました。次にその画面を開いたときから効きます。"
-        : `変えられませんでした。${返事.detail || ""}`;
+        ? "変更しました。次にその画面を開いたときから反映されます。"
+        : `変更できませんでした。${返事.detail || ""}`;
       await 映す();
     });
   }
   欄("refresh-report").addEventListener("click", () => 集計を映す());
   欄("clear-press-log").addEventListener("click", async () => {
-    if (!window.confirm("押したときの診断の記録を消します。よろしいですか？（集計の記録と、渡す分は残ります）")) {
+    if (!window.confirm("押したときの診断の記録を削除します。よろしいですか？（集計の記録と、渡す分は残ります）")) {
       return;
     }
     欄("clear-press-log").disabled = true;
@@ -236,7 +236,7 @@
     欄("issue-report-copy-result").textContent = 返事.ok
       ? "要約をコピーしました。Discord の入力窓へ、欄ごとに貼ってください。"
       : 返事.busy
-        ? "ほかの処理の途中なので、要約をコピーできませんでした。少し待ってから、もう一度押してください。"
+        ? "ほかの処理の途中のため、要約をコピーできませんでした。少し待ってから、もう一度お試しください。"
         : "要約をコピーできませんでした。";
   });
   // ［Discord で報告］は決まった1本のリンク（押すと新しいタブで開く）。開く前に、ファイルの名前だけを写す
@@ -244,13 +244,13 @@
     if (!記録) return;
     頼む({ type: "options-copy-text", text: 記録.fileName }).then((返事) => {
       欄("issue-report-copy-result").textContent = 返事.ok
-        ? `ファイルの名前（${記録.fileName}）を写しました。ファイルを選ぶ画面の名前の欄に Ctrl+V で貼れます。`
-        : "ファイルの名前を写せませんでした。ファイルを選ぶ画面で、ダウンロードの中の同じ名前のファイルを選んでください。";
+        ? `ファイルの名前（${記録.fileName}）をコピーしました。ファイルを選ぶ画面の名前の欄に Ctrl+V で貼れます。`
+        : "ファイルの名前をコピーできませんでした。ファイルを選ぶ画面で、ダウンロードの中の同じ名前のファイルを選んでください。";
     });
   });
   欄("clear-history").addEventListener("click", () => {
     // 記録は消すと戻らない（サイトは過去の日の数を出さないことが多い）。押し間違いで消さないよう、一度だけ確かめる
-    if (!window.confirm("集計の記録（日ごとの数と、登録した作品名）を消します。消した分は戻りません（作品名は、その作品の画面をもう一度開くと戻ります）。よろしいですか？（登録した作品と、統合小説執筆環境へ渡す溜まりは残ります）")) {
+    if (!window.confirm("集計の記録（日ごとの数と、登録した作品名）を削除します。削除した分は元に戻せません（作品名は、その作品の画面をもう一度開くと戻ります）。よろしいですか？（登録した作品と、統合小説執筆環境への受け渡し待ちの分は残ります）")) {
       return;
     }
     押した(欄("clear-history"), { type: "options-clear-history" }, 欄("report-result"));
@@ -261,7 +261,7 @@
   );
   欄("clear-stash").addEventListener("click", () => {
     // 溜まりを消すと、画面を開き直すまで戻らない。押し間違いで消さないよう、一度だけ確かめる
-    if (!window.confirm("溜まっている読者の反応を消します。よろしいですか？（渡した分の控えは残ります）")) {
+    if (!window.confirm("受け渡し待ちの読者の反応を削除します。よろしいですか？（渡した分のバックアップは残ります）")) {
       return;
     }
     押した(欄("clear-stash"), { type: "options-clear" }, 欄("action-result"));
@@ -288,7 +288,7 @@
     }
     // 保存できなかったときは、欄を読み直さない（作者が書きかけた行を消さないため）
     欄("own-result").textContent = 返事.bad && 返事.bad.length > 0
-      ? `形の合わない行があるので、保存しませんでした：${返事.bad.join("、")}（Nコードは N と4桁の数字と英字1〜2字、カクヨムの作品IDは数字だけです）`
+      ? `形の合わない行があるため、保存しませんでした：${返事.bad.join("、")}（Nコードは N と4桁の数字と英字1〜2字、カクヨムの作品IDは数字だけです）`
       : `保存できませんでした。${返事.detail || ""}`;
   });
 

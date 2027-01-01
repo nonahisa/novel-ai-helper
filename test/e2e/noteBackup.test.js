@@ -123,7 +123,7 @@ describe("note のバックアップ（1.4.0）", () => {
 
       const 説明 = await h.openOptions();
       await 説明.check("#hand-to-ide");
-      await 説明.waitForFunction(() => /入れました/.test(document.getElementById("toggle-result").textContent || ""));
+      await 説明.waitForFunction(() => /オンにしました/.test(document.getElementById("toggle-result").textContent || ""));
       await 説明.close();
 
       const { ページ, tabId } = await 開く(h, PAGES.noteArticle);
@@ -197,7 +197,7 @@ describe("note のバックアップ（1.4.0）", () => {
     withHelper(async (h) => {
       const { ページ } = await 開く(h, PAGES.noteArticle);
       const { 知らせ, 置いた } = await 押して知らせを待つ(h, ページ);
-      expect(知らせ.title).toBe("note から読めませんでした");
+      expect(知らせ.title).toBe("note から読み取れませんでした");
       expect(知らせ.message).toBe(Messages.NOTE_BACKUP.noAccount);
       expect(置いた).toEqual([]);
       expect(await 登録(h)).toBeUndefined();
@@ -208,7 +208,7 @@ describe("note のバックアップ（1.4.0）", () => {
       await 一覧で登録する(h);
       const { ページ } = await 開く(h, PAGES.noteArticleOther);
       const { 知らせ, 置いた } = await 押して知らせを待つ(h, ページ);
-      expect(知らせ.title).toBe("note から読めませんでした");
+      expect(知らせ.title).toBe("note から読み取れませんでした");
       expect(知らせ.message).toBe(Messages.NOTE_BACKUP.otherAccount);
       expect(置いた).toEqual([]);
       expect((await 登録(h)).accounts.map((a) => a.name)).toEqual([本人]);

@@ -30,7 +30,7 @@ describe("ランキングの画面のお祝いと順位（0.19.0）", () => {
     withHelper(async (h) => {
       const 説明 = await h.openOptions();
       await 説明.check("#hand-to-ide");
-      await 説明.waitForFunction(() => /入れました/.test(document.getElementById("toggle-result").textContent || ""));
+      await 説明.waitForFunction(() => /オンにしました/.test(document.getElementById("toggle-result").textContent || ""));
       await 説明.close();
 
       // 作品管理を読んで、見本の作品を「ご自分の作品」として覚える

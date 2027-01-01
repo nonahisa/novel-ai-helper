@@ -60,7 +60,7 @@ async function 取得の知らせを待つ(h, 前の数 = 0) {
 async function 渡すを入れる(h) {
   const 説明 = await h.openOptions();
   await 説明.check("#hand-to-ide");
-  await 説明.waitForFunction(() => /入れました/.test(document.getElementById("toggle-result").textContent || ""));
+  await 説明.waitForFunction(() => /オンにしました/.test(document.getElementById("toggle-result").textContent || ""));
   await 説明.close();
   const 保存 = await h.storage("helperSettings");
   expect(保存.helperSettings.handToIde).toBe(true);
@@ -103,13 +103,13 @@ describe("開いたときの自動取得（0.14.0）", () => {
       expect((後.helperState && 後.helperState.items) || []).toHaveLength(0);
     }));
 
-  it("「自動で取得する」と答えると「取得しました（溜まり 1画面）」が出て、開き直しても二度は訊かれず、VS Code は呼ばない", () =>
+  it("「自動で取得する」と答えると「取得しました（受け渡し待ち 1画面）」が出て、開き直しても二度は訊かれず、VS Code は呼ばない", () =>
     withHelper(async (h) => {
       // 「溜まり N画面」と言うのは「統合小説執筆環境へ渡す」が入っているときだけ（新しく入れた方は切ってある）
       await 渡すを入れる(h);
       const { 知らせ } = await 作品管理を自動にする(h);
       expect(知らせ.title).toBe(Messages.AUTO_READ.statsGot(1, true).title);
-      expect(知らせ.title).toBe("取得しました（溜まり 1画面）");
+      expect(知らせ.title).toBe("取得しました（受け渡し待ち 1画面）");
 
       const 保存 = await h.storage(["autoReadConsent", "helperState"]);
       expect(保存.autoReadConsent.pages[作品管理]).toMatchObject({ choice: "auto", by: "author" });

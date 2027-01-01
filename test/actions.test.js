@@ -248,10 +248,10 @@ describe("押した結果の知らせ（0.8.0）", () => {
     expect(Messages.notificationFor("hand", true, "x").title).toBe("読者の反応をまとめて渡しました");
     expect(Messages.notificationFor("hand", false, "x").title).toBe("渡せませんでした");
     expect(Messages.notificationFor("approved", true, "x").title).toBe("ご自分の作品として登録しました");
-    expect(Messages.notificationFor(null, false, "x").title).toBe("この画面ではできることがありません");
+    expect(Messages.notificationFor(null, false, "x").title).toBe("この画面では使える機能がありません");
     // 処理中・思わぬ失敗を「この画面ではできることがありません」と言わない
     expect(Messages.notificationFor("busy", false, "x").title).toBe("まだ前の分を処理しています");
-    expect(Messages.notificationFor("error", false, "x").title).toBe("思わぬ問題が起きました");
+    expect(Messages.notificationFor("error", false, "x").title).toBe("予期しない問題が発生しました");
   });
 
   it("本文は、作った文をそのまま使う", () => {
@@ -534,15 +534,15 @@ describe("公募の一覧のページ（0.12.0）", () => {
   it("読めた数と読めなかった数を両方言い、読めないときの貼り付けの道を添える", () => {
     const 文 = Messages.messageForContestsHanded({ count: 18, skipped: 2, paged: true }, true);
     expect(文).toContain("公募 18件");
-    expect(文).toContain("名前を読めなかった 2件");
+    expect(文).toContain("名前を読み取れなかった 2件");
     expect(文).toContain("公募の一覧を貼り付けて取り込む");
-    expect(文).toContain("VS Code が前に出なければ、もう一度押してください。"); // 0.13.2
+    expect(文).toContain("VS Code が前面に表示されない場合は、もう一度アイコンを押してください。"); // 0.13.2
     expect(文).toContain("次のページ");
     const 切 = Messages.messageForContestsHanded({ count: 5, skipped: 0, paged: false }, false);
-    expect(切).toContain("クリップボードへコピーしました");
-    expect(切).not.toContain("もう一度押してください");
-    expect(切).not.toContain("VS Code が前に出て取り込みます。");
-    expect(Messages.messageForContestsRead({ ok: false, reason: "no-cards" })).toContain("1件も読めませんでした");
+    expect(切).toContain("クリップボードにコピーしました");
+    expect(切).not.toContain("もう一度アイコンを押してください");
+    expect(切).not.toContain("VS Code が前面に表示され、取り込みます。");
+    expect(Messages.messageForContestsRead({ ok: false, reason: "no-cards" })).toContain("1件も読み取れませんでした");
     expect(Messages.messageForContestsRead({ ok: false, reason: "no-cards" })).toContain("全部選んでコピー");
   });
 });
@@ -604,19 +604,19 @@ describe("note のバックアップの合図（1.4.0。統合と決めた形 20
     expect(版 === null || /^\d+\.\d+\.\d+$/.test(版)).toBe(true);
     expect(渡した).toContain(版 === null ? "最新のバージョンに更新" : `${版} 以上に更新`);
     expect(渡した).toContain("クリップボードに入っています");
-    expect(Messages.messageForNoteBackupCopied(封, { dropped: 2 })).toContain("写せなかった画像や埋め込みが 2件");
+    expect(Messages.messageForNoteBackupCopied(封, { dropped: 2 })).toContain("コピーできなかった画像や埋め込みが 2件");
     expect(Messages.messageForNoteBackupCopied(封, { unknownTotal: true })).toContain(Messages.NOTE_BACKUP.unknownTotal);
-    expect(Messages.messageForNoteBackupCopied(封, {})).toBe("公開中の記事 2件の一覧をクリップボードへコピーしました。いま画面に出ている分だけです。");
+    expect(Messages.messageForNoteBackupCopied(封, {})).toBe("公開中の記事 2件の一覧をクリップボードにコピーしました。いま画面に出ている分だけです。");
   });
 
   it("画面の「52 記事」より少なければ、知らせの後ろが切れても見えるよう、頭で数と次の手を言う（1.5.0）", () => {
     const 封 = { kind: "list", articles: [{}, {}] };
     expect(Messages.messageForNoteBackupCopied(封, { screenTotal: 52, handed: true })).toMatch(
-      /^公開中の記事 2件（画面では全部で 52記事）。残りが下書きでなければ、下まで送ってからもう一度押してください。\n一覧を統合小説執筆環境へ渡しました。/
+      /^公開中の記事 2件（画面では全部で 52記事）。残りが下書きでなければ、下までスクロールしてから、もう一度アイコンを押してください。\n一覧を統合小説執筆環境へ渡しました。/
     );
-    expect(Messages.messageForNoteBackupCopied(封, { screenTotal: 52 })).toMatch(/\n一覧をクリップボードへコピーしました。$/);
+    expect(Messages.messageForNoteBackupCopied(封, { screenTotal: 52 })).toMatch(/\n一覧をクリップボードにコピーしました。$/);
     // 全部出ているなら、足りないとは言わない
-    expect(Messages.messageForNoteBackupCopied(封, { screenTotal: 2 })).toBe("公開中の記事 2件の一覧をクリップボードへコピーしました。");
+    expect(Messages.messageForNoteBackupCopied(封, { screenTotal: 2 })).toBe("公開中の記事 2件の一覧をクリップボードにコピーしました。");
   });
 });
 
@@ -710,7 +710,7 @@ describe("メニュー・ボタンの名は名詞の形（1.1.4）", () => {
     });
     // 選び欄の言葉も、答えのボタンと同じ名
     expect(html).not.toContain("自動で取得する");
-    expect(html).not.toContain("今までどおり押して取得する");
+    expect(html).not.toContain("これまでどおり押して取得する");
     expect(html).toContain("Discord で報告</a");
   });
 });

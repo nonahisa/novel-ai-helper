@@ -78,7 +78,7 @@ describe("カクヨムの公開日時（1.5.0）", () => {
     触っていない(画面.ページ, [画面.date, 画面.time]);
     expect(確認の文).toEqual([]);
     expect(結果).toMatchObject({ ok: true, schedule: true });
-    expect(結果.message).toBe("公開日時：12月28日（月）18:10 を欄に入れました。日時を確かめて、予約のボタンはご自分で押してください。");
+    expect(結果.message).toBe("公開日時：12月28日（月）18:10 を欄に入れました。日時を確認して、予約のボタンはご自分で押してください。");
     expect(知らせ[0].workIdChecked).toBe(true);
   });
 
@@ -98,7 +98,7 @@ describe("カクヨムの公開日時（1.5.0）", () => {
     const 画面 = カクヨム({ 選んだ: false });
     const { 結果 } = カクヨムへ(画面);
     expect(結果).toMatchObject({ ok: false, reason: "schedule-not-chosen" });
-    expect(結果.message).toMatch(/「時間を指定」.*もう一度押してください/);
+    expect(結果.message).toMatch(/「時間を指定」.*もう一度アイコンを押してください/);
     触っていない(画面.ページ, []);
   });
 
@@ -118,7 +118,7 @@ describe("カクヨムの公開日時（1.5.0）", () => {
       const { 結果 } = カクヨムへ(画面, { publishAt });
       expect(結果).toMatchObject({ ok: false, reason: "schedule-bad-time" });
       expect(結果.message).toContain(語);
-      expect(結果.message).toContain("画面に出ている日時をご自分で確かめてください");
+      expect(結果.message).toContain("画面に出ている日時をご自分で確認してください");
       expect(結果.message).not.toContain("すぐ公開");
       触っていない(画面.ページ, []);
     }
@@ -164,7 +164,7 @@ describe("カクヨムの公開日時（1.5.0）", () => {
     expect([画面.date.value, 画面.time.value]).toEqual(["2026-12-27", "13:00"]);
     expect(結果).toMatchObject({ ok: false, reason: "not-kept" });
     expect(結果.message).toContain("公開日時は入れられませんでした");
-    expect(結果.message).toContain("画面に出ている日時をご自分で確かめてください");
+    expect(結果.message).toContain("画面に出ている日時をご自分で確認してください");
   });
 
   it("1秒後に片方が戻っていたら知らせ直す。作者が直しただけなら言わない", () => {
@@ -317,7 +317,7 @@ describe("なろうの公開日時と割り込みの番号（1.5.0）", () => {
       const 画面 = なろう(形);
       const { 結果 } = なろうへ(画面);
       expect(結果.reason).toBe("schedule-not-chosen");
-      expect(結果.message).toMatch(/［投稿］.*予約掲載設定を「する」.*もう一度押してください.*すぐ公開されます/);
+      expect(結果.message).toMatch(/［投稿］.*予約掲載設定を「する」.*もう一度アイコンを押してください.*すぐ公開されます/);
       触っていない(画面.ページ, []);
     }
   });
@@ -363,7 +363,7 @@ describe("なろうの公開日時と割り込みの番号（1.5.0）", () => {
     expect(画面.no.value).toBe("");
     expect(結果).toMatchObject({ ok: false, reason: "schedule-not-chosen" });
     expect(結果.message).toContain("公開日時：12月28日（月）18:10 を欄に入れました");
-    expect(結果.message).toMatch(/割り込み投稿を「する」にしてから、もう一度押してください。.*最新話/);
+    expect(結果.message).toMatch(/割り込み投稿を「する」にしてから、もう一度アイコンを押してください。.*最新話/);
   });
 
   it("日時が過ぎていても、割り込みの番号は入れる", () => {

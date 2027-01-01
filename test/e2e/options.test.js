@@ -16,7 +16,7 @@ function 説明のタブ(h) {
 async function 渡すを入れる(h) {
   const 説明 = await h.openOptions();
   await 説明.check("#hand-to-ide");
-  await 説明.waitForFunction(() => /入れました/.test(document.getElementById("toggle-result").textContent || ""));
+  await 説明.waitForFunction(() => /オンにしました/.test(document.getElementById("toggle-result").textContent || ""));
   await 説明.close();
 }
 
@@ -197,7 +197,7 @@ describe("説明のページの溜まりの欄（0.9.0）", () => {
       await waitUntil(async () => ((await h.storage("helperState")).helperState.items.length === 0) || null, {
         what: "溜まりが空になる",
       });
-      expect(文).toMatch(/溜まっている読者の反応を消します/);
+      expect(文).toMatch(/受け渡し待ちの読者の反応を削除します/);
       await 説明.waitForFunction(() => /溜まっている読者の反応はありません/.test(document.getElementById("stash-count").textContent || ""));
       // 集計の記録は残る
       expect((await h.storage("readerHistory")).readerHistory.works.length).toBe(1);

@@ -93,7 +93,7 @@ describe("説明のページの切り替え", () => {
     const html = 読む("options.html");
     expect(html).toMatch(/<input[^>]*type="checkbox"[^>]*id="hand-to-ide"|<input[^>]*id="hand-to-ide"[^>]*type="checkbox"/);
     expect(html).toContain("統合小説執筆環境へ渡す");
-    expect(html).toContain("統合小説執筆環境（VS Code の拡張機能）をお使いの方は入れてください");
+    expect(html).toContain("統合小説執筆環境（VS Code の拡張機能）をお使いの方はオンにしてください");
   });
 
   it("options.js は切り替えを裏方へ頼む（保存には触れない）", () => {

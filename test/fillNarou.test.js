@@ -98,7 +98,7 @@ describe("なろうの話の画面へ入れる（1.5.0）", () => {
     const 画面 = 話の画面({ フォーム: "usernoveldatamangeForm", 値: { 題: "第1話 港", 本文: "古い", 前: "古い前書き" } });
     const { 確認の文, 結果 } = 押す(画面.ページ, 封筒({ preface: "新しい前書き", postscript: "後" }), { url: 公開済み });
     expect(確認の文).toHaveLength(1);
-    expect(確認の文[0]).toContain("前書き欄に入っている文も置き換えます");
+    expect(確認の文[0]).toContain("前書き欄に入力されている文章も置き換えます");
     expect(確認の文[0]).not.toContain("後書き欄");
     expect(結果.ok).toBe(true);
     expect(画面.前.value).toBe("新しい前書き");
@@ -153,7 +153,7 @@ describe("1回目：公開日時はまだ入っていないと言い、次の手
   it("なろう：下書き保存 → 投稿 → 「する」 → もう一度押す", () => {
     const 文 = なろうで({ publishAt: "2026-12-28T18:00+09:00" });
     expect(文).toContain("公開日時（12月28日（月）18:00）はまだ入っていません");
-    expect(文).toMatch(/［下書き保存］.*［投稿］.*予約掲載設定を「する」.*もう一度押してください/);
+    expect(文).toMatch(/［下書き保存］.*［投稿］.*予約掲載設定を「する」.*もう一度アイコンを押してください/);
     expect(文).not.toContain("割り込み");
   });
 
@@ -173,8 +173,8 @@ describe("1回目：公開日時はまだ入っていないと言い、次の手
 
   it("公開済みの話の直しでは、触っていないと言う", () => {
     const 文 = なろうで({ publishAt: "2026-12-28T18:00+09:00", insertAt: 3 }, 公開済み);
-    expect(文).toContain("公開済みの話なので、公開日時には触っていません。");
-    expect(文).not.toContain("もう一度押してください");
+    expect(文).toContain("公開済みの話のため、公開日時は変更していません。");
+    expect(文).not.toContain("もう一度アイコンを押してください");
   });
 
   it("日時も番号も無ければ、何も足さない", () => {
@@ -188,13 +188,13 @@ describe("1回目：公開日時はまだ入っていないと言い、次の手
       { site: "kakuyomu", title: "題", body: "本文", publishAt: "2026-12-28T18:05+09:00" },
       { url: "https://kakuyomu.jp/my/works/117/episodes/new" }
     ).結果.message;
-    expect(カクヨム).toMatch(/［公開に進む］.*「時間を指定」.*もう一度押してください/);
+    expect(カクヨム).toMatch(/［公開に進む］.*「時間を指定」.*もう一度アイコンを押してください/);
     const アルファ = 押す(
       欄たち({ type: "text", name: "episode_title" }, { name: "body" }, "ContentBlockEpisodeNovelMypageSaveEpisodeForm"),
       { site: "alphapolis", title: "題", body: "本文", publishAt: "2026-12-28T18:00+09:00" },
       { url: "https://www.alphapolis.co.jp/mypage/novel/save_episode/123456789" }
     ).結果.message;
-    expect(アルファ).toMatch(/［下書きで保存する］.*「予約公開の設定」.*もう一度押してください/);
+    expect(アルファ).toMatch(/［下書きで保存する］.*「予約公開の設定」.*もう一度アイコンを押してください/);
     expect(アルファ).toContain("［保存して公開する］を押すと、すぐ公開されます");
   });
 });

@@ -35,7 +35,7 @@ describe("カクヨムのアクセス数の画面（0.2.2・0.9.0）", () => {
     withHelper(async (h) => {
       const 説明 = await h.openOptions();
       await 説明.check("#hand-to-ide");
-      await 説明.waitForFunction(() => /入れました/.test(document.getElementById("toggle-result").textContent || ""));
+      await 説明.waitForFunction(() => /オンにしました/.test(document.getElementById("toggle-result").textContent || ""));
       await 説明.close();
 
       // 作品管理を読めた作品は「ご自分の作品」として覚える（アクセス数は覚えた作品だけ溜める）
@@ -60,7 +60,7 @@ describe("カクヨムのアクセス数の画面（0.2.2・0.9.0）", () => {
         { what: "まとめて渡したお知らせ" }
       );
       expect(知らせ.message).toContain("溜まった読者の反応をまとめて渡しました（3画面・1作品");
-      expect(知らせ.message).toContain("「次へ」で次のページを開くと、そのページも溜まります");
+      expect(知らせ.message).toContain("「次へ」で次のページを開くと、そのページも記録します");
 
       const 置いた = (await h.readWatch()).filter((e) => e.kind === "clipboardWrite");
       const 束 = JSON.parse(置いた.at(-1).text);
