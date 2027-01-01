@@ -143,7 +143,7 @@ describe("開いたときの自動取得（0.14.0）", () => {
     withHelper(async (h) => {
       const 説明 = await h.openOptions();
       await 説明.selectOption('select[data-auto-read="kakuyomu|work"]', "manual");
-      await 説明.waitForFunction(() => /変えました/.test(document.getElementById("auto-read-result").textContent || ""));
+      await 説明.waitForFunction(() => /変更しました/.test(document.getElementById("auto-read-result").textContent || ""));
       await 説明.close();
       expect((await h.storage("autoReadConsent")).autoReadConsent.pages[作品管理]).toMatchObject({
         choice: "manual",

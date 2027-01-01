@@ -59,7 +59,7 @@ describe("カクヨムのアクセス数の画面（0.2.2・0.9.0）", () => {
         async () => (await h.readWatch()).filter((e) => e.kind === "notify" && !e.id && /まとめて渡しました/.test(e.message || "")).at(-1) || null,
         { what: "まとめて渡したお知らせ" }
       );
-      expect(知らせ.message).toContain("溜まった読者の反応をまとめて渡しました（3画面・1作品");
+      expect(知らせ.message).toContain("まだ渡していない読者の反応をまとめて渡しました（3画面・1作品");
       expect(知らせ.message).toContain("「次へ」で次のページを開くと、そのページも記録します");
 
       const 置いた = (await h.readWatch()).filter((e) => e.kind === "clipboardWrite");

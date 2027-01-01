@@ -107,7 +107,7 @@ describe("カクヨムの公開日時（1.5.0）", () => {
       });
       await 置く(h, 原稿("kakuyomu", { publishAt: あさっての日時().publishAt }));
       expect((await 押して待つ(h, ページ)).message).toContain("を欄に入れました");
-      await waitUntil(async () => /ページが欄を戻したよう/.test((await 知らせたち(h)).at(-1).message) || null, { what: "知らせ直し" });
+      await waitUntil(async () => /ページによって元に戻された可能性/.test((await 知らせたち(h)).at(-1).message) || null, { what: "知らせ直し" });
     }));
 });
 

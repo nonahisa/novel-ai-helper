@@ -198,7 +198,7 @@ describe("説明のページの溜まりの欄（0.9.0）", () => {
         what: "溜まりが空になる",
       });
       expect(文).toMatch(/受け渡し待ちの読者の反応を削除します/);
-      await 説明.waitForFunction(() => /溜まっている読者の反応はありません/.test(document.getElementById("stash-count").textContent || ""));
+      await 説明.waitForFunction(() => /受け渡し待ちの読者の反応はありません/.test(document.getElementById("stash-count").textContent || ""));
       // 集計の記録は残る
       expect((await h.storage("readerHistory")).readerHistory.works.length).toBe(1);
     }));
