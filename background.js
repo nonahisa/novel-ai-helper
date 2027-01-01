@@ -2495,6 +2495,18 @@ async function 自動取得に答えた(種類, choice, tabId) {
 }
 
 /**
+ * 受け手が原稿をコピーして開いた投稿画面で、「アイコンを押すと、原稿が入ります」と案内する（作者の決定 2027-01-01、D0328）。
+ * 出すのは貼り込みの画面だけ。**クリップボードは読まない**（読むのは押したとき）ので、原稿があるかは言い切らない。
+ */
+async function アイコンを案内する(tabId, url, タブ) {
+  const 見立て = 見立てる(url);
+  if (見立て.kind !== "fill" || 見立て.canFill !== true) {
+    return;
+  }
+  await 取得を知らせる(tabId, タブ, Messages.PRESS_GUIDE);
+}
+
+/**
  * 「取得しました」を出す。アイコンの吹き出しを先に試し、出せなければ Chrome のお知らせ。
  * 吹き出しが出せるのは、そのタブがいま前に出ているときだけ（Chrome の決まり）。
  */
@@ -2757,6 +2769,9 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
     印を付ける(sender.tab.id, sender.url);
     if (sender.tab.active) {
       右クリックを合わせる(sender.url);
+    }
+    if (request.handoff === true) {
+      アイコンを案内する(sender.tab.id, sender.url, sender.tab).catch(() => {});
     }
     // 保存を読めない・書けないときは、溜めずに終わる（押していないので知らせない。次に開いたときに読む）
     開いたら取得する(sender.tab.id, sender.url, sender.tab).catch(() => {});

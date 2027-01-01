@@ -103,6 +103,7 @@ function 作り物のChrome({
           return undefined;
         }
         if (依頼.type === "read") {
+          記録.読んだ回数 = (記録.読んだ回数 || 0) + 1;
           // テストの途中で作者がコピーし直したときは、記録.次のクリップボード に置く
           return { ok: true, text: 記録.次のクリップボード !== undefined ? 記録.次のクリップボード : クリップボード };
         }
@@ -2111,6 +2112,42 @@ describe("投稿したあとの話の番号（0.20.0）", () => {
     expect(記録.ページへ[0].pageKind).toBe("edit");
     expect(記録.ページへ[0].envelope.postRef).toBe("r1");
     expect(記録.置いた).toBeUndefined();
+  });
+
+  describe("受け手から開いた投稿画面の吹き出し（D0328）", () => {
+    const 新しい話 = `https://kakuyomu.jp/my/works/${作品ID}/episodes/new`;
+    const 渡されて開いた = async (url, 足す = {}, タブ = { active: true, windowId: 1 }, 知らせ = { handoff: true }) => {
+      const 場 = 作り物のChrome({ 吹き出し: true, ...足す });
+      場.受け口.message({ type: "page-opened", ...知らせ }, { id: "self", tab: { id: 7, ...タブ }, url });
+      await 片付くまで(30);
+      return 場.記録;
+    };
+
+    it("カクヨム・アルファポリスの、話の作成画面と編集画面で出す。クリップボードは読まず、ページにも頼まない", async () => {
+      for (const url of [
+        `${新しい話}#novelai-handoff`,
+        `${話の編集画面}#novelai-handoff`,
+        "https://www.alphapolis.co.jp/mypage/novel/save_episode/600000001#novelai-handoff",
+        "https://www.alphapolis.co.jp/mypage/novel/save_episode/600000001/12345678#novelai-handoff",
+      ]) {
+        const 記録 = await 渡されて開いた(url);
+        expect(記録.吹き出し, url).toHaveLength(1);
+        expect(記録.吹き出し[0].title, url).toBe("アイコンを押すと、原稿が入ります");
+        expect(記録.ページへ, url).toEqual([]);
+        expect(記録.読んだ回数 || 0, url).toBe(0);
+      }
+    });
+
+    it("自分で開いた画面（印なし）と、貼り込みの画面でない所では出さない", async () => {
+      expect((await 渡されて開いた(新しい話, {}, undefined, {})).吹き出し).toEqual([]);
+      expect((await 渡されて開いた(作品管理)).吹き出し).toEqual([]);
+    });
+
+    it("タブが前に出ていなければ、お知らせで出す", async () => {
+      const 記録 = await 渡されて開いた(新しい話, {}, { active: false });
+      expect(記録.吹き出し).toEqual([]);
+      expect(記録.知らせ.at(-1).title).toBe("アイコンを押すと、原稿が入ります");
+    });
   });
 
   describe("［Xで告知］（設計書11.3。作者の決定 2026-12-25）", () => {

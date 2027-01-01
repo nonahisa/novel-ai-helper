@@ -22,8 +22,22 @@
     return;
   }
 
+  /*
+    受け手（統合小説執筆環境）が原稿をコピーして開いた投稿画面か（作者の決定 2027-01-01、D0328）。
+    受け手が URL の終わりに付けた印「#novelai-handoff」と同じかだけを見る（ほかの # の中身は送らない）。
+    読み直し・戻る進むでは添えない（もう案内は済んでいる）。
+  */
+  const 渡されて開いた = () => {
+    try {
+      const 開き方 = performance.getEntriesByType("navigation")[0];
+      return location.hash === "#novelai-handoff" && Boolean(開き方) && 開き方.type === "navigate";
+    } catch (_e) {
+      return false;
+    }
+  };
+
   try {
-    chrome.runtime.sendMessage({ type: "page-opened" }, () => {
+    chrome.runtime.sendMessage(渡されて開いた() ? { type: "page-opened", handoff: true } : { type: "page-opened" }, () => {
       // 裏方が返事をしないのはふつうのこと。「返事が無い」の警告を読んで捨てる
       void chrome.runtime.lastError;
     });
