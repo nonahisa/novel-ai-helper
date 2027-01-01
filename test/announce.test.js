@@ -23,8 +23,8 @@ describe("ページが開いた知らせ（content/announce.js）", () => {
   });
 
   it("受け手が付けた印があれば handoff を添える。読み直し・戻る進むでは添えない", () => {
-    expect(知らせ("#novelai-handoff")).toEqual({ type: "page-opened", handoff: true });
-    expect(知らせ("#novelai-handoff", "reload")).toEqual({ type: "page-opened" });
-    expect(知らせ("#novelai-handoff", "back_forward")).toEqual({ type: "page-opened" });
+    expect(知らせ("#novelai-helper")).toEqual({ type: "page-opened", handoff: true });
+    expect(知らせ("#novelai-helper", "reload")).toEqual({ type: "page-opened" });
+    expect(知らせ("#novelai-helper", "back_forward")).toEqual({ type: "page-opened" });
   });
 });

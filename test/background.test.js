@@ -2125,10 +2125,10 @@ describe("投稿したあとの話の番号（0.20.0）", () => {
 
     it("カクヨム・アルファポリスの、話の作成画面と編集画面で出す。クリップボードは読まず、ページにも頼まない", async () => {
       for (const url of [
-        `${新しい話}#novelai-handoff`,
-        `${話の編集画面}#novelai-handoff`,
-        "https://www.alphapolis.co.jp/mypage/novel/save_episode/600000001#novelai-handoff",
-        "https://www.alphapolis.co.jp/mypage/novel/save_episode/600000001/12345678#novelai-handoff",
+        `${新しい話}#novelai-helper`,
+        `${話の編集画面}#novelai-helper`,
+        "https://www.alphapolis.co.jp/mypage/novel/save_episode/600000001#novelai-helper",
+        "https://www.alphapolis.co.jp/mypage/novel/save_episode/600000001/12345678#novelai-helper",
       ]) {
         const 記録 = await 渡されて開いた(url);
         expect(記録.吹き出し, url).toHaveLength(1);
