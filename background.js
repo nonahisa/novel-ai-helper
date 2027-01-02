@@ -2578,6 +2578,18 @@ async function 説明のページの頼み(request, sender) {
       );
       return { ok: true, autoRead: await 自動取得の答えの一覧() };
     }
+    case "options-set-auto-read-all": {
+      // 作者が説明のページで、すべての種類をまとめて変えた（D0399）。1つずつの答えは上書きする。読む画面の種類は増えない
+      const 選んだ = request.choice;
+      if (!["undecided", "auto", "manual"].includes(選んだ)) {
+        return { ok: false };
+      }
+      const いま = new Date();
+      await 承認を変える((前) =>
+        ページの種類の一覧().reduce((答え, t) => AutoRead.setChoice(答え, t.key, 選んだ === "undecided" ? null : 選んだ, "author", いま), 前)
+      );
+      return { ok: true, autoRead: await 自動取得の答えの一覧() };
+    }
     case "options-set-hand-to-ide": {
       // 0.11.0：作者が説明のページで切り替えた。切っても溜まりは消さない（入れ直せば渡せる）
       if (typeof request.on !== "boolean") {

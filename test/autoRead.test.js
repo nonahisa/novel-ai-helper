@@ -58,6 +58,22 @@ describe("ページの種類", () => {
       expect(html, t.key).toContain(`data-auto-read="${t.key}"`);
     }
   });
+
+  it("説明のページの欄は、投稿サイトごとの折りたたみに1つずつ入り、公募の一覧は1つにまとめる（D0399）", () => {
+    const html = readFileSync(join(ルート, "options.html"), "utf8");
+    const 組 = Object.fromEntries(
+      [...html.matchAll(/<details class="auto-read-site" data-site="([^"]+)">([\s\S]*?)<\/details>/g)].map((m) => [m[1], [...m[2].matchAll(/data-auto-read="([^"]+)"/g)].map((k) => k[1]).sort()])
+    );
+    const あるべき = {};
+    for (const t of AutoRead.listPageTypes(STATS_SITES, CONTEST_SITES, require("../content/statsSites.js").RANKING_SITES)) {
+      const 先 = t.group === "contests" ? "contests" : t.key.split("|")[0];
+      (あるべき[先] = あるべき[先] || []).push(t.key);
+    }
+    for (const k of Object.keys(あるべき)) あるべき[k].sort();
+    expect(組).toEqual(あるべき);
+    // はじめは閉じておく（作者の答え 2027-01-02「折りたたんで欲しい」）
+    expect(html).not.toMatch(/<details class="auto-read-site"[^>]* open/);
+  });
 });
 
 describe("答え", () => {

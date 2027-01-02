@@ -142,6 +142,7 @@ describe("開いたときの自動取得（0.14.0）", () => {
   it("説明のページで「今までどおり押して取得する」に変えると、開いても訊かれず取得もされない", () =>
     withHelper(async (h) => {
       const 説明 = await h.openOptions();
+      await 説明.click('details[data-site="kakuyomu"] summary');
       await 説明.selectOption('select[data-auto-read="kakuyomu|work"]', "manual");
       await 説明.waitForFunction(() => /変更しました/.test(document.getElementById("auto-read-result").textContent || ""));
       await 説明.close();
@@ -157,6 +158,31 @@ describe("開いたときの自動取得（0.14.0）", () => {
       const 保存 = await h.storage(["readerHistory", "helperState"]);
       expect((保存.readerHistory && 保存.readerHistory.works) || []).toHaveLength(0);
       expect((保存.helperState && 保存.helperState.items) || []).toHaveLength(0);
+    }));
+
+  it("説明のページで、全部を1回で変えられる。閉じた見出しの横に今の値が出て、1つだけ変えると「画面ごとに違います」になる（D0399）", () =>
+    withHelper(async (h) => {
+      const 説明 = await h.openOptions();
+      const 見出し = () => 説明.locator("details.auto-read-site summary .now").allTextContents();
+      const なるまで = (値) => waitUntil(async () => JSON.stringify(await 見出し()) === JSON.stringify(値) || null, { what: `見出しの値 ${値}` });
+      const 全部 = (v) => [v, v, v, v];
+      await なるまで(全部("未設定"));
+      expect(await 説明.isVisible('select[data-auto-read="kakuyomu|work"]')).toBe(false);
+      await 説明.selectOption("#auto-read-all", "auto");
+      await なるまで(全部("自動取得"));
+      expect(await 説明.inputValue("#auto-read-all")).toBe("auto");
+      expect(await 説明.textContent("#auto-read-result")).toContain("すべて");
+
+      await 説明.click('details[data-site="alphapolis"] summary');
+      await 説明.selectOption('select[data-auto-read="alphapolis|rankings"]', "manual");
+      await なるまで(["自動取得", "画面ごとに違います", "自動取得", "自動取得"]);
+      expect(await 説明.inputValue("#auto-read-all")).toBe("mixed");
+      // 変えたあとも、開いた見出しは開いたまま
+      expect(await 説明.isVisible('select[data-auto-read="alphapolis|rankings"]')).toBe(true);
+      const 保存 = (await h.storage("autoReadConsent")).autoReadConsent.pages;
+      expect(Object.keys(保存)).toHaveLength(10);
+      expect(保存["alphapolis|rankings"].choice).toBe("manual");
+      await 説明.close();
     }));
 
   it("「統合小説執筆環境へ渡す」を切っているときは、取得して記録するが、溜まりの数を出さない", () =>

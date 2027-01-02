@@ -1670,6 +1670,23 @@ describe("開いたときの自動取得をページの種類ごとに訊く（0
     });
   });
 
+  it("説明のページで、全部の種類を1回で変えられる。形の合わない頼みでは何も変えない（D0399）", async () => {
+    const { 受け口, 答え } = 作り物のChrome({});
+    const まとめる = (choice, から = 説明のページ) => 頼む(受け口, { type: "options-set-auto-read-all", choice }, から);
+    const 自動 = await まとめる("auto");
+    expect(自動.ok).toBe(true);
+    expect(自動.autoRead).toHaveLength(10);
+    expect(自動.autoRead.every((t) => t.choice === "auto")).toBe(true);
+    expect(Object.values(答え().pages).every((v) => v.choice === "auto" && v.by === "author")).toBe(true);
+    for (const 変 of ["asked", "mixed", "", undefined]) {
+      expect(await まとめる(変)).toEqual({ ok: false });
+    }
+    expect(Object.keys(答え().pages)).toHaveLength(10);
+    expect((await まとめる("manual")).autoRead.every((t) => t.choice === "manual")).toBe(true);
+    expect((await まとめる("undecided")).autoRead.every((t) => t.choice === "undecided")).toBe(true);
+    expect(答え().pages).toEqual({});
+  });
+
   it("更新して入った方は、読者の反応の3種類を「自動」で始め（訊かずにこれまでどおり読む）、公募の一覧は訊く", async () => {
     const { 受け口, 答え } = 作り物のChrome({ 承認: null });
     受け口.installed({ reason: "update" });

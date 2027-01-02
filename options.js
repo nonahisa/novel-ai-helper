@@ -26,6 +26,20 @@
   /** 覚えた作品の欄を、作者が書きかけているか（書きかけを、読み直しで消さないため）。 */
   let 書きかけ = false;
 
+  /** まとめて変える欄と、投稿サイトの見出しの横に、今の値を出す（D0399）。そろっていなければ「画面ごとに違います」。 */
+  function 自動取得のまとめを映す() {
+    const まとめた値 = (元) => {
+      const 値 = new Set(Array.from(元.querySelectorAll("select[data-auto-read]"), (s) => s.value));
+      return 値.size === 1 ? [...値][0] : "mixed";
+    };
+    const 短い名 = { auto: "自動取得", manual: "押したときだけ取得", undecided: "未設定", asked: "未回答", mixed: "画面ごとに違います" };
+    for (const 組 of document.querySelectorAll("details.auto-read-site")) {
+      組.querySelector(".now").textContent = 短い名[まとめた値(組)] || "";
+    }
+    欄("auto-read-all").value = まとめた値(document);
+    欄("auto-read-all").disabled = false;
+  }
+
   const versionSlot = 欄("version");
   if (versionSlot && chrome.runtime && chrome.runtime.getManifest) {
     const 版 = chrome.runtime.getManifest().version;
@@ -111,6 +125,7 @@
         選ぶ.disabled = false;
       }
     }
+    自動取得のまとめを映す();
 
     const s = 様子.summary || { pages: 0, works: 0, entries: 0 };
     // ランキングの順位も溜まる（ランキングの画面のお祝いと一緒に入れた）。順位だけでも渡せる
@@ -189,6 +204,14 @@
       await 映す();
     });
   }
+  欄("auto-read-all").addEventListener("change", async () => {
+    欄("auto-read-all").disabled = true;
+    const 返事 = await 頼む({ type: "options-set-auto-read-all", choice: 欄("auto-read-all").value });
+    欄("auto-read-result").textContent = 返事.ok
+      ? "すべての画面の設定を変更しました。次にそれぞれの画面を開いたときから反映されます。"
+      : `変更できませんでした。${返事.detail || ""}`;
+    await 映す();
+  });
   欄("refresh-report").addEventListener("click", () => 集計を映す());
   欄("clear-press-log").addEventListener("click", async () => {
     if (!window.confirm("押したときの診断の記録を削除します。よろしいですか？（集計の記録と、渡す分は残ります）")) {

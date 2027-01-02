@@ -232,3 +232,48 @@ code {
   text-decoration: none;
   cursor: pointer;
 }
+
+/* 開いたときの自動取得：すべてをまとめて変える欄と、投稿サイトごとの折りたたみ（D0399） */
+.auto-read-all {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font-weight: bold;
+}
+
+.auto-read-site {
+  border-bottom: 1px solid var(--line);
+}
+
+.auto-read-site summary {
+  padding: 8px;
+  cursor: pointer;
+}
+
+.auto-read-site .site {
+  display: inline-block;
+  min-width: 11em;
+  font-weight: bold;
+}
+
+.auto-read-site .now {
+  color: var(--muted);
+}
+
+.auto-read-site table {
+  margin: 0 0 8px 20px;
+  width: calc(100% - 20px);
+}
+
+.auto-read-site th {
+  width: 11em;
+  font-weight: normal;
+}
+
+.auto-read-site tr:last-child > * {
+  border-bottom: 0;
+}

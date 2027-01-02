@@ -232,6 +232,7 @@
     開いたときの自動取得（作者の依頼、2026-10-12）。ページの種類ごとに、最初に開いたときにお尋ねした答えを
     ここで変えられる。欄はページの種類の数だけここに書いておく（スクリプトで作らない）。data-auto-read の値は
     common/autoRead.js の listPageTypes の鍵で、表に画面を足したら欄も足す（test/autoRead.test.js が見張る）。
+    投稿サイトごとに折りたたみ、はじめは閉じておく。今の値は見出しの横に出す（作者の答え 2027-01-02、D0399）。
   -->
   <section>
     <h2>開いたときの自動取得</h2>
@@ -241,50 +242,78 @@
       「取得しました」とお知らせします。<strong>統合小説執筆環境へ渡すのは、これまでどおりアイコンを押したときだけ</strong>です。
       読者の反応の画面は、ご自分の作品として登録した作品だけを読みます（ほかの方の作品は、自動でも読みません）。
     </p>
-    <table class="auto-read">
-      <tbody>
-        <tr>
-          <th><label for="auto-read-kakuyomu-work">カクヨムの作品管理</label></th>
-          <td><select id="auto-read-kakuyomu-work" data-auto-read="kakuyomu|work" disabled><option value="undecided">未設定（次に開いたときに確認します）</option><option value="asked">未回答（開いても取得しません）</option><option value="auto">自動取得</option><option value="manual">押したときだけ取得</option></select></td>
-        </tr>
-        <tr>
-          <th><label for="auto-read-kakuyomu-accesses">カクヨムのアクセス数</label></th>
-          <td><select id="auto-read-kakuyomu-accesses" data-auto-read="kakuyomu|accesses" disabled><option value="undecided">未設定（次に開いたときに確認します）</option><option value="asked">未回答（開いても取得しません）</option><option value="auto">自動取得</option><option value="manual">押したときだけ取得</option></select></td>
-        </tr>
-        <tr>
-          <th><label for="auto-read-narouFun">なろうファンDB の作品ページ</label></th>
-          <td><select id="auto-read-narouFun" data-auto-read="narouFun|narouFun" disabled><option value="undecided">未設定（次に開いたときに確認します）</option><option value="asked">未回答（開いても取得しません）</option><option value="auto">自動取得</option><option value="manual">押したときだけ取得</option></select></td>
-        </tr>
-        <tr>
-          <th><label for="auto-read-alphapolis-list">アルファポリスの作品管理の一覧</label></th>
-          <td><select id="auto-read-alphapolis-list" data-auto-read="alphapolis|list" disabled><option value="undecided">未設定（次に開いたときに確認します）</option><option value="asked">未回答（開いても取得しません）</option><option value="auto">自動取得</option><option value="manual">押したときだけ取得</option></select></td>
-        </tr>
-        <tr>
-          <th><label for="auto-read-alphapolis-detail">アルファポリスの作品の管理画面</label></th>
-          <td><select id="auto-read-alphapolis-detail" data-auto-read="alphapolis|detail" disabled><option value="undecided">未設定（次に開いたときに確認します）</option><option value="asked">未回答（開いても取得しません）</option><option value="auto">自動取得</option><option value="manual">押したときだけ取得</option></select></td>
-        </tr>
-        <tr>
-          <th><label for="auto-read-alphapolis-settings">アルファポリスの作品の設定の画面</label></th>
-          <td><select id="auto-read-alphapolis-settings" data-auto-read="alphapolis|settings" disabled><option value="undecided">未設定（次に開いたときに確認します）</option><option value="asked">未回答（開いても取得しません）</option><option value="auto">自動取得</option><option value="manual">押したときだけ取得</option></select></td>
-        </tr>
-        <tr>
-          <th><label for="auto-read-novelportal">ノベルポータルの公募の一覧</label></th>
-          <td><select id="auto-read-novelportal" data-auto-read="novelportal|contests" disabled><option value="undecided">未設定（次に開いたときに確認します）</option><option value="asked">未回答（開いても取得しません）</option><option value="auto">自動取得</option><option value="manual">押したときだけ取得</option></select></td>
-        </tr>
-        <tr>
-          <th><label for="auto-read-tsukuritemirai">ツクリテミライの公募の一覧</label></th>
-          <td><select id="auto-read-tsukuritemirai" data-auto-read="tsukuritemirai|contests" disabled><option value="undecided">未設定（次に開いたときに確認します）</option><option value="asked">未回答（開いても取得しません）</option><option value="auto">自動取得</option><option value="manual">押したときだけ取得</option></select></td>
-        </tr>
-        <tr>
-          <th><label for="auto-read-kakuyomu-rankings">カクヨムのランキング</label></th>
-          <td><select id="auto-read-kakuyomu-rankings" data-auto-read="kakuyomu|rankings" disabled><option value="undecided">未設定（次に開いたときに確認します）</option><option value="asked">未回答（開いても取得しません）</option><option value="auto">自動取得</option><option value="manual">押したときだけ取得</option></select></td>
-        </tr>
-        <tr>
-          <th><label for="auto-read-alphapolis-rankings">アルファポリスのランキング</label></th>
-          <td><select id="auto-read-alphapolis-rankings" data-auto-read="alphapolis|rankings" disabled><option value="undecided">未設定（次に開いたときに確認します）</option><option value="asked">未回答（開いても取得しません）</option><option value="auto">自動取得</option><option value="manual">押したときだけ取得</option></select></td>
-        </tr>
-      </tbody>
-    </table>
+    <p class="auto-read-all">
+      <label for="auto-read-all">すべての画面をまとめて変更</label>
+      <select id="auto-read-all" disabled><option value="mixed" disabled>画面ごとに違います</option><option value="asked" disabled>未回答（開いても取得しません）</option><option value="undecided">未設定（次に開いたときに確認します）</option><option value="auto">自動取得</option><option value="manual">押したときだけ取得</option></select>
+    </p>
+    <details class="auto-read-site" data-site="kakuyomu">
+      <summary><span class="site">カクヨム</span><span class="now"></span></summary>
+      <table class="auto-read">
+        <tbody>
+          <tr>
+            <th><label for="auto-read-kakuyomu-work">作品管理</label></th>
+            <td><select id="auto-read-kakuyomu-work" data-auto-read="kakuyomu|work" disabled><option value="undecided">未設定（次に開いたときに確認します）</option><option value="asked">未回答（開いても取得しません）</option><option value="auto">自動取得</option><option value="manual">押したときだけ取得</option></select></td>
+          </tr>
+          <tr>
+            <th><label for="auto-read-kakuyomu-accesses">アクセス数</label></th>
+            <td><select id="auto-read-kakuyomu-accesses" data-auto-read="kakuyomu|accesses" disabled><option value="undecided">未設定（次に開いたときに確認します）</option><option value="asked">未回答（開いても取得しません）</option><option value="auto">自動取得</option><option value="manual">押したときだけ取得</option></select></td>
+          </tr>
+          <tr>
+            <th><label for="auto-read-kakuyomu-rankings">ランキング</label></th>
+            <td><select id="auto-read-kakuyomu-rankings" data-auto-read="kakuyomu|rankings" disabled><option value="undecided">未設定（次に開いたときに確認します）</option><option value="asked">未回答（開いても取得しません）</option><option value="auto">自動取得</option><option value="manual">押したときだけ取得</option></select></td>
+          </tr>
+        </tbody>
+      </table>
+    </details>
+    <details class="auto-read-site" data-site="alphapolis">
+      <summary><span class="site">アルファポリス</span><span class="now"></span></summary>
+      <table class="auto-read">
+        <tbody>
+          <tr>
+            <th><label for="auto-read-alphapolis-list">作品管理の一覧</label></th>
+            <td><select id="auto-read-alphapolis-list" data-auto-read="alphapolis|list" disabled><option value="undecided">未設定（次に開いたときに確認します）</option><option value="asked">未回答（開いても取得しません）</option><option value="auto">自動取得</option><option value="manual">押したときだけ取得</option></select></td>
+          </tr>
+          <tr>
+            <th><label for="auto-read-alphapolis-detail">作品の管理画面</label></th>
+            <td><select id="auto-read-alphapolis-detail" data-auto-read="alphapolis|detail" disabled><option value="undecided">未設定（次に開いたときに確認します）</option><option value="asked">未回答（開いても取得しません）</option><option value="auto">自動取得</option><option value="manual">押したときだけ取得</option></select></td>
+          </tr>
+          <tr>
+            <th><label for="auto-read-alphapolis-settings">作品の設定の画面</label></th>
+            <td><select id="auto-read-alphapolis-settings" data-auto-read="alphapolis|settings" disabled><option value="undecided">未設定（次に開いたときに確認します）</option><option value="asked">未回答（開いても取得しません）</option><option value="auto">自動取得</option><option value="manual">押したときだけ取得</option></select></td>
+          </tr>
+          <tr>
+            <th><label for="auto-read-alphapolis-rankings">ランキング</label></th>
+            <td><select id="auto-read-alphapolis-rankings" data-auto-read="alphapolis|rankings" disabled><option value="undecided">未設定（次に開いたときに確認します）</option><option value="asked">未回答（開いても取得しません）</option><option value="auto">自動取得</option><option value="manual">押したときだけ取得</option></select></td>
+          </tr>
+        </tbody>
+      </table>
+    </details>
+    <details class="auto-read-site" data-site="narouFun">
+      <summary><span class="site">なろうファンDB</span><span class="now"></span></summary>
+      <table class="auto-read">
+        <tbody>
+          <tr>
+            <th><label for="auto-read-narouFun">作品ページ</label></th>
+            <td><select id="auto-read-narouFun" data-auto-read="narouFun|narouFun" disabled><option value="undecided">未設定（次に開いたときに確認します）</option><option value="asked">未回答（開いても取得しません）</option><option value="auto">自動取得</option><option value="manual">押したときだけ取得</option></select></td>
+          </tr>
+        </tbody>
+      </table>
+    </details>
+    <details class="auto-read-site" data-site="contests">
+      <summary><span class="site">公募の一覧</span><span class="now"></span></summary>
+      <table class="auto-read">
+        <tbody>
+          <tr>
+            <th><label for="auto-read-novelportal">ノベルポータル</label></th>
+            <td><select id="auto-read-novelportal" data-auto-read="novelportal|contests" disabled><option value="undecided">未設定（次に開いたときに確認します）</option><option value="asked">未回答（開いても取得しません）</option><option value="auto">自動取得</option><option value="manual">押したときだけ取得</option></select></td>
+          </tr>
+          <tr>
+            <th><label for="auto-read-tsukuritemirai">ツクリテミライ</label></th>
+            <td><select id="auto-read-tsukuritemirai" data-auto-read="tsukuritemirai|contests" disabled><option value="undecided">未設定（次に開いたときに確認します）</option><option value="asked">未回答（開いても取得しません）</option><option value="auto">自動取得</option><option value="manual">押したときだけ取得</option></select></td>
+          </tr>
+        </tbody>
+      </table>
+    </details>
     <p class="note">
       公募の一覧は、開いたときに取得した分を、この拡張の中にページごとに1つだけ保存します（押したときに画面を読み取れなかったときに使います）。
       カクヨムの章立ては、右クリックの「章立て取得」を選んだときだけ読みます。
