@@ -234,7 +234,7 @@
     if (!記録) return;
     const 返事 = await 頼む({ type: "options-copy-text", text: 記録.summary });
     欄("issue-report-copy-result").textContent = 返事.ok
-      ? "要約をコピーしました。Discord の入力窓へ、欄ごとに貼ってください。"
+      ? "要約をコピーしました。Discord の入力欄へ1つずつ貼ってください。"
       : 返事.busy
         ? "ほかの処理の途中のため、要約をコピーできませんでした。少し待ってから、もう一度お試しください。"
         : "要約をコピーできませんでした。";
