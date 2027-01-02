@@ -386,14 +386,14 @@ describe("自分の作品か訊く（0.9.0）", () => {
     // 見せる Nコードは大文字（0.12.1）。訊きかけの記録（pending）は小文字に揃えたまま
     expect(記録.問い[0].message).toContain("なろうファンDB の作品 N1234AB");
     expect(記録.問い[0].message).not.toContain("n1234ab");
-    expect(記録.問い[0].buttons.map((b) => b.title)).toEqual(["覚える", "覚えない"]);
+    expect(記録.問い[0].buttons.map((b) => b.title)).toEqual(["登録する", "登録しない"]);
     expect(記録.ページへ).toEqual([]);
     expect(記録.置いた).toBeUndefined();
     expect(記録.向けたURL).toEqual([]);
     expect(状態().pending).toMatchObject({ siteId: "narouFun", workId: "n1234ab" });
   });
 
-  it("「覚える」を押すと覚え、訊いた画面を読んで溜める。以後はその作品だけ、開いたら溜まる", async () => {
+  it("「登録する」を押すと覚え、訊いた画面を読んで溜める。以後はその作品だけ、開いたら溜まる", async () => {
     const { 記録, 受け口, 状態 } = 作り物のChrome({
       ページの返事: {
         read: (tabId) =>
@@ -417,7 +417,7 @@ describe("自分の作品か訊く（0.9.0）", () => {
     expect(状態().items).toHaveLength(1);
   });
 
-  it("「覚えない」を押すと、覚えず、訊きかけの印だけ外す", async () => {
+  it("「登録しない」を押すと、覚えず、訊きかけの印だけ外す", async () => {
     const { 記録, 受け口, 状態 } = 作り物のChrome();
     受け口.clicked({ id: 7, url: 自分のNarouFun });
     await 片付くまで();
@@ -2453,8 +2453,8 @@ describe("押したときの診断の記録（0.21.0）", () => {
     expect(r.fileName).toMatch(/^NAI-\d{8}-[a-z0-9]{4}\.md$/);
     expect(r.document).toContain("製品: 投稿ヘルパー");
     expect(r.document).toContain("登録した作品: カクヨム 1");
-    expect(r.document).toContain("溜まり: 1件");
-    expect(r.document).toContain("入れ方: 手で読み込んだ版");
+    expect(r.document).toContain("受け渡し待ち: 1件");
+    expect(r.document).toContain("入れ方: 手動で読み込み");
     expect(r.document).toContain("/usernovelmanage/top/ncode/#/");
     for (const 目印 of [作品ID, "1234567", "n1234ab"]) {
       expect(r.document, 目印).not.toContain(目印);
@@ -2811,7 +2811,7 @@ describe("note のバックアップ（1.4.0。作者の直の一言 2026-12-13�
 
   // 作者の答え（2026-12-17 夕）「note の4つの画面では、アイコンの説明も『note から読む』にそろえる」。
   // 押す前の note のタブは、拡張が URL を知れない（note.com に入らない）ので既定の説明のまま。押したあとから付ける
-  it("押したあとは、そのタブのアイコンの説明を「note から読む」にする（溜まりがあっても、まとめて渡すとは言わない）", async () => {
+  it("押したあとは、そのタブのアイコンの説明を「note の記事のバックアップ」にする（溜まりがあっても、まとめて渡すとは言わない）", async () => {
     const 溜まり = {
       helperState: {
         items: [
@@ -2836,15 +2836,15 @@ describe("note のバックアップ（1.4.0。作者の直の一言 2026-12-13�
     await 片付くまで();
     expect(記録.説明.filter((o) => o.tabId === 7).at(-1)).toEqual({
       tabId: 7,
-      title: "統合小説執筆環境ヘルパー：note から読む",
+      title: "統合小説執筆環境ヘルパー：note の記事のバックアップ",
     });
   });
 
-  it("押したあとに note の中で画面を移ったときも、説明は「note から読む」（URL が見えたときだけ付け直る）", async () => {
+  it("押したあとに note の中で画面を移ったときも、説明は「note の記事のバックアップ」（URL が見えたときだけ付け直る）", async () => {
     const { 記録, 受け口 } = 作り物のChrome({});
     受け口.updated(7, { url: マガジン }, { id: 7, active: true });
     await 片付くまで();
-    expect(記録.説明.at(-1)).toEqual({ tabId: 7, title: "統合小説執筆環境ヘルパー：note から読む" });
+    expect(記録.説明.at(-1)).toEqual({ tabId: 7, title: "統合小説執筆環境ヘルパー：note の記事のバックアップ" });
     expect(記録.印.at(-1)).toEqual({ tabId: 7, text: null });
   });
 

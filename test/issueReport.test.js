@@ -91,10 +91,10 @@ describe("障害報告用の記録の形（記録の形 1。統合と同じ見�
       "入れ方: Chrome ウェブストア",
       "ブラウザ: Google Chrome 131",
       "OS: Windows",
-      "統合小説執筆環境へ渡す: 入",
+      "統合小説執筆環境へ渡す: オン",
       "登録した作品: カクヨム 2・アルファポリス 1",
-      "溜まり: 3件",
-      "開いたときの自動取得: 自動 1種類・押したときだけ 1種類・まだ決めていない 1種類",
+      "受け渡し待ち: 3件",
+      "開いたときの自動取得: 自動 1種類・押したときだけ 1種類・未設定 1種類",
     ]);
   });
 
@@ -118,10 +118,10 @@ describe("障害報告用の記録の形（記録の形 1。統合と同じ見�
     const r = IssueReport.buildIssueReport(入力());
     const 中 = 欄(r.summary, "## 記録（任意）");
     expect(中[0]).toBe("報告ID NAI-20261128-ab12 の記録ファイル（NAI-20261128-ab12.md）を添付");
-    expect(中[1]).toBe("押したときの記録: 6件（新しい順）・止めた 4件");
+    expect(中[1]).toBe("押したときの記録: 6件（新しい順）・中止 4件");
     expect(中[2]).toContain("ほかのサイト");
     expect(中.at(-1)).toContain("kakuyomu.jp/my/works/#/episodes/new");
-    expect(中.at(-1)).toContain("止めた（別の作品の原稿）");
+    expect(中.at(-1)).toContain("中止（別の作品の原稿）");
     expect(r.summary).not.toContain("match-work-mismatch");
     expect(r.document).toContain("match-work-mismatch");
   });

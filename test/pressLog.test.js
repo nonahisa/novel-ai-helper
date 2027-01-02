@@ -69,7 +69,7 @@ describe("押したときの診断の記録（0.21.0）", () => {
 });
 
 describe("押したときの記録の結果と失敗の種類（1.1.0。障害報告用の記録のため。作者の答え 2026-11-28「残す」）", () => {
-  it("結果（済み・止めた・結果待ち）と失敗の種類の札を残す", () => {
+  it("結果（完了・中止・結果待ち）と失敗の種類の札を残す", () => {
     const 記録 = PressLog.addPress(
       PressLog.normalizeLog(undefined),
       { url: "https://kakuyomu.jp/my/works/1/episodes/new", did: "fill", result: "stopped", reason: "match-work-mismatch" },
@@ -126,7 +126,7 @@ describe("押したときの記録の結果と失敗の種類（1.1.0。障害�
       いま
     );
     const 字 = PressLog.formatLog(記録);
-    expect(字).toContain("止めた");
+    expect(字).toContain("中止");
     expect(字).toContain(PressLog.REASON_LABELS["clipboard-read"]);
     expect(字).not.toContain("clipboard-read");
   });
@@ -188,12 +188,12 @@ describe("1.1.2 の見直しの残り（1.1.3。2026-11-29）", () => {
     expect(直した.entries.filter((e) => e.did === "fill")).toEqual([expect.objectContaining({ result: "done" })]);
   });
 
-  it("30分たっても結果が届かない行は「結果が届かなかった」にし、押し流してよい行にする", () => {
+  it("30分たっても結果が届かない行は「結果を受信できず」にし、押し流してよい行にする", () => {
     const 記録 = PressLog.addPress({ entries: [] }, { url: "https://kakuyomu.jp/my/works/1/episodes/new", did: "fill", result: "waiting", id: "abcd1234" }, 入る, 時(0));
     const 後 = PressLog.normalizeLog(記録, 時(31));
     expect(後.entries[0]).toMatchObject({ result: "lost" });
     expect("id" in 後.entries[0]).toBe(false);
-    expect(PressLog.formatLog(記録, (x) => x, 時(31))).toContain("結果が届かなかった");
+    expect(PressLog.formatLog(記録, (x) => x, 時(31))).toContain("結果を受信できず");
     // 時を渡さなければ、そのまま（結果待ち）
     expect(PressLog.normalizeLog(記録).entries[0]).toMatchObject({ result: "waiting", id: "abcd1234" });
   });

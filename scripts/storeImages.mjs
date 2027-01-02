@@ -51,7 +51,7 @@ const 出力先 = join(ルート, "store", "images");
 export const スクリーンショット = [
   { 名前: "screenshot-1-集計.png", at: "section:has(#report)", 送る: -12, 何: "読者の反応の集計（いまの数・日ごとのPVの棒）" },
   { 名前: "screenshot-2-はじめに.png", at: "", 何: "説明のページの先頭（見出し・版・はじめにの3つの手順）" },
-  { 名前: "screenshot-3-アイコンの印.png", at: "section:has(table)", 何: "アイコンの印と、押したときにすることの表" },
+  { 名前: "screenshot-3-アイコンの印.png", at: "section:has(table)", 何: "アイコンの表示と、押したときの動作の表" },
   { 名前: "screenshot-4-しないこと.png", at: ".rules", 何: "この拡張がしないこと" },
   { 名前: "screenshot-5-集計の率.png", at: "#report", 送る: 510, 何: "集計の続き（記録した日ごとの数・3つの率）" },
 ];

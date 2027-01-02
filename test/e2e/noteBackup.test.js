@@ -32,7 +32,7 @@ import { Actions, Messages, PAGES, waitUntil, withHelper } from "./support/helpe
 
 const 本人 = "sample_writer";
 /** 押したあとのアイコンの説明（作者の答え 2026-12-17 夕の言葉のまま） */
-const note説明 = "統合小説執筆環境ヘルパー：note から読む";
+const note説明 = "統合小説執筆環境ヘルパー：note の記事のバックアップ";
 
 /** 見本のページを新しいタブで開き、そのタブの番号も引く（アイコンの説明を読むため。accesses.test.js と同じ引き方） */
 async function 開く(h, url) {
@@ -98,7 +98,7 @@ function 封筒を読む(text) {
 const 登録 = async (h) => (await h.storage(["noteAccounts"])).noteAccounts;
 const アイコンの説明 = (h, tabId) => h.inWorker((id) => chrome.action.getTitle({ tabId: id }), tabId);
 const 説明を待つ = (h, tabId) =>
-  waitUntil(async () => (await アイコンの説明(h, tabId)) === note説明, { what: "アイコンの説明が「note から読む」になる" });
+  waitUntil(async () => (await アイコンの説明(h, tabId)) === note説明, { what: "アイコンの説明が「note の記事のバックアップ」になる" });
 
 /** 自分の記事の一覧で押して、本人のアカウントを登録する（ほかの画面の前置き） */
 async function 一覧で登録する(h) {
@@ -135,7 +135,7 @@ describe("note のバックアップ（1.4.0）", () => {
       expect(合図.url).toBe(Actions.VSCODE_NOTE_URL);
     }));
 
-  it("自分の記事の一覧で押すと、公開中の記事だけの封筒を置き、アカウントを登録し、アイコンの説明を「note から読む」にする", () =>
+  it("自分の記事の一覧で押すと、公開中の記事だけの封筒を置き、アカウントを登録し、アイコンの説明を「note の記事のバックアップ」にする", () =>
     withHelper(async (h) => {
       expect(await 登録(h)).toBeUndefined();
       const { ページ, tabId } = await 開く(h, PAGES.noteNotes);

@@ -80,8 +80,8 @@ describe("いまの画面でできる1つのこと（0.8.0）", () => {
       const 行い = actionForPage(describePage(url, SITES, STATS_SITES), { stashCount: 2 });
       expect(行い.kind, url).toBe("hand");
       expect(行い.badgeText, url).toBe(null);
-      expect(行い.title, url).toBe("統合小説執筆環境ヘルパー：溜まった読者の反応の一括受け渡し");
-      expect(行い.menuTitle, url).toBe("読者の反応取得（溜めた分）");
+      expect(行い.title, url).toBe("統合小説執筆環境ヘルパー：受け渡し待ちの読者の反応の一括受け渡し");
+      expect(行い.menuTitle, url).toBe("読者の反応の受け渡し（受け渡し待ちの分）");
     }
     // 話の作成画面では、溜まりがあっても貼り込み
     expect(actionForPage(describePage(画面.話の作成画面, SITES, STATS_SITES), { stashCount: 2 }).kind).toBe("fill");
@@ -626,12 +626,12 @@ describe("note の画面（1.4.0）", () => {
     kind: "noteBackup",
     badgeText: null,
     badgeColor: null,
-    title: `${Messages.APP_NAME}：note から読む`,
-    menuTitle: "note から読む",
+    title: `${Messages.APP_NAME}：note の記事のバックアップ`,
+    menuTitle: "note の記事のバックアップ",
     menuVisible: true,
   };
 
-  it("溜まりが無くても、あっても、説明は「note から読む」", () => {
+  it("溜まりが無くても、あっても、説明は「note の記事のバックアップ」", () => {
     expect(actionForPage(null, note)).toEqual(期待);
     expect(actionForPage(null, { ...note, stashCount: 3, rankingCount: 2 })).toEqual(期待);
   });
@@ -648,7 +648,7 @@ describe("note の画面（1.4.0）", () => {
 
 /**
  * 1.1.4：メニュー・ボタンの名は、文にせず名詞の形にそろえる（作者の決め表 2026-11-30、母艦経由。
- * 統合 0.79.0 と同じ決まり：助詞と和語の動詞を落として漢語で体言止め）。答えの一語（覚える／覚えない）はそのまま。
+ * 統合 0.79.0 と同じ決まり：助詞と和語の動詞を落として漢語で体言止め）。答えのボタンは［登録する］［登録しない］（D0355）。
  */
 describe("メニュー・ボタンの名は名詞の形（1.1.4）", () => {
   it("右クリックの項目とアイコンの説明", () => {
@@ -656,27 +656,27 @@ describe("メニュー・ボタンの名は名詞の形（1.1.4）", () => {
       fill: "本文貼り込み",
       stats: "読者の反応取得",
       approve: "自分の作品として登録",
-      hand: "読者の反応取得（溜めた分）",
+      hand: "読者の反応の受け渡し（受け渡し待ちの分）",
       report: "集計表示",
       contests: "公募一覧取得",
       contestsCopy: "公募一覧コピー",
       rankings: "順位取得",
       // 1.4.0：作者の答え（2026-12-17 夕）の言葉のまま。名詞の形（1.1.4）の例外
-      noteBackup: "note から読む",
+      noteBackup: "note の記事のバックアップ",
     });
     const 説明 = (k) => Messages.actionTitle(k).replace(`${Messages.APP_NAME}：`, "");
     expect(["fill", "stats", "approve", "hand", "report", "contests", "contestsCopy", "rankings"].map(説明)).toEqual([
       "本文貼り込み",
       "読者の反応の一括受け渡し",
       "自分の作品として登録",
-      "溜まった読者の反応の一括受け渡し",
+      "受け渡し待ちの読者の反応の一括受け渡し",
       "読者の反応の集計表示",
       "公募一覧の受け渡し（統合小説執筆環境）",
       "公募一覧コピー",
       "自分の作品の順位取得",
     ]);
     expect(Messages.AUTO_READ.BUTTONS).toEqual(["自動取得", "押したときだけ取得"]);
-    expect(Messages.APPROVE_BUTTONS).toEqual(["覚える", "覚えない"]);
+    expect(Messages.APPROVE_BUTTONS).toEqual(["登録する", "登録しない"]);
   });
 
   it("説明のページのボタンの名", () => {
@@ -699,9 +699,9 @@ describe("メニュー・ボタンの名は名詞の形（1.1.4）", () => {
     }).toEqual({
       "refresh-report": "集計の再読み込み",
       "clear-history": "集計の記録削除",
-      "save-own": "覚えた作品の保存",
+      "save-own": "登録した作品の保存",
       "hand-now": "一括受け渡し",
-      "clear-stash": "溜まりの消去",
+      "clear-stash": "受け渡し待ちの削除",
       "hand-again": "再受け渡し",
       "clear-press-log": "診断の記録削除",
       "make-issue-report": "障害報告用の記録書き出し",

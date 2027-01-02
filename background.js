@@ -235,7 +235,7 @@ const CHAPTERS_MENU_ID = "novelai-helper-chapters";
 
 /**
  * アルファポリスの作品管理の一覧の右クリックにだけ出す「作品一覧取得」。章立てと同じく、アイコンの行い（読者の反応）とは分ける。
- * REGISTERED_MENU_ID はアイコンの右クリックに出す「登録した作品の一覧を渡す」で、下にサイトごとの項目が並ぶ（封筒は1サイトずつ）
+ * REGISTERED_MENU_ID はアイコンの右クリックに出す「登録した作品の一覧の受け渡し」で、下にサイトごとの項目が並ぶ（封筒は1サイトずつ）
  */
 const OWN_WORKS_MENU_ID = "novelai-helper-own-works";
 const REGISTERED_MENU_ID = "novelai-helper-registered";
@@ -1386,7 +1386,7 @@ function 問いのIDを読む(id) {
 }
 
 /**
- * 作者が「覚える」と答えた（0.9.0）。覚えて、訊いたときの画面がまだ開いていれば読んで溜める。
+ * 作者が「登録する」と答えた（0.9.0）。覚えて、訊いたときの画面がまだ開いていれば読んで溜める。
  * 読めなくても覚えたことは残る（次に開いたときから溜まる）。
  */
 async function 覚えて溜める(siteId, workId, tabId) {
@@ -1415,7 +1415,7 @@ async function 覚えて溜める(siteId, workId, tabId) {
   知らせる("approved", true, Messages.messageForApproved(siteId, workId, 件数, 渡す));
 }
 
-/** 「覚えない」と答えた。訊きかけの印だけ外す（その作品は溜めない）。 */
+/** 「登録しない」と答えた。訊きかけの印だけ外す（その作品は溜めない）。 */
 function 覚えない(siteId, workId) {
   return 状態を変える((前) => {
     const 訊いていた = 前.pending;
@@ -1827,7 +1827,7 @@ async function 実行する(tab, 予備のURL) {
       kind = "noteBackup";
       した = "note-backup";
       await noteを読んで渡す(tab, note画面, 決まり.渡す);
-      // 押す前は URL が分からず既定の説明のまま。押したら、このタブの説明を「note から読む」にそろえる
+      // 押す前は URL が分からず既定の説明のまま。押したら、このタブの説明を「note の記事のバックアップ」にそろえる
       // （作者の答え 2026-12-17 夕）
       印を付ける(tab.id, url);
       return;

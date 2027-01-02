@@ -125,7 +125,7 @@
     if (input.install === "store") {
       行.push("入れ方: Chrome ウェブストア");
     } else if (input.install === "unpacked") {
-      行.push("入れ方: 手で読み込んだ版");
+      行.push("入れ方: 手動で読み込み");
     }
     if (typeof input.browser === "string" && input.browser !== "") {
       行.push(`ブラウザ: ${input.browser}`);
@@ -134,21 +134,21 @@
       行.push(`OS: ${input.os}`);
     }
     if (typeof input.handToIde === "boolean") {
-      行.push(`統合小説執筆環境へ渡す: ${input.handToIde ? "入" : "切"}`);
+      行.push(`統合小説執筆環境へ渡す: ${input.handToIde ? "オン" : "オフ"}`);
     }
     if (Array.isArray(input.ownWorks)) {
       const 並び = input.ownWorks.filter((w) => w && typeof w.label === "string" && isCount(w.count) && w.count > 0);
       行.push(`登録した作品: ${並び.length > 0 ? 並び.map((w) => `${w.label} ${w.count}`).join("・") : "なし"}`);
     }
     if (isCount(input.stashCount)) {
-      行.push(`溜まり: ${input.stashCount}件`);
+      行.push(`受け渡し待ち: ${input.stashCount}件`);
     }
     if (Array.isArray(input.autoRead)) {
       const 数 = { auto: 0, manual: 0, undecided: 0 };
       for (const p of input.autoRead) {
         if (p && Object.prototype.hasOwnProperty.call(数, p.choice)) 数[p.choice] += 1;
       }
-      行.push(`開いたときの自動取得: 自動 ${数.auto}種類・押したときだけ ${数.manual}種類・まだ決めていない ${数.undecided}種類`);
+      行.push(`開いたときの自動取得: 自動 ${数.auto}種類・押したときだけ ${数.manual}種類・未設定 ${数.undecided}種類`);
     }
     // 上限は見出しの下の中身で数える。ここまでの行は短いので超えないが、念のため後ろから落とす（報告ID・形・製品は残す）
     while (charCount(行.slice(1).join("\n")) > ENVIRONMENT_MAX_CHARS && 行.length > 4) {
@@ -203,7 +203,7 @@
     const 記録の頭 = [
       SUMMARY_HEADINGS.record,
       `報告ID ${input.reportId} の記録ファイル（${fileName}）を添付`,
-      entries.length > 0 ? `押したときの記録: ${entries.length}件（新しい順）・止めた ${止めた}件` : "押したときの記録: なし",
+      entries.length > 0 ? `押したときの記録: ${entries.length}件（新しい順）・中止 ${止めた}件` : "押したときの記録: なし",
     ];
     let 載せる = 行たち.length;
     const 記録の欄 = (n) => [
@@ -233,7 +233,7 @@
     const 自動 = Array.isArray(input.autoRead)
       ? input.autoRead
           .filter((p) => p && typeof p.label === "string")
-          .map((p) => `${p.label}: ${{ auto: "自動", manual: "押したときだけ", undecided: "まだ決めていない" }[p.choice] || "まだ決めていない"}`)
+          .map((p) => `${p.label}: ${{ auto: "自動", manual: "押したときだけ", undecided: "未設定" }[p.choice] || "未設定"}`)
       : [];
 
     // 案内の行は句点で終わらせない（原稿の形に見せない。統合の guardShape と同じ理由）
