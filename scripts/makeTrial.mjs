@@ -10,7 +10,7 @@
  * 書きかけがあると、番号と中身が食い違うので止める。
  */
 import { execFileSync, spawnSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -39,7 +39,12 @@ if (結果.status !== 0) 止める("試しの原稿が通りません。写し�
 
 const 版 = git("rev-parse", "--short", "HEAD");
 mkdirSync(先, { recursive: true });
-for (const 名 of readdirSync(根).filter((n) => /^(manifest\.json|background\.js|(bubble|offscreen|options)\.[a-z]+|common|content|icons)$/.test(n))) {
+const 入る物 = (n) => /^(manifest\.json|background\.js|(bubble|offscreen|options)\.[a-z]+|common|content|icons)$/.test(n);
+// 前に作った写しに、もう無いファイルが残らないように（上で、試しの写しのフォルダーだと確かめてある）
+for (const 名 of readdirSync(先).filter(入る物)) {
+  rmSync(join(先, 名), { recursive: true });
+}
+for (const 名 of readdirSync(根).filter(入る物)) {
   cpSync(join(根, 名), join(先, 名), { recursive: true });
 }
 const m = JSON.parse(readFileSync(join(先, "manifest.json"), "utf8"));
