@@ -4,7 +4,7 @@
  * URL の作品ID・話の番号と、題の欄の字が封筒 novelai-posted に入り、受け手の /import-posted へ向かうか。
  */
 import { describe, expect, it } from "vitest";
-import { Actions, Messages, PAGES, WORK_ID, sleep, waitUntil, withHelper } from "./support/helperBrowser.js";
+import { Actions, Messages, PAGES, WORK_ID, shownFrom, sleep, waitUntil, withHelper } from "./support/helperBrowser.js";
 
 /** ページを新しいタブで開き、そのページとタブの番号を返す（tabs の権限が無いので、開く前と後の差で引く） */
 async function 開いて番号を引く(h, url) {
@@ -165,6 +165,13 @@ describe("投稿したあとの話の番号（0.20.0）", () => {
       const 渡した = await waitUntil(async () => (await 知らせ("話の番号を読みました")).at(-1) || null, { what: "話の番号のお知らせ" });
       expect(渡した.buttons).toEqual(["Xで告知"]);
       expect(await 話の番号の封筒たち(h)).toHaveLength(1);
+      // アイコンの下の小窓にも出し、押すと X の投稿画面を開く（D0397）
+      const 小窓たち = async () => shownFrom(await h.readWatch()).filter((s) => s.via === "bubble" && s.mode === "xpost");
+      const 小窓 = await waitUntil(async () => (await 小窓たち()).at(-1) || null, { what: "［Xで告知］の小窓" });
+      const X = new URL(await h.pressXPost(小窓));
+      expect(X.pathname).toBe("/intent/tweet");
+      expect(X.searchParams.get("text")).toBe(`${原稿.title}\nhttps://kakuyomu.jp/works/${WORK_ID}`);
+      await ページ.bringToFront();
 
       await h.inWorker(() => クリップボードに頼む({ type: "write", text: "ほかの文字" }));
       await 押す();

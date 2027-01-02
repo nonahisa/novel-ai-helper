@@ -33,6 +33,17 @@
     return;
   }
 
+  // ［Xで告知］（D0397）：押したときだけ、裏方に X の公式の投稿画面を開いてもらう
+  if (問い合わせ.get("mode") === "xpost") {
+    欄("post-x").textContent = 文言.X_POST.button;
+    欄("post").hidden = false;
+    欄("post-x").addEventListener("click", () => {
+      chrome.runtime.sendMessage({ type: "bubble-xpost", text: 問い合わせ.get("post") || "" }, () => void chrome.runtime.lastError);
+      欄("post-x").disabled = true;
+    });
+    return;
+  }
+
   if (問い合わせ.get("mode") !== "ask") {
     return;
   }

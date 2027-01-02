@@ -1198,6 +1198,7 @@ async function 告知だけを出す(tab, 投稿後) {
     return false;
   }
   知らせる("announce", true, Messages.X_POST.alreadyFilled + Messages.X_POST.hint, undefined, 告知の文);
+  await 告知の小窓を出す(tab, "announce", false, 告知の文);
   return true;
 }
 
@@ -1222,6 +1223,9 @@ async function 話の番号を渡す(tab, 投稿後, 渡す) {
   }
   const 告知の文 = await 告知の文を作る(投稿後, 題);
   知らせる("posted", true, Messages.POSTED.handed(封筒, 渡す) + (告知の文 ? Messages.X_POST.hint : ""), undefined, 告知の文);
+  if (告知の文) {
+    await 告知の小窓を出す(tab, "posted", 渡す, 告知の文);
+  }
   const リンク = 渡す ? Actions.vscodeLinkAfter({ kind: "posted", copied: true }) : null;
   if (リンク) {
     VSCodeを呼ぶ(tab.id, リンク);
@@ -1455,11 +1459,28 @@ function 覚えない(siteId, workId) {
   });
 }
 
+/**
+ * 文の入った X の公式の投稿画面を開く（設計書11.3）。この拡張が外の画面を開くのは、ここだけ。
+ * 呼ぶのは、作者がお知らせか小窓の［Xで告知］を押したときだけ（test/redLine.test.js が見張る）
+ */
+function 告知を開く(告知の文) {
+  chrome.tabs.create({ url: XPost.composeUrl(告知の文) }, () => void chrome.runtime.lastError);
+}
+
+/**
+ * アイコンの下の小窓にも［Xで告知］を出す（作者の決定 2027-01-02、D0397）。出せなくても、同じボタンの付いたお知らせが出ている。
+ * 受け手を呼ぶと VS Code が前に出て小窓は閉じることがある。そのときも、お知らせから押せる
+ */
+function 告知の小窓を出す(tab, kind, 渡す, 告知の文) {
+  const 中身 = Messages.X_POST.bubble(kind, 渡す);
+  return 吹き出しで出す(tab.id, tab, { mode: "xpost", title: 中身.title, text: 中身.text + Messages.X_POST.bubbleHint, post: 告知の文 });
+}
+
 chrome.notifications.onButtonClicked.addListener((id, buttonIndex) => {
-  // ［Xで告知］（設計書11.3）：文の入った X の公式の投稿画面を開く。この拡張が外の画面を開くのは、ここだけ
+  // ［Xで告知］（設計書11.3）
   const 告知の文 = XPost.textFromId(id);
   if (告知の文 !== null) {
-    chrome.tabs.create({ url: XPost.composeUrl(告知の文) }, () => void chrome.runtime.lastError);
+    告知を開く(告知の文);
     chrome.notifications.clear(id, () => void chrome.runtime.lastError);
     return;
   }
@@ -2782,6 +2803,10 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
       () => sendResponse({ ok: false })
     );
     return true;
+  }
+  if (request.type === "bubble-xpost" && 拡張のページからか(sender, "bubble.html") && typeof request.text === "string" && request.text !== "") {
+    告知を開く(request.text);
+    return false;
   }
   // ここから先は、この拡張の入ったページ・拡張のタブからの知らせだけ。クリップボードの受け渡しの宛先は素通り
   if (!sender.tab) {

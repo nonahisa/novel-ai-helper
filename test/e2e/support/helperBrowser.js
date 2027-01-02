@@ -228,6 +228,7 @@ export async function 通信を止めて見本を返す(context) {
  *   吹き出しが出たのか、お知らせへ回ったのかが分かる
  * - `chrome.tabs.update`：`vscode://` へ向けるものは**記録だけして、向けない**（ノートPCの VS Code を
  *   起こさないため。Playwright の route は http/https しか捕まえないので、合図はここで止める）。ほかは本物へ
+ * - `chrome.tabs.create`：外の画面（http/https）は**記録だけして、開かない**
  * - `chrome.runtime.sendMessage`：クリップボードへ置く頼み（offscreen へ）の中身を記録して、本物も呼ぶ
  *
  * 裏方は Chrome が止めて起こし直すことがある（MV3）。起こし直すと包みが外れるので、
@@ -282,6 +283,19 @@ async function installWatch(sw) {
         記録.push({ kind: "openPopup", ok: false, error: String((e && e.message) || e) });
         throw e;
       }
+    });
+
+    // 外の画面（X の投稿画面）は、記録だけして開かない
+    const 元のcreate = chrome.tabs.create.bind(chrome.tabs);
+    包む(chrome.tabs, "create", (...args) => {
+      if (args[0] && /^https?:/i.test(String(args[0].url))) {
+        記録.push({ kind: "openTab", url: args[0].url });
+        if (typeof args[1] === "function") {
+          args[1]();
+        }
+        return Promise.resolve();
+      }
+      return 元のcreate(...args);
     });
 
     const 元のupdate = chrome.tabs.update.bind(chrome.tabs);
@@ -524,6 +538,22 @@ export class HelperSession {
    * @param {{key:string, tab:string}} 問い asksFrom の1件
    * @param {"auto"|"manual"} choice
    */
+  /**
+   * ［Xで告知］の小窓（bubble.html の mode=xpost）を、出たときと同じ中身で開いてボタンを押し、開こうとした URL を返す。
+   * installWatch が記録だけして開かないので、X へは行かない
+   * @param {{popup:string}} 小窓 shownFrom の1件
+   */
+  async pressXPost(小窓) {
+    const page = await this.context.newPage();
+    await page.goto(this.url(小窓.popup), { waitUntil: "load" });
+    const 開いた = async () => (await this.readWatch()).filter((e) => e.kind === "openTab");
+    const 前 = (await 開いた()).length;
+    await page.click("#post-x");
+    const { url } = await waitUntil(async () => (await 開いた())[前] || null, { what: "X の投稿画面を開く" });
+    await page.close();
+    return url;
+  }
+
   async answer(問い, choice) {
     const q = new URLSearchParams({ mode: "ask", key: 問い.key, tab: 問い.tab, title: "", text: "" });
     const page = await this.context.newPage();

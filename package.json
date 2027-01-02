@@ -8,6 +8,7 @@
     "test": "vitest run",
     "test:e2e": "vitest run --config vitest.e2e.config.mjs",
     "pack": "node scripts/pack.mjs",
+    "trial": "node scripts/makeTrial.mjs",
     "store:images": "node scripts/storeImages.mjs",
     "icons": "node scripts/icons.mjs"
   },

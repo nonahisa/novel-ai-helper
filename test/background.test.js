@@ -2174,6 +2174,24 @@ describe("投稿したあとの話の番号（0.20.0）", () => {
       expect(u.searchParams.get("text")).toBe(`霧の港\n第5話 雨の日\nhttps://kakuyomu.jp/works/${作品ID}`);
     });
 
+    it("アイコンの下の小窓にも［Xで告知］を出し、小窓のボタンでも同じ X の投稿画面を開く（D0397）", async () => {
+      const { 記録, 受け口 } = await 渡す({ 保存: 作品の記録, 吹き出し: true });
+      expect(記録.知らせ.at(-1).buttons).toEqual([{ title: "Xで告知" }]);
+      const 小窓 = 記録.吹き出し.at(-1);
+      const 文 = `霧の港\n第5話 雨の日\nhttps://kakuyomu.jp/works/${作品ID}`;
+      expect(小窓).toMatchObject({ mode: "xpost", post: 文 });
+      expect(記録.開いたタブ).toBeUndefined();
+      const から = (url) => ({ id: "self", url });
+      // 説明のページやサイトのページからの頼みでは開かない
+      受け口.message({ type: "bubble-xpost", text: 文 }, から("chrome-extension://self/options.html"));
+      受け口.message({ type: "bubble-xpost", text: 文 }, { id: "self", tab: { id: 7 }, url: 話の編集画面 });
+      受け口.message({ type: "bubble-xpost", text: "" }, から("chrome-extension://self/bubble.html?mode=xpost"));
+      expect(記録.開いたタブ).toBeUndefined();
+      受け口.message({ type: "bubble-xpost", text: 文 }, から("chrome-extension://self/bubble.html?mode=xpost"));
+      expect(記録.開いたタブ).toHaveLength(1);
+      expect(new URL(記録.開いたタブ[0].url).searchParams.get("text")).toBe(文);
+    });
+
     it("作品名の記録が無い・読めないときも番号は渡し、作品名の行だけを省く", async () => {
       const { 記録, 受け口 } = await 渡す({});
       受け口.button(記録.知らせ.at(-1).id, 0);

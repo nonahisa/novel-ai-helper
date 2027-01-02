@@ -9,10 +9,12 @@
   知らせたいときだけ、そのタブにこのページを一時的に結び付けて chrome.action.openPopup() で開き、
   開いたらすぐ結び付けを外す。押して実行する流れ（action.onClicked）は、吹き出しを出している一瞬を除いて動く。
 
-  出すのは3つだけ：
+  出すのは5つだけ：
     - 「開いたときに自動で取得しますか？」（ページの種類ごとに一度だけ）と、2つの答えのボタン
     - 「取得しました（溜まり N画面）」
     - 「ランキングに入っています」のお祝い（0.19.0）と、風船・花火の演出
+    - 受け手から開いた投稿画面の案内（D0328）
+    - 話の番号を渡したあとの［Xで告知］のボタン（D0397。押したときだけ X の投稿画面を開く）
   部品はここに書いておく（スクリプトで作らない。test/redLine.test.js の「ページへ要素を差し込まない」）。
   文言は裏方が組んで、このページのアドレスの問い合わせの部分で渡す（bubble.js が textContent で入れる）。
 
@@ -36,6 +38,9 @@
   <p id="answers" class="buttons" hidden>
     <button id="answer-auto" type="button"></button>
     <button id="answer-manual" type="button"></button>
+  </p>
+  <p id="post" class="buttons" hidden>
+    <button id="post-x" type="button"></button>
   </p>
   <p id="result" class="text" role="status"></p>
 </main>

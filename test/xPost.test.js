@@ -53,6 +53,8 @@ describe("［Xで告知］の文", () => {
     for (const id of ["", "novelai-helper-approve|kakuyomu|1|7", "novelai-helper-xpost|x|y", undefined]) {
       expect(X.textFromId(id)).toBeNull();
     }
+    // 改行は Windows の通知の属性で空白に変わりうるので、ID には入れない（T0129）
+    expect(X.notificationId(文, new Date())).not.toMatch(/[\r\n]/);
     const 最長 = X.composeText({ ...作品, workTitle: "a".repeat(400), episodeTitle: "b".repeat(400) });
     expect(X.notificationId(最長, new Date()).length).toBeLessThanOrEqual(500);
   });

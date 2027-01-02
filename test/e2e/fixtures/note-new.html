@@ -110,6 +110,10 @@
       if (子.tagName === "A" && /^https:\/\//.test(子.getAttribute("href") || "")) {
         新.setAttribute("href", 子.getAttribute("href"));
       }
+      // 番号の始まり。本物の note が残すかは確かめていない（作者の手の試しで見る）
+      if (子.tagName === "OL" && 子.hasAttribute("start")) {
+        新.setAttribute("start", 子.getAttribute("start"));
+      }
       新.appendChild(組み直す(子));
       先.appendChild(新);
     }

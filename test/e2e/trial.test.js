@@ -4,13 +4,16 @@
  *
  *   NPH_TRIAL_DIR="C:/…/試しの原稿と手順" NPH_E2E_CHANNEL=msedge npx vitest run --config vitest.e2e.config.mjs test/e2e/trial.test.js
  *
- * フォルダーの .txt を1つずつコピーし、そのサイトの画面（見本）でアイコンを本当に押す。カクヨムは、保存したあとの
- * 編集画面でもう一度押し、［Xで告知］が出る所まで見る。サイトは開かない（通信は全部止めてある）。
+ * フォルダーの .txt を1つずつコピーし、手順と同じ順に、そのサイトの画面（見本）でアイコンを本当に押して、手順の「見る所」を見る。
+ * カクヨムは、保存したあとの編集画面でもう一度押し、小窓の［Xで告知］が開く投稿画面まで。サイトは開かない（通信は全部止めてある）。
+ * **手順に「見る所」を足したら、ここにも足す。これが通らない原稿は、作者に渡さない**（scripts/makeTrial.mjs が、
+ * これを通してから写しを作る）。
+ * 本物のサイトの側の動き（保存して残るか・番号の付き方の見た目）は見られない。そこが作者の手で見る所
  */
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { PAGES, waitUntil, withHelper } from "./support/helperBrowser.js";
+import { PAGES, WORK_ID, shownFrom, waitUntil, withHelper } from "./support/helperBrowser.js";
 
 const 場所 = process.env.NPH_TRIAL_DIR || "";
 const 原稿たち = 場所 === "" ? [] : readdirSync(場所).filter((n) => n.endsWith(".txt"));
@@ -49,6 +52,23 @@ describe.skipIf(場所 === "")("作者に渡す試しの原稿（頼んだとき
       console.info(`${名}：${結果.title}／${結果.message}`);
       expect(結果.title).toBe("貼り込みました");
 
+      // 手順の「見る所」
+      if (封筒["novelai-work"]) {
+        expect(await ページ.inputValue('[name="book_name"]')).toBe(封筒.title);
+        expect(await ページ.inputValue('[name="summary"]')).toBe(封筒.synopsis);
+        expect(await ページ.locator("#札の並び span").allTextContents()).toEqual(封筒.tags);
+      } else if (封筒.site === "neopage") {
+        expect(await ページ.inputValue('[name="chapter_title"]')).toBe(封筒.title);
+        expect(await ページ.evaluate(() => [...document.getElementById("contentEditable").childNodes].map((n) => n.textContent))).toEqual(封筒.body.split("\n"));
+      } else if (封筒.site === "note") {
+        expect(await ページ.inputValue('textarea[placeholder="記事タイトル"]')).toBe(封筒.title);
+        const 本文 = await ページ.evaluate(() => document.querySelector("div.ProseMirror").innerHTML);
+        for (const [印] of 封筒.html.matchAll(/<ol start="\d+">/g)) {
+          expect(本文).toContain(印);
+        }
+        expect((本文.match(/<img\b/g) || []).length).toBe((封筒.images || []).length);
+      }
+
       if (封筒.site === "kakuyomu") {
         const 編集 = await h.open(PAGES.kakuyomuEdit);
         await 編集.fill("#episodeTitle-input", 封筒.title);
@@ -57,6 +77,9 @@ describe.skipIf(場所 === "")("作者に渡す試しの原稿（頼んだとき
         console.info(`${名}（保存したあと）：${渡した.title}／${(渡した.buttons || []).join("")}`);
         expect(渡した.title).toBe("話の番号を読みました");
         expect(渡した.buttons).toEqual(["Xで告知"]);
+        const 小窓 = await waitUntil(async () => shownFrom(await h.readWatch()).find((s) => s.via === "bubble" && s.mode === "xpost") || null, { what: "小窓" });
+        const X = new URL(await h.pressXPost(小窓));
+        expect(X.searchParams.get("text")).toBe(`${封筒.title}\nhttps://kakuyomu.jp/works/${WORK_ID}`);
       }
     })
   );

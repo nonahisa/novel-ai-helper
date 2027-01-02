@@ -84,7 +84,8 @@ button {
   cursor: pointer;
 }
 
-#answer-auto {
+#answer-auto,
+#post-x {
   border-color: var(--stats);
   background: var(--stats);
   color: #ffffff;

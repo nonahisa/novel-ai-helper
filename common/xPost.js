@@ -4,7 +4,7 @@
  * ［Xで告知］の文と、X の公式の投稿画面の URL を組み立てる係（1.5.0 の次のバージョン。
  * 作者の決定 2026-12-25「ヘルパーにも付ける」「お知らせにボタンを付ける」、決定の台帳 D0031・D0032。設計書11.3）。
  *
- * - **作者がお知らせの［Xで告知］を押したときだけ**、文の入った X の投稿画面を開く。投稿ボタンは作者が押す
+ * - **作者が［Xで告知］（お知らせ・アイコンの下の小窓。D0397）を押したときだけ**、文の入った X の投稿画面を開く。投稿ボタンは作者が押す
  * - X の画面には触れない（権限も足さない）。渡すのは引数 text の1つだけ
  * - 文は、作品名・話の題・作品の URL。話への直リンクと、作者だけが開ける画面の URL は載せない
  * - 拡張の中には保存しない。押されるまでの文は、お知らせの ID に入れて Chrome に持っていてもらう
@@ -17,6 +17,8 @@
   const LIMIT = 280;
   const URL_WEIGHT = 23;
   const ID_HEAD = "novelai-helper-xpost|";
+  /** ID の中での改行の代わり。Windows の通知へ渡る途中で改行が空白に変わると、押したときに別の ID になるため（T0129） */
+  const 改行の印 = "\u2424";
 
   /** 作品のページの URL。作品の番号だけから組めるサイト（いまはカクヨムだけ）でなければ null */
   function workUrl(site, workId) {
@@ -81,13 +83,13 @@
 
   /** お知らせの ID に文を入れる。同じ文でも別のお知らせになるよう、時刻も入れる */
   function notificationId(text, now) {
-    return `${ID_HEAD}${(now instanceof Date ? now : new Date()).getTime()}|${text}`;
+    return `${ID_HEAD}${(now instanceof Date ? now : new Date()).getTime()}|${text.replace(/\n/g, 改行の印)}`;
   }
 
   /** お知らせの ID から文を取り出す。［Xで告知］のお知らせでなければ null */
   function textFromId(id) {
     const m = /^novelai-helper-xpost\|\d+\|([\s\S]+)$/.exec(String(id || ""));
-    return m ? m[1] : null;
+    return m ? m[1].split(改行の印).join("\n") : null;
   }
 
   const api = { LIMIT, workUrl, weightOf, composeText, composeUrl, notificationId, textFromId };
