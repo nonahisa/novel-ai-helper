@@ -1109,6 +1109,7 @@ async function 貼った控えを読む() {
  *   確かめる（again。1.5.0。作者の答え 2026-12-27「本文が違えば貼り直す」。貼ったあと保存せずに閉じると貼り直せなかった）
  * - この話の番号を渡した封筒が残っていれば、もう一度渡す（VS Code が前に出なかったとき。中身はこちらが置いたもの）
  * - なろうで、原稿でない文（1.5.0）：番号を渡す。手で貼って投稿したあとに押す、0.20.0 からの使い方を変えない
+ * - 原稿でない文で、この話に原稿を入れた控えがあるとき（カクヨム。T0129）は、呼んだ側が［Xで告知］だけを出す
  * - それ以外（原稿でない文・別のサイトや作品の原稿・ほかの話の番号）は、**クリップボードを上書きせずに止める**
  *   （作者の答え 2026-11-28「原稿でない文のときは上書きせず『原稿がありません』と知らせる」。0.20.0 の仮の決め方を改めた）
  * @returns {Promise<{paste:true, 読めた:object, again:boolean}|{paste:false}|{stop:string}>}
@@ -1168,6 +1169,38 @@ async function 告知の文を作る(投稿後, 題) {
   return XPost.composeText({ site: 投稿後.site, workId: 投稿後.workId, workTitle: 作品名, episodeTitle: 題 });
 }
 
+/** 話の編集画面の題の欄の字を、貼り込み係に読んでもらう。読めなければ null */
+async function 画面の題を読む(tab, 投稿後) {
+  try {
+    const 返事 = await ページへ頼む(tab.id, { type: "read-episode-title", site: 投稿後.site, episodeId: 投稿後.episodeId });
+    return 返事 && typeof 返事.title === "string" ? 返事.title : null;
+  } catch (_e) {
+    return null;
+  }
+}
+
+/**
+ * 原稿を入れた話の編集画面で、クリップボードに原稿が無いとき（写真やほかの文字をコピーしたあと）、［Xで告知］だけを出す
+ * （T0129、2027-01-02）。**クリップボードは上書きしない**（作者の答え 2026-11-28）ので、話の番号は渡さない。
+ * @returns {Promise<boolean>} 出したら true。この話に入れたと分からない・告知の文を作れないときは false
+ */
+async function 告知だけを出す(tab, 投稿後) {
+  if (XPost.workUrl(投稿後.site, 投稿後.workId) === null) {
+    return false;
+  }
+  const 前 = Posted.lastPasteFor(await 貼った控えを読む(), 投稿後.site, 投稿後.workId);
+  if (!前) {
+    return false;
+  }
+  const 題 = await 画面の題を読む(tab, 投稿後);
+  const 告知の文 = Posted.isLastPastedEpisode(前, 投稿後, 題) ? await 告知の文を作る(投稿後, 題) : null;
+  if (告知の文 === null) {
+    return false;
+  }
+  知らせる("announce", true, Messages.X_POST.alreadyFilled + Messages.X_POST.hint, undefined, 告知の文);
+  return true;
+}
+
 /**
  * 投稿したあとの画面で押したとき（0.20.0）：URL の数字だけを読んで、封筒 novelai-posted をクリップボードへ置く。
  * 「統合小説執筆環境へ渡す」が入っていれば、置いたあと受け手を呼ぶ。切っていれば置くだけ。画面の中は読まない
@@ -1176,15 +1209,7 @@ async function 話の番号を渡す(tab, 投稿後, 渡す) {
   const 前 = 投稿後.site === "narou" ? null : Posted.lastPasteFor(await 貼った控えを読む(), 投稿後.site, 投稿後.workId);
   // 0.20.0（作者の答え 2026-11-05「題も添える」）：カクヨム・アルファポリスの話の編集画面では、貼り込み係に題の欄の字を頼む。
   // 読めなければ題なしで渡す（受け手は札か、作者に選んでもらうことで話を決める）。なろうではページに入らないので頼まない
-  let 題 = null;
-  if (投稿後.site !== "narou") {
-    try {
-      const 返事 = await ページへ頼む(tab.id, { type: "read-episode-title", site: 投稿後.site, episodeId: 投稿後.episodeId });
-      題 = 返事 && typeof 返事.title === "string" ? 返事.title : null;
-    } catch (_e) {
-      題 = null;
-    }
-  }
+  const 題 = 投稿後.site === "narou" ? null : await 画面の題を読む(tab, 投稿後);
   const 封筒 = Posted.makePostedEnvelope(投稿後, 前, new Date(), 題);
   if (!封筒) {
     知らせる("posted", false, Messages.POSTED.notHere, "posted-not-here");
@@ -1844,6 +1869,10 @@ async function 実行する(tab, 予備のURL) {
     if (投稿後.ok && tab && typeof tab.id === "number") {
       const 決め = kind === "fill" ? await 編集画面で貼るか(url, 投稿後) : { paste: false };
       if (決め.stop) {
+        if (決め.理由 === "no-manuscript" && (await 告知だけを出す(tab, 投稿後))) {
+          した = "announce";
+          return;
+        }
         した = "fill";
         知らせる("fill", false, 決め.stop, 決め.理由);
         return;

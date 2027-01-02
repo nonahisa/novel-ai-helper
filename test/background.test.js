@@ -2189,6 +2189,51 @@ describe("投稿したあとの話の番号（0.20.0）", () => {
     });
   });
 
+  describe("原稿を入れて保存したあとの編集画面で、告知へ進める（T0129）", () => {
+    const 新しい話 = `https://kakuyomu.jp/my/works/${作品ID}/episodes/new`;
+    const 番号なしの原稿 = JSON.stringify({ "novelai-post": 1, site: "kakuyomu", title: "第5話", body: "本文です" });
+    /** 新しい話の画面に貼り、入ったと返すところまで */
+    const 貼る = async (画面の題, 文 = 番号なしの原稿) => {
+      const 場 = 作り物のChrome({ クリップボード: 文, ページの返事: { fill: { accepted: true }, "read-episode-title": { title: 画面の題 } } });
+      場.受け口.clicked({ id: 7, url: 新しい話 });
+      await 片付くまで();
+      場.受け口.message({ type: "fill-result", result: { ok: true, message: "" }, workIdChecked: false }, { id: "self", tab: { id: 7, active: true }, url: 新しい話 });
+      await 片付くまで();
+      return 場;
+    };
+
+    it("作品の番号の無い原稿でも、貼ったことのある原稿として扱う（押すたびに貼り直しにならない）", async () => {
+      const { 記録, 受け口 } = await 貼る("第5話");
+      受け口.clicked({ id: 7, url: 話の編集画面 });
+      await 片付くまで();
+      expect(記録.ページへ.filter((r) => r.type === "fill").map((r) => r.pastedBefore)).toEqual([undefined, true]);
+    });
+
+    it("写真やほかの文字をコピーしたあとでも、［Xで告知］を出す。クリップボードは替えず、番号も渡さない", async () => {
+      const { 記録, 受け口 } = await 貼る("第5話");
+      記録.次のクリップボード = "ほかの文字";
+      受け口.clicked({ id: 7, url: 話の編集画面, active: true });
+      await 片付くまで();
+      const 知らせ = 記録.知らせ.at(-1);
+      expect(知らせ.title).toBe("この話には、もう原稿を入れてあります");
+      expect(知らせ.buttons).toEqual([{ title: "Xで告知" }]);
+      expect(知らせ.message).toContain("クリップボードの中身はそのまま");
+      expect(記録.置いた).toBeUndefined();
+      expect(記録.向けたURL || []).toEqual([]);
+      受け口.button(知らせ.id, 0);
+      expect(new URL(記録.開いたタブ[0].url).searchParams.get("text")).toBe(`第5話\nhttps://kakuyomu.jp/works/${作品ID}`);
+    });
+
+    it("貼った話と分からない画面（題が違う）では、今までどおり「原稿がありません」", async () => {
+      const { 記録, 受け口 } = await 貼る("別の話");
+      記録.次のクリップボード = "ほかの文字";
+      受け口.clicked({ id: 7, url: 話の編集画面, active: true });
+      await 片付くまで();
+      expect(記録.知らせ.at(-1).message).toContain("原稿がありません");
+      expect(記録.知らせ.at(-1).buttons).toBeUndefined();
+    });
+  });
+
   it("貼り込めたあとにもう一度押すと、同じ原稿なので話の番号を渡す（札つき）。受け手の /import-posted を呼ぶ", async () => {
     const { 記録, 受け口 } = 作り物のChrome({
       クリップボード: 原稿({ postRef: "r1" }),

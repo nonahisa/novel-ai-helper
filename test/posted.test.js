@@ -165,6 +165,15 @@ describe("貼り込みの札 postRef と控え", () => {
     expect(Messages.messageForEnvelope({ ok: false, reason: "bad-postRef" })).toContain("投稿キット");
   });
 
+  it.each(["kakuyomu", "alphapolis"])("%s：作品IDの無い封筒は、貼った画面の作品IDで控える（T0129。投稿先を登録していない作品では付かない）", (site) => {
+    const 封筒 = { site, title: "第1話", body: "あいう" };
+    const 控え = Posted.rememberPaste({}, 封筒, new Date(), undefined, "123");
+    expect(Posted.lastPasteFor(控え, site, "123")).toMatchObject({ site, workId: "123", title: "第1話" });
+    const 画面 = (workId) => ({ ok: true, site, workId, episodeId: "9" });
+    expect(Posted.wasPastedToPage(控え, 封筒, 画面("123"))).toBe(true);
+    expect(Posted.wasPastedToPage(控え, 封筒, 画面("124"))).toBe(false);
+  });
+
   it("控えは作品ごとに最後の1件。本文は持たず字数だけ。7日より古い控えは捨てる", () => {
     const 今 = new Date("2026-11-04T00:00:00.000Z");
     let 控え = Posted.rememberPaste({}, { site: "kakuyomu", workId: "1", title: "第1話", body: "あいう", postRef: "r1" }, 今);
@@ -172,7 +181,7 @@ describe("貼り込みの札 postRef と控え", () => {
     const 一件 = Posted.lastPasteFor(控え, "kakuyomu", "1");
     expect(一件).toMatchObject({ site: "kakuyomu", workId: "1", title: "第2話", bodyLength: 2, postRef: "r2" });
     expect(JSON.stringify(控え)).not.toContain("かき");
-    // 作品IDの無い封筒は控えない
+    // 作品IDが封筒にも画面にも無ければ控えない
     expect(Posted.rememberPaste({}, { site: "kakuyomu", title: "t", body: "b" }, 今)).toEqual({});
     const 八日後 = new Date(今.getTime() + 8 * 24 * 60 * 60 * 1000);
     expect(Posted.freshPastes(控え, 八日後)).toEqual({});

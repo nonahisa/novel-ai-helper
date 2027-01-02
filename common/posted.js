@@ -194,6 +194,18 @@
     return NOVEL_NO_RE.test(String(envelope.workId || "")) ? envelope.workId : "";
   }
 
+  /**
+   * 控えの鍵にする作品の番号。封筒に無くても、貼った画面のアドレスから分かればそれで控える（T0129、2027-01-02）。
+   * 受け手は、作品に投稿先を登録していないと番号を付けない。控えないと、保存したあとの編集画面で押すたびに貼り直しになり、
+   * 話の番号を渡す所へ進めなかった
+   */
+  function 控えの番号(envelope, pageWorkId) {
+    if (envelope.site === "narou") {
+      return なろうの控えの番号(envelope, pageWorkId);
+    }
+    return typeof envelope.workId === "string" && envelope.workId !== "" ? envelope.workId : pageWorkId;
+  }
+
   /** 話の番号を渡す画面の作品の、控えの鍵たち（なろうは、番号の分からないまま貼った1件も見る。1.5.0） */
   function pasteKeysForPage(page) {
     return page.site === "narou" ? [pasteKey("narou", page.novelNo), pasteKey("narou", "")] : [pasteKey(page.site, page.workId)];
@@ -212,12 +224,12 @@
    * @param {{site:string, workId?:string, postRef?:string, title?:string, body?:string}} envelope 貼り込んだ封筒
    * @param {Date} [now]
    * @param {string} [episodeId] 話の編集画面に貼ったときの、その話の番号（新しい話の画面には無い。2026-12-26）
-   * @param {string|null} [pageWorkId] 貼った画面のアドレスの小説番号（1.5.0。なろうだけで使う）
-   * @returns {object} 新しい控え（作品 ID の無い封筒は控えない＝前のまま）
+   * @param {string|null} [pageWorkId] 貼った画面のアドレスの作品の番号（なろうは先に使い、ほかは封筒に番号が無いときだけ使う）
+   * @returns {object} 新しい控え（作品の番号が封筒にも画面にも無ければ控えない＝前のまま）
    */
   function rememberPaste(前, envelope, now, episodeId, pageWorkId) {
     const 控え = Object.assign({}, 前 || {});
-    const workId = envelope && envelope.site === "narou" ? なろうの控えの番号(envelope, pageWorkId) : envelope && envelope.workId;
+    const workId = envelope ? 控えの番号(envelope, pageWorkId) : undefined;
     if (typeof workId !== "string" || (workId === "" && envelope.site !== "narou")) {
       return 控え;
     }
@@ -296,6 +308,7 @@
     freshPastes,
     PASTE_KEEP_DAYS,
     lastPasteFor,
+    isLastPastedEpisode: 貼った話の画面か,
     isSameAsLastPaste,
     jstIso,
   };

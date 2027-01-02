@@ -143,6 +143,39 @@ describe("投稿したあとの話の番号（0.20.0）", () => {
       await ページ.close();
     }));
 
+  it("作品の番号の無い原稿を新しい話に貼り、保存した編集画面で押すと、番号を渡して［Xで告知］が出る。写真をコピーしたあとでも告知は出る（T0129）", () =>
+    withHelper(async (h) => {
+      // 作者に渡した試しの原稿（3_カクヨム.txt）と同じ形
+      const 原稿 = { "novelai-post": 1, site: "kakuyomu", title: "貼り込みの試し", body: "　告知のボタンの試しです。公開しません。\n　二行目です。" };
+      const 新しい = await 開いて番号を引く(h, PAGES.kakuyomuNew);
+      await h.inWorker((t) => クリップボードに頼む({ type: "write", text: t }), JSON.stringify(原稿));
+      await h.inWorker(({ id, url }) => 実行する({ id, url, active: true }, url), { id: 新しい.tabId, url: PAGES.kakuyomuNew });
+      const 知らせ = async (題) => (await h.readWatch()).filter((e) => e.kind === "notify" && e.title === 題);
+      await waitUntil(async () => (await 知らせ("貼り込みました")).length === 1 || null, { what: "貼り込みのお知らせ" });
+      await 新しい.ページ.close();
+
+      // 下書き保存のあとに移る編集画面（保存した題と本文が入っている）
+      const { ページ, tabId } = await 開いて番号を引く(h, PAGES.kakuyomuEdit);
+      await ページ.fill("#episodeTitle-input", 原稿.title);
+      await ページ.fill("#episodeBody-input", 原稿.body);
+      let 窓が出た = false;
+      ページ.on("dialog", (d) => ((窓が出た = true), d.dismiss()));
+      const 押す = () => h.inWorker(({ id, url }) => 実行する({ id, url, active: true }, url), { id: tabId, url: PAGES.kakuyomuEdit });
+      await 押す();
+      const 渡した = await waitUntil(async () => (await 知らせ("話の番号を読みました")).at(-1) || null, { what: "話の番号のお知らせ" });
+      expect(渡した.buttons).toEqual(["Xで告知"]);
+      expect(await 話の番号の封筒たち(h)).toHaveLength(1);
+
+      await h.inWorker(() => クリップボードに頼む({ type: "write", text: "ほかの文字" }));
+      await 押す();
+      const 告知だけ = await waitUntil(async () => (await 知らせ("この話には、もう原稿を入れてあります")).at(-1) || null, { what: "告知のお知らせ" });
+      expect(告知だけ.buttons).toEqual(["Xで告知"]);
+      expect(await 話の番号の封筒たち(h)).toHaveLength(1);
+      expect((await h.inWorker(() => クリップボードに頼む({ type: "read" }))).text).toBe("ほかの文字");
+      expect(窓が出た).toBe(false);
+      await ページ.close();
+    }));
+
   it("なろうの作品の管理画面で押すと、ページの中身を読まずに URL の小説番号だけを渡し、「話の番号を読みました」と知らせる", () =>
     withHelper(async (h) => {
       await 渡すを入れる(h);
