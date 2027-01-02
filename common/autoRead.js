@@ -90,14 +90,14 @@
       for (const page of site.readPages || []) {
         const 名 = site.id === "narouFun" ? `${site.label} の${page.label}` : `${site.label}の${page.label}`;
         // askFirst（0.17.0）：更新しただけでは「自動」にしない種類（あとから足した画面。初めて開いたときに訊く）
-        一覧.push(Object.assign({ key: pageTypeKey(site.id, page.kind), label: 名, group: "stats" }, page.askFirst === true ? { askFirst: true } : {}));
+        一覧.push(Object.assign({ key: pageTypeKey(site.id, page.kind), label: 名, group: "stats", siteLabel: site.label, pageLabel: page.label }, page.askFirst === true ? { askFirst: true } : {}));
       }
     }
     for (const site of contestSites || []) {
-      一覧.push({ key: pageTypeKey(site.id, "contests"), label: `${site.label}の公募の一覧`, group: "contests" });
+      一覧.push({ key: pageTypeKey(site.id, "contests"), label: `${site.label}の公募の一覧`, group: "contests", siteLabel: site.label, pageLabel: "公募の一覧" });
     }
     for (const site of rankingSites || []) {
-      一覧.push({ key: pageTypeKey(site.id, "rankings"), label: `${site.label}のランキング`, group: "rankings", askFirst: true });
+      一覧.push({ key: pageTypeKey(site.id, "rankings"), label: `${site.label}のランキング`, group: "rankings", askFirst: true, siteLabel: site.label, pageLabel: "ランキング" });
     }
     return 一覧;
   }
@@ -140,6 +140,15 @@
   function 日時の文字(now) {
     const d = now instanceof Date && !Number.isNaN(now.getTime()) ? now : new Date();
     return d.toISOString();
+  }
+
+  /**
+   * 同じサイトの、まだ回答していないほかの種類（D0400。訊いたまま答えの来ていない asked を含む）。
+   * 「押したときだけ」と答えた種類は入れない——別の画面で1回押しただけで、選んだ覚えのない読み取りを始めないため。
+   */
+  function unansweredOnSameSite(types, consent, key) {
+    const サイト = (k) => String(k).split("|")[0];
+    return (types || []).filter((t) => t.key !== key && サイト(t.key) === サイト(key) && [null, "asked"].includes(choiceFor(consent, t.key)));
   }
 
   /** 答えを置く（新しい形を返す。元は変えない）。choice が null なら消す（＝まだ決めていない＝次に開いたら訊く）。 */
@@ -285,6 +294,7 @@
     normalizeConsent,
     choiceFor,
     shouldAsk,
+    unansweredOnSameSite,
     isAuto,
     setChoice,
     markAsked,

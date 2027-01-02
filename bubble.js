@@ -42,11 +42,20 @@
   const ボタン = { auto: 欄("answer-auto"), manual: 欄("answer-manual") };
   ボタン.auto.textContent = 文言.AUTO_READ.BUTTONS[0];
   ボタン.manual.textContent = 文言.AUTO_READ.BUTTONS[1];
+  // 同じサイトにまだ回答していない画面があるときだけ、まとめるボタンを出す（D0400。文は裏方が組む）
+  const まとめる = 欄("answer-auto-site");
+  if (問い合わせ.get("siteButton")) {
+    まとめる.textContent = 問い合わせ.get("siteButton");
+    まとめる.hidden = false;
+    欄("site-text").textContent = 問い合わせ.get("siteText") || "";
+    欄("site-text").hidden = false;
+  }
   欄("answers").hidden = false;
 
   async function 答える(choice) {
     ボタン.auto.disabled = true;
     ボタン.manual.disabled = true;
+    まとめる.disabled = true;
     let 返事 = null;
     try {
       返事 = await chrome.runtime.sendMessage({
@@ -59,6 +68,7 @@
       返事 = null;
     }
     欄("answers").hidden = true;
+    欄("site-text").hidden = true;
     欄("result").textContent =
       返事 && 返事.ok
         ? 返事.message || ""
@@ -67,4 +77,5 @@
 
   ボタン.auto.addEventListener("click", () => 答える("auto"));
   ボタン.manual.addEventListener("click", () => 答える("manual"));
+  まとめる.addEventListener("click", () => 答える("auto-site"));
 })();

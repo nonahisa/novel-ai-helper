@@ -15,6 +15,7 @@ import {
   WORK_ID,
   asksFrom,
   gotFrom,
+  shownFrom,
   sleep,
   waitUntil,
   withHelper,
@@ -124,6 +125,38 @@ describe("開いたときの自動取得（0.14.0）", () => {
 
       // 開いたときには VS Code を呼ばない（呼ぶのは押したときだけ）
       expect((await h.readWatch()).filter((e) => e.kind === "signal")).toHaveLength(0);
+    }));
+
+  it("小窓の「カクヨムをまとめて自動取得」を押すと、訊いた画面を取得し、アクセス数を初めて開いても訊かれずに取得する（D0400）", () =>
+    withHelper(async (h) => {
+      const ページ = await h.open(PAGES.kakuyomuWork);
+      await 問いを待つ(h, 作品管理);
+      const 小窓 = shownFrom(await h.readWatch()).find((s) => s.via === "bubble" && s.mode === "ask");
+      expect(小窓, "小窓で訊いている").toBeTruthy();
+      const 窓 = await h.context.newPage();
+      await 窓.goto(h.url(小窓.popup), { waitUntil: "load" });
+      expect(await 窓.textContent("#site-text")).toContain("「アクセス数」「ランキング」");
+      await 窓.click("#answer-auto-site");
+      await 窓.waitForFunction(() => (document.getElementById("result").textContent || "") !== "");
+      expect(await 窓.textContent("#result")).toContain("作品管理・アクセス数・ランキング");
+      expect(await 窓.isVisible("#site-text")).toBe(false);
+      await 窓.close();
+      await 取得の知らせを待つ(h);
+      await ページ.close();
+
+      await h.open(PAGES.kakuyomuAccesses);
+      await 取得の知らせを待つ(h, 1);
+      expect(await 問いの数(h, アクセス数)).toBe(0);
+    }));
+
+  it("まとめるボタンは、中身の無い問いでは見えない（1画面だけのサイト・全部回答済み）", () =>
+    withHelper(async (h) => {
+      const 窓 = await h.context.newPage();
+      await 窓.goto(h.url("bubble.html?mode=ask&key=kakuyomu%7Cwork&tab=1&title=t&text=x"), { waitUntil: "load" });
+      expect(await 窓.isVisible("#answer-auto")).toBe(true);
+      expect(await 窓.isVisible("#answer-auto-site")).toBe(false);
+      expect(await 窓.isVisible("#site-text")).toBe(false);
+      await 窓.close();
     }));
 
   it("作品管理で答えたあと、アクセス数の画面を初めて開くと、アクセス数についてもう一度訊かれる", () =>

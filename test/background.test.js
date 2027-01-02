@@ -1562,6 +1562,49 @@ describe("開いたときの自動取得をページの種類ごとに訊く（0
     expect(記録.知らせ.map((n) => n.title)).toEqual(["取得しました（受け渡し待ち 1画面）"]);
   });
 
+  describe("同じサイトをまとめて自動取得（D0400）", () => {
+    const 吹き出し = { id: "self", url: "chrome-extension://self/bubble.html?mode=ask" };
+    const 残り = (...抜く) => Object.fromEntries(Object.entries(既定の承認).filter(([k]) => !抜く.includes(k)));
+    const まとめる = (受け口, key) => 頼む(受け口, { type: "bubble-answer", key, choice: "auto-site", tabId: 3 }, 吹き出し);
+
+    it("まだ回答していない画面が同じサイトに残っているときだけ、ボタンと、どの画面に効くかを小窓に出す", async () => {
+      const 場 = 作り物のChrome({ 承認: null, 吹き出し: true });
+      開いた(場.受け口, 3, 作品管理);
+      await 片付くまで(20);
+      const 問い = 場.記録.吹き出し.at(-1);
+      expect(問い.siteButton).toBe("カクヨムをまとめて自動取得");
+      expect(問い.siteText).toBe("「カクヨムをまとめて自動取得」を選ぶと、まだ回答していない「アクセス数」「ランキング」も自動取得になります（ランキングで読むのは、登録した作品の順位だけです）。");
+
+      const 全部済み = 作り物のChrome({ 承認: { ...残り("kakuyomu|work"), "kakuyomu|rankings": { choice: "manual", by: "author", at: "" } }, 吹き出し: true });
+      開いた(全部済み.受け口, 3, 作品管理);
+      await 片付くまで(20);
+      expect(全部済み.記録.吹き出し.at(-1)).toMatchObject({ mode: "ask", key: "kakuyomu|work" });
+      expect(全部済み.記録.吹き出し.at(-1)).not.toHaveProperty("siteButton");
+    });
+
+    it("押すと、訊いた画面とまだ回答していない画面（未回答を含む）だけを自動にし、「押したときだけ」と答えた画面とほかのサイトは変えない", async () => {
+      const 手動 = { choice: "manual", by: "author", at: "2026-12-01T00:00:00.000Z" };
+      const { 受け口, 答え } = 作り物のChrome({
+        承認: { "alphapolis|list": { choice: "asked", by: "author", at: "" }, "alphapolis|detail": 手動, "alphapolis|settings": { choice: "asked", by: "author", at: "" } },
+        吹き出し: true,
+      });
+      const 返事 = await まとめる(受け口, "alphapolis|list");
+      expect(返事).toEqual({ ok: true, message: "アルファポリスの作品管理の一覧・作品の設定の画面・ランキングを開いたときに、自動で取得します。" });
+      const 行 = 答え().pages;
+      expect(Object.keys(行).sort()).toEqual(["alphapolis|detail", "alphapolis|list", "alphapolis|rankings", "alphapolis|settings"]);
+      expect(行["alphapolis|detail"]).toEqual(手動);
+      for (const k of ["list", "settings", "rankings"]) expect(行[`alphapolis|${k}`]).toMatchObject({ choice: "auto", by: "author" });
+    });
+
+    it("1サイトに1画面のサイト（なろうファンDB・公募）では、まとめるボタンを出さない", async () => {
+      const 場 = 作り物のChrome({ 承認: null, 吹き出し: true });
+      開いた(場.受け口, 3, 公募の一覧);
+      await 片付くまで(20);
+      expect(場.記録.吹き出し.at(-1)).toMatchObject({ mode: "ask", key: "novelportal|contests" });
+      expect(場.記録.吹き出し.at(-1)).not.toHaveProperty("siteButton");
+    });
+  });
+
   it("吹き出しの答え（bubble-answer）を受けて残し、答えを受けた文を返す", async () => {
     const { 記録, 受け口, 答え } = 作り物のChrome({
       承認: null,

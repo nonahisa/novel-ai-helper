@@ -375,11 +375,6 @@ function ページの種類の一覧() {
   return AutoRead.listPageTypes(StatsSites.STATS_SITES, ContestSites.CONTEST_SITES, StatsSites.RANKING_SITES);
 }
 
-function ページの種類の名(種類) {
-  const 行 = ページの種類の一覧().find((t) => t.key === 種類);
-  return 行 ? 行.label : 種類;
-}
-
 /** 保存にある答え。保存に無ければ null（「まだ一度も書いていない」と「全部まだ決めていない」を分けるため）。 */
 async function 保存にある承認() {
   try {
@@ -2401,7 +2396,11 @@ function 自動取得の問いのIDを読む(id) {
  * どちらも見落としたときは、説明のページから決められる。
  */
 async function 自動取得を訊く(tabId, 種類, タブ) {
-  const 行 = ページの種類の一覧().find((t) => t.key === 種類);
+  const 一覧 = ページの種類の一覧();
+  const 行 = 一覧.find((t) => t.key === 種類);
+  // 同じサイトにまだ回答していない画面があれば、まとめて自動にする答えも出す（D0400）。
+  // Chrome のお知らせのボタンは2つまでなので、出すのは小窓だけ
+  const ほか = 行 ? AutoRead.unansweredOnSameSite(一覧, await 承認を読む(), 種類) : [];
   const 文 = Messages.AUTO_READ.question(行 ? 行.label : 種類, 行 ? 行.group : null);
   const 出せた = await 吹き出しで出す(tabId, タブ, {
     mode: "ask",
@@ -2409,6 +2408,9 @@ async function 自動取得を訊く(tabId, 種類, タブ) {
     tab: String(tabId),
     title: Messages.AUTO_READ.questionTitle,
     text: 文,
+    ...(ほか.length > 0
+      ? { siteButton: Messages.AUTO_READ.siteButton(行.siteLabel), siteText: Messages.AUTO_READ.siteText(行.siteLabel, ほか) }
+      : {}),
   });
   if (出せた) {
     return;
@@ -2435,14 +2437,26 @@ async function 自動取得を訊く(tabId, 種類, タブ) {
 
 /**
  * 作者が答えた（吹き出し・お知らせのボタン）。答えを残し、「自動」なら、訊いたときの画面をすぐ取得する。
+ * auto-site（小窓の「○○をまとめて自動取得」。D0400）は、同じサイトのまだ回答していない画面も自動にする。
  * @returns {Promise<string>} 吹き出しに出す、答えを受けた文
  */
-async function 自動取得に答えた(種類, choice, tabId) {
-  if (!ページの種類の一覧().some((t) => t.key === 種類) || (choice !== "auto" && choice !== "manual")) {
+async function 自動取得に答えた(種類, 答え, tabId) {
+  const 一覧 = ページの種類の一覧();
+  const 行 = 一覧.find((t) => t.key === 種類);
+  if (!行 || !["auto", "manual", "auto-site"].includes(答え)) {
     return null;
   }
-  await 承認を変える((前) => AutoRead.setChoice(前, 種類, choice, "author", new Date()));
-  const 名 = ページの種類の名(種類);
+  const choice = 答え === "auto-site" ? "auto" : 答え;
+  let 変える種類 = [行];
+  await 承認を変える((前) => {
+    if (答え === "auto-site") {
+      const ほか = AutoRead.unansweredOnSameSite(一覧, 前, 種類);
+      変える種類 = 一覧.filter((t) => t === 行 || ほか.includes(t));
+    }
+    const いま = new Date();
+    return 変える種類.reduce((承認, t) => AutoRead.setChoice(承認, t.key, choice, "author", いま), 前);
+  });
+  const 名 = 変える種類.length > 1 ? `${行.siteLabel}の${変える種類.map((t) => t.pageLabel).join("・")}` : 行.label;
   if (choice === "auto" && typeof tabId === "number") {
     const url = await タブのURL(tabId);
     // 訊いたあとに別の種類の画面へ移っていたら、そちらは読まない（答えたのはこの種類について）
@@ -2458,8 +2472,7 @@ async function 自動取得に答えた(種類, choice, tabId) {
   if (choice !== "auto") {
     return Messages.AUTO_READ.answeredManual(名);
   }
-  const 組 = (ページの種類の一覧().find((t) => t.key === 種類) || {}).group;
-  return 組 === "rankings" ?Messages.AUTO_READ.answeredAutoRanking(名) : Messages.AUTO_READ.answeredAuto(名);
+  return 行.group === "rankings" ? Messages.AUTO_READ.answeredAutoRanking(名) : Messages.AUTO_READ.answeredAuto(名);
 }
 
 /**

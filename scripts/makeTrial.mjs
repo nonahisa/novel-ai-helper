@@ -1,9 +1,10 @@
 /**
  * 作者の Chrome で試す写しを作る（T0129、2027-01-02）。
  *
- *   npm run trial -- <原稿と手順のフォルダー> <作る写しのフォルダー>
+ *   npm run trial -- <原稿と手順のフォルダー> <作る写しのフォルダー> [原稿の無い試しで通すテスト…]
  *
  * 1. 原稿のフォルダーの .txt を全部、手順と同じ順に通す（test/e2e/trial.test.js）。**1つでも落ちたら、写しを作らずに終わる**
+ *    原稿の無い試し（設定の画面や小窓だけ）なら、3つ目からの引数で、代わりに通す画面のテストのファイルを渡す
  * 2. 拡張に入るファイルだけを写し、manifest に「次のバージョンの試し（コミット）」の表示を付ける
  * 3. 手順.md の「次のバージョンの試し（…）」の番号を、同じコミットに替える
  *
@@ -15,7 +16,8 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const 根 = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const [原稿, 先] = process.argv.slice(2).map((p) => resolve(p));
+const [原稿, 先] = process.argv.slice(2, 4).map((p) => resolve(p));
+const 代わりのテスト = process.argv.slice(4);
 const 止める = (文) => {
   console.error(文);
   process.exit(1);
@@ -30,12 +32,15 @@ if (existsSync(先) && readdirSync(先).length > 0) {
   if (!existsSync(前) || !/の試し（/.test(readFileSync(前, "utf8"))) 止める(`試しの写しでないフォルダーには書きません：${先}`);
 }
 
-const 結果 = spawnSync(process.execPath, [join(根, "node_modules/vitest/vitest.mjs"), "run", "--config", "vitest.e2e.config.mjs", "test/e2e/trial.test.js"], {
+const 原稿がある = readdirSync(原稿).some((n) => n.endsWith(".txt"));
+if (!原稿がある && 代わりのテスト.length === 0) 止める("原稿（.txt）がありません。原稿の無い試しなら、代わりに通すテストを渡してください。");
+const 通すテスト = [...(原稿がある ? ["test/e2e/trial.test.js"] : []), ...代わりのテスト];
+const 結果 = spawnSync(process.execPath, [join(根, "node_modules/vitest/vitest.mjs"), "run", "--config", "vitest.e2e.config.mjs", ...通すテスト], {
   cwd: 根,
   stdio: "inherit",
   env: { ...process.env, NPH_TRIAL_DIR: 原稿 },
 });
-if (結果.status !== 0) 止める("試しの原稿が通りません。写しは作っていません。");
+if (結果.status !== 0) 止める("試しの手順のテストが通りません。写しは作っていません。");
 
 const 版 = git("rev-parse", "--short", "HEAD");
 mkdirSync(先, { recursive: true });
