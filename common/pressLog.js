@@ -366,7 +366,6 @@
   const DID_LABELS = {
     fill: "原稿を入れる",
     posted: "話の番号を渡す",
-    announce: "告知のボタンを出す",
     stats: "読者の反応を読む",
     contests: "公募の一覧を読む",
     rankings: "ランキングの順位を読む",

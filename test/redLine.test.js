@@ -418,29 +418,7 @@ describe("越えない一線（コードで強制する）", () => {
       [/chrome\s*\.\s*windows\s*\.\s*create/, "chrome.windows.create({ url });"],
       [/window\s*\.\s*open\s*\(/, "window.open(url);"],
     ];
-    /*
-      1つだけの例外（作者の決定 2026-12-25「ヘルパーにも付ける」「お知らせにボタンを付ける」、決定の台帳 D0031・D0032。設計書11.3）：
-      作者がお知らせの［Xで告知］を押したとき、文の入った X の公式の投稿画面を開く。広げないよう、その1行を字のまま名指しで外す。
-      2027-01-02 に、アイコンの下の小窓の［Xで告知］を足した（作者の決定「アイコンの下の小窓にも出す」、D0397）。押す所は、この2つだけ。
-    */
-    const 許した行 = "chrome.tabs.create({ url: XPost.composeUrl(告知の文) }, () => void chrome.runtime.lastError);";
-    const 裏方 = 拡張機能のソース().find((f) => f.相対 === "background.js").中身;
-    expect(裏方.split(許した行)).toHaveLength(2);
-    // その行は 告知を開く の中にだけあり、呼ぶのは、お知らせのボタンの受け口と、小窓のボタンの受け口の2か所だけ
-    const 中 = (頭, 終わり) => 裏方.slice(裏方.indexOf(頭), 裏方.indexOf(終わり, 裏方.indexOf(頭)));
-    expect(中("function 告知を開く(告知の文) {", "\n}")).toContain(許した行);
-    expect(裏方.match(/告知を開く\(/g)).toHaveLength(3);
-    expect(中("chrome.notifications.onButtonClicked.addListener(", "\n});")).toContain("告知を開く(告知の文);");
-    expect(中('if (request.type === "bubble-xpost" && 拡張のページからか(sender, "bubble.html")', "\n  }")).toContain("告知を開く(request.text);");
-    // 小窓が頼むのは、ボタンを押したときだけ
-    const 小窓 = 拡張機能のソース().find((f) => f.相対 === "bubble.js").中身;
-    expect(小窓.match(/bubble-xpost/g)).toHaveLength(1);
-    expect(小窓).toMatch(/addEventListener\("click", \(\) => \{\s*chrome\.runtime\.sendMessage\(\{ type: "bubble-xpost"/);
-    // 開く先は X の投稿画面だけ（組み立てる所は1か所）
-    const 告知の係 = 拡張機能のソース().find((f) => f.相対 === "common/xPost.js").中身;
-    expect([...告知の係.matchAll(/"https:\/\/[^"]*"/g)].map((m) => m[0])).toEqual(['"https://x.com/intent/tweet"']);
-    const 外した = 拡張機能のソース().map((f) => (f.相対 === "background.js" ? { ...f, 中身: f.中身.replace(許した行, "") } : f));
-    expect(違反を探す(外した, 規則だけ(検体))).toEqual([]);
+    expect(違反を探す(拡張機能のソース(), 規則だけ(検体))).toEqual([]);
     検体で自己検査(検体);
   });
 

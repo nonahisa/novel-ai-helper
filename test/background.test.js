@@ -159,11 +159,6 @@ function 作り物のChrome({
     notifications: {
       // 知らせは create(内容, cb)、問いは create(ID, 内容, cb) で呼ばれる
       create: (a, b, c) => {
-        if (typeof a === "string" && a.startsWith("novelai-helper-xpost|")) {
-          記録.知らせ.push(Object.assign({ id: a }, b)); // 答えを待つ問いではなく、ボタン付きのお知らせ
-          if (c) c();
-          return;
-        }
         if (typeof a === "string") {
           記録.問い.push(Object.assign({ id: a }, b));
           if (c) c();
@@ -2150,64 +2145,7 @@ describe("投稿したあとの話の番号（0.20.0）", () => {
     });
   });
 
-  describe("［Xで告知］（設計書11.3。作者の決定 2026-12-25）", () => {
-    const 作品の記録 = { readerHistory: { works: [{ siteId: "kakuyomu", workId: 作品ID, title: "霧の港", titleAt: "2026-12-01T00:00:00.000Z", firstReadAt: "2026-12-01T00:00:00.000Z", lastReadAt: "2026-12-01T00:00:00.000Z" }] } };
-    const 渡す = async (足す, url = 話の編集画面) => {
-      const 場 = 作り物のChrome({ ページの返事: { "read-episode-title": { title: "第5話 雨の日" } }, ...足す });
-      番号へ(場.受け口, { id: 7, active: true }, url);
-      await 片付くまで();
-      return 場;
-    };
-
-    it("カクヨムの話の番号のお知らせにボタンが付き、押したときだけ、文の入った X の投稿画面を1つ開く", async () => {
-      const { 記録, 受け口 } = await 渡す({ 保存: 作品の記録 });
-      const 知らせ = 記録.知らせ.at(-1);
-      expect(知らせ.title).toBe("話の番号を読みました");
-      expect(知らせ.buttons).toEqual([{ title: "Xで告知" }]);
-      expect(知らせ.message).toContain("公開したあとなら");
-      expect(記録.開いたタブ).toBeUndefined();
-      受け口.button(知らせ.id, 0);
-      await 片付くまで();
-      expect(記録.開いたタブ).toHaveLength(1);
-      const u = new URL(記録.開いたタブ[0].url);
-      expect(u.host).toBe("x.com");
-      expect(u.searchParams.get("text")).toBe(`霧の港\n第5話 雨の日\nhttps://kakuyomu.jp/works/${作品ID}`);
-    });
-
-    it("アイコンの下の小窓にも［Xで告知］を出し、小窓のボタンでも同じ X の投稿画面を開く（D0397）", async () => {
-      const { 記録, 受け口 } = await 渡す({ 保存: 作品の記録, 吹き出し: true });
-      expect(記録.知らせ.at(-1).buttons).toEqual([{ title: "Xで告知" }]);
-      const 小窓 = 記録.吹き出し.at(-1);
-      const 文 = `霧の港\n第5話 雨の日\nhttps://kakuyomu.jp/works/${作品ID}`;
-      expect(小窓).toMatchObject({ mode: "xpost", post: 文 });
-      expect(記録.開いたタブ).toBeUndefined();
-      const から = (url) => ({ id: "self", url });
-      // 説明のページやサイトのページからの頼みでは開かない
-      受け口.message({ type: "bubble-xpost", text: 文 }, から("chrome-extension://self/options.html"));
-      受け口.message({ type: "bubble-xpost", text: 文 }, { id: "self", tab: { id: 7 }, url: 話の編集画面 });
-      受け口.message({ type: "bubble-xpost", text: "" }, から("chrome-extension://self/bubble.html?mode=xpost"));
-      expect(記録.開いたタブ).toBeUndefined();
-      受け口.message({ type: "bubble-xpost", text: 文 }, から("chrome-extension://self/bubble.html?mode=xpost"));
-      expect(記録.開いたタブ).toHaveLength(1);
-      expect(new URL(記録.開いたタブ[0].url).searchParams.get("text")).toBe(文);
-    });
-
-    it("作品名の記録が無い・読めないときも番号は渡し、作品名の行だけを省く", async () => {
-      const { 記録, 受け口 } = await 渡す({});
-      受け口.button(記録.知らせ.at(-1).id, 0);
-      expect(new URL(記録.開いたタブ[0].url).searchParams.get("text")).toBe(`第5話 雨の日\nhttps://kakuyomu.jp/works/${作品ID}`);
-    });
-
-    it("なろうの画面と、題も作品名も分からないときは、ボタンを出さない", async () => {
-      const なろう = await 渡す({}, "https://syosetu.com/usernoveldatamanage/top/ncode/1234567/noveldataid/890/");
-      expect(なろう.記録.知らせ.every((n) => n.buttons === undefined)).toBe(true);
-      const 題なし = await 渡す({ ページの返事: {} });
-      expect(題なし.記録.知らせ.at(-1).title).toBe("話の番号を読みました");
-      expect(題なし.記録.知らせ.at(-1).buttons).toBeUndefined();
-    });
-  });
-
-  describe("原稿を入れて保存したあとの編集画面で、告知へ進める（T0129）", () => {
+  describe("原稿を入れて保存したあとの編集画面で、話の番号へ進める（T0129）", () => {
     const 新しい話 = `https://kakuyomu.jp/my/works/${作品ID}/episodes/new`;
     const 番号なしの原稿 = JSON.stringify({ "novelai-post": 1, site: "kakuyomu", title: "第5話", body: "本文です" });
     /** 新しい話の画面に貼り、入ったと返すところまで */
@@ -2225,30 +2163,6 @@ describe("投稿したあとの話の番号（0.20.0）", () => {
       受け口.clicked({ id: 7, url: 話の編集画面 });
       await 片付くまで();
       expect(記録.ページへ.filter((r) => r.type === "fill").map((r) => r.pastedBefore)).toEqual([undefined, true]);
-    });
-
-    it("写真やほかの文字をコピーしたあとでも、［Xで告知］を出す。クリップボードは替えず、番号も渡さない", async () => {
-      const { 記録, 受け口 } = await 貼る("第5話");
-      記録.次のクリップボード = "ほかの文字";
-      受け口.clicked({ id: 7, url: 話の編集画面, active: true });
-      await 片付くまで();
-      const 知らせ = 記録.知らせ.at(-1);
-      expect(知らせ.title).toBe("この話には、もう原稿を入れてあります");
-      expect(知らせ.buttons).toEqual([{ title: "Xで告知" }]);
-      expect(知らせ.message).toContain("クリップボードの中身はそのまま");
-      expect(記録.置いた).toBeUndefined();
-      expect(記録.向けたURL || []).toEqual([]);
-      受け口.button(知らせ.id, 0);
-      expect(new URL(記録.開いたタブ[0].url).searchParams.get("text")).toBe(`第5話\nhttps://kakuyomu.jp/works/${作品ID}`);
-    });
-
-    it("貼った話と分からない画面（題が違う）では、今までどおり「原稿がありません」", async () => {
-      const { 記録, 受け口 } = await 貼る("別の話");
-      記録.次のクリップボード = "ほかの文字";
-      受け口.clicked({ id: 7, url: 話の編集画面, active: true });
-      await 片付くまで();
-      expect(記録.知らせ.at(-1).message).toContain("原稿がありません");
-      expect(記録.知らせ.at(-1).buttons).toBeUndefined();
     });
   });
 

@@ -308,7 +308,6 @@
     freshPastes,
     PASTE_KEEP_DAYS,
     lastPasteFor,
-    isLastPastedEpisode: 貼った話の画面か,
     isSameAsLastPaste,
     jstIso,
   };

@@ -4,7 +4,7 @@
  * URL の作品ID・話の番号と、題の欄の字が封筒 novelai-posted に入り、受け手の /import-posted へ向かうか。
  */
 import { describe, expect, it } from "vitest";
-import { Actions, Messages, PAGES, WORK_ID, shownFrom, sleep, waitUntil, withHelper } from "./support/helperBrowser.js";
+import { Actions, Messages, PAGES, WORK_ID, sleep, waitUntil, withHelper } from "./support/helperBrowser.js";
 
 /** ページを新しいタブで開き、そのページとタブの番号を返す（tabs の権限が無いので、開く前と後の差で引く） */
 async function 開いて番号を引く(h, url) {
@@ -143,10 +143,10 @@ describe("投稿したあとの話の番号（0.20.0）", () => {
       await ページ.close();
     }));
 
-  it("作品の番号の無い原稿を新しい話に貼り、保存した編集画面で押すと、番号を渡して［Xで告知］が出る。写真をコピーしたあとでも告知は出る（T0129）", () =>
+  it("作品の番号の無い原稿を新しい話に貼り、保存した編集画面で押すと、番号を渡す。ほかの文字をコピーしたあとなら「原稿がありません」と言い、クリップボードは替えない（T0129）", () =>
     withHelper(async (h) => {
       // 作者に渡した試しの原稿（3_カクヨム.txt）と同じ形
-      const 原稿 = { "novelai-post": 1, site: "kakuyomu", title: "貼り込みの試し", body: "　告知のボタンの試しです。公開しません。\n　二行目です。" };
+      const 原稿 = { "novelai-post": 1, site: "kakuyomu", title: "貼り込みの試し", body: "　話の番号の試しです。公開しません。\n　二行目です。" };
       const 新しい = await 開いて番号を引く(h, PAGES.kakuyomuNew);
       await h.inWorker((t) => クリップボードに頼む({ type: "write", text: t }), JSON.stringify(原稿));
       await h.inWorker(({ id, url }) => 実行する({ id, url, active: true }, url), { id: 新しい.tabId, url: PAGES.kakuyomuNew });
@@ -162,21 +162,12 @@ describe("投稿したあとの話の番号（0.20.0）", () => {
       ページ.on("dialog", (d) => ((窓が出た = true), d.dismiss()));
       const 押す = () => h.inWorker(({ id, url }) => 実行する({ id, url, active: true }, url), { id: tabId, url: PAGES.kakuyomuEdit });
       await 押す();
-      const 渡した = await waitUntil(async () => (await 知らせ("話の番号を読みました")).at(-1) || null, { what: "話の番号のお知らせ" });
-      expect(渡した.buttons).toEqual(["Xで告知"]);
+      await waitUntil(async () => (await 知らせ("話の番号を読みました")).at(-1) || null, { what: "話の番号のお知らせ" });
       expect(await 話の番号の封筒たち(h)).toHaveLength(1);
-      // アイコンの下の小窓にも出し、押すと X の投稿画面を開く（D0397）
-      const 小窓たち = async () => shownFrom(await h.readWatch()).filter((s) => s.via === "bubble" && s.mode === "xpost");
-      const 小窓 = await waitUntil(async () => (await 小窓たち()).at(-1) || null, { what: "［Xで告知］の小窓" });
-      const X = new URL(await h.pressXPost(小窓));
-      expect(X.pathname).toBe("/intent/tweet");
-      expect(X.searchParams.get("text")).toBe(`${原稿.title}\nhttps://kakuyomu.jp/works/${WORK_ID}`);
-      await ページ.bringToFront();
 
       await h.inWorker(() => クリップボードに頼む({ type: "write", text: "ほかの文字" }));
       await 押す();
-      const 告知だけ = await waitUntil(async () => (await 知らせ("この話には、もう原稿を入れてあります")).at(-1) || null, { what: "告知のお知らせ" });
-      expect(告知だけ.buttons).toEqual(["Xで告知"]);
+      await waitUntil(async () => (await h.readWatch()).some((e) => e.kind === "notify" && e.message === Messages.POSTED.noManuscript) || null, { what: "原稿が無いお知らせ" });
       expect(await 話の番号の封筒たち(h)).toHaveLength(1);
       expect((await h.inWorker(() => クリップボードに頼む({ type: "read" }))).text).toBe("ほかの文字");
       expect(窓が出た).toBe(false);
