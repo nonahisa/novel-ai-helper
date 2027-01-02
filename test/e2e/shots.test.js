@@ -42,7 +42,7 @@ describe.skipIf(!process.env.NPH_SHOTS)("作者に見てもらう写真（頼ん
       // 吹き出し（bubble.html）を、吹き出しと同じ幅のページで開いて撮る
       const 吹き出し = async (名, 問い合わせ, 枚 = [400]) => {
         const p = await h.context.newPage();
-        await p.setViewportSize({ width: 320, height: 260 });
+        await p.setViewportSize({ width: 320, height: 290 });
         await p.goto(h.url(`bubble.html?${new URLSearchParams(問い合わせ).toString()}`), { waitUntil: "load" });
         let 前 = 0;
         for (const [i, ミリ秒] of 枚.entries()) {
@@ -55,9 +55,12 @@ describe.skipIf(!process.env.NPH_SHOTS)("作者に見てもらう写真（頼ん
       await 吹き出し("D9-吹き出しの問い", {
         mode: "ask",
         key: "kakuyomu|work",
-        title: Messages.APP_NAME,
-        text: "カクヨムの作品管理を開いたときに、自動で取得しますか？（見本の文）",
+        title: Messages.AUTO_READ.questionTitle,
+        text: Messages.AUTO_READ.question("カクヨムの作品管理", null),
       });
+      const 取得した = Messages.AUTO_READ.statsGot(3, true, { works: 1, entries: 12 });
+      await 吹き出し("D9-吹き出しの取得しました", { mode: "got", title: 取得した.title, text: 取得した.message });
+      await 吹き出し("D9-吹き出しの投稿画面の案内", { mode: "got", title: Messages.PRESS_GUIDE.title, text: Messages.PRESS_GUIDE.message });
       const お祝いの文 = "「画面テストの作品」が「異世界ファンタジー 週間」で 5 位に入っています。おめでとうございます！";
       for (const 演出 of ["balloons", "fireworks", "grand"]) {
         await 吹き出し(`E-お祝い-${演出}`, { mode: "celebrate", effect: 演出, title: "ランキングに入っています", text: お祝いの文 }, [300, 1000, 2000]);
